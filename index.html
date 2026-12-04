@@ -60,7 +60,7 @@ th{color:var(--mut);font-weight:500;font-size:12px}
     <a class="lnk" href="https://www.gurufocus.com/economic_indicators/6778/nasdaq-100-pe-ratio" target="_blank" rel="noopener">나스닥 100 PER ↗</a>
     <h3 style="font-size:14px;margin:18px 0 2px">2-3 시총 / GDP (버핏 지표)</h3><p class="sub">연준 자금순환(비금융 기업 주식 시가총액) ÷ 명목 GDP · 분기 데이터</p>
     <div id="bf"></div>
-    <a class="lnk" href="https://insight.factset.com/" target="_blank" rel="noopener">FactSet Insight (선행 PER) ↗</a></section>
+    <a class="lnk" href="https://www.currentmarketvaluation.com/models/buffett-indicator.php" target="_blank" rel="noopener">버핏 지표 차트 (Current Market Valuation) ↗</a></section>
   <section class="card c12"><h2>③ 환율</h2><p class="sub">원/달러 · 엔/달러 · 엔/원(100엔)</p><div id="fx" class="row"></div></section>
   <section class="card c12"><h2>④ 미국 금리</h2><p class="sub">10년물 · 3개월물 · 10Y−3Y 스프레드</p><div id="yl" class="row"></div><div id="spread"></div></section>
   <section class="card c12"><h2>⑤ 관심종목 수사 보드</h2><p class="sub">뉴스 · 계약/수익 · 리스크를 붉은 실로 연결</p><div class="tabs" id="tabs"></div><div class="board" id="board"></div></section>
@@ -117,7 +117,7 @@ function render(){
     <div style="font-size:13px">${B.since}년 이후 평균 ${B.avg.toFixed(0)}% · <b class="${hi?'up':'dn'}">평균의 ${(main/B.avg).toFixed(1)}배</b></div>
     <div style="font-size:13px">분기 확정치 ${B.cur.toFixed(0)}% (${B.q}, ${B.qasof}) · 역대 분기의 ${B.pct}%보다 높음 · 최근 10년 평균 ${B.avg10.toFixed(0)}%</div>
     <div class="sub" style="margin:2px 0 0">최저 ${B.min.toFixed(0)}% (${B.min_q}) · 최고 ${B.max.toFixed(0)}% (${B.max_q})</div>
-    <div class="sub" style="margin:6px 0 0">뉴스에 나오는 버핏 지표(Wilshire 5000 기준)와 정의가 달라 수치 자체는 다릅니다. 같은 정의 안의 과거 평균과 비교하세요. 연준 자료는 분기말 기준이라 늦게 나와서, 추정치는 분기말 이후 VTI(미국 전체 주식 ETF) 가격 변화를 반영한 값입니다. 시기를 맞출 타이밍 지표가 아니라 장기 수익률 기대치를 가늠하는 참고용입니다.</div>`})():`<div class="sub">아직 수집되지 않았습니다. 데이터 갱신 후 표시됩니다.</div>`;
+    <div class="sub" style="margin:6px 0 0">뉴스에 나오는 버핏 지표(Wilshire 5000 기준)와 정의가 달라 수치 자체는 다릅니다. 같은 정의 안의 과거 평균과 비교하세요. 연준 자료는 분기말 기준이라 늦게 나와서, 추정치는 분기말 이후 VTI(미국 전체 주식 ETF) 가격 변화를 반영한 값입니다. 이 지표는 1950년대 40%대에서 지금까지 수십 년에 걸쳐 우상향해 왔습니다(해외 매출 비중 확대, 기업 이익률 상승, 금리 하락 등이 배경으로 거론됩니다). 그래서 먼 과거를 포함한 장기 평균은 오늘의 기준으로는 낮게 나올 수 있고, 평균 대비 배수를 그대로 고평가의 크기로 읽기보다 최근 10년 평균과 함께 보는 편이 안전합니다. 시기를 맞출 타이밍 지표가 아니라 장기 수익률 기대치를 가늠하는 참고용입니다.</div>`})():`<div class="sub">아직 수집되지 않았습니다. 데이터 갱신 후 표시됩니다.</div>`;
   // 5
   $("fx").innerHTML=DATA.fx.map(f=>`<div class="mini"><div class="sub">${f[0]}</div><div class="big">${f[1].toLocaleString()}</div>${chg(f[1],f[2][0])}${spark(f[2],ac)}</div>`).join("");
   // 6
