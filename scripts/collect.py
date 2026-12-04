@@ -174,20 +174,30 @@ def etf_pers():
 def main():
     warn = []
     # 환율 (Frankfurter, 일별)
-    today = datetime.date.today(); start = today - datetime.timedelta(days=90)
-    fx = json.loads(get(f"https://api.frankfurter.dev/v1/{start}..{today}?base=USD&symbols=KRW,JPY"))["rates"]
+    today = datetime.date.today()
+    def frank(days): return json.loads(get(f"https://api.frankfurter.dev/v1/{today - datetime.timedelta(days=days)}..{today}?base=USD&symbols=KRW,JPY"))["rates"]
+    try: fx = frank(1830)   # 5년 + 여유. 6개월·1년·5년 차트용
+    except Exception as e:
+        warn.append(f"환율 5년치 실패(최근 90일만 사용): {type(e).__name__} {str(e)[:80]}")
+        fx = frank(90)
     krw = {d: r["KRW"] for d, r in fx.items()}; jpy = {d: r["JPY"] for d, r in fx.items()}
     cross = {d: krw[d] / jpy[d] * 100 for d in krw}
+    ds = sorted(krw)
+    if len(ds) > 300:   # 날짜는 세 환율이 공유 -> 한 번만 저장
+        data_hist = {"dates": ds, "v": [[round(krw[d], 2) for d in ds], [round(jpy[d], 2) for d in ds], [round(cross[d], 2) for d in ds]]}
+    else: data_hist = None
     # 금리
     y10, y3, m3 = fred("DGS10"), fred("DGS3"), fred("DTB3")
     data = {
-        "fx": [["원/달러", round(tail(krw, 1)[0], 2), tail(krw, 40)],
-               ["엔/달러", round(tail(jpy, 1)[0], 2), tail(jpy, 40)],
-               ["엔/원(100엔)", round(tail(cross, 1)[0], 2), tail(cross, 40)]],
+        # 각 항목: [이름, 최신값, 최근 40영업일 값, 그 값들의 날짜]
+        "fx": [["원/달러", round(tail(krw, 1)[0], 2), tail(krw, 40), sorted(krw)[-40:]],
+               ["엔/달러", round(tail(jpy, 1)[0], 2), tail(jpy, 40), sorted(jpy)[-40:]],
+               ["엔/원(100엔)", round(tail(cross, 1)[0], 2), tail(cross, 40), sorted(cross)[-40:]]],
         "y10": tail({k: v for k, v in y10.items() if k in y3}, 60),
         "y3": tail({k: v for k, v in y3.items() if k in y10}, 60),
         "m3": tail(m3, 1)[0],
     }
+    if data_hist: data["fx_hist"] = data_hist
     # 한국 국고채 10년 (ECOS 키가 없으면 건너뜀)
     if ECOS:
         try:
