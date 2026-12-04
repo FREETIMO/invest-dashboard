@@ -56,6 +56,9 @@ main#v-stock{align-items:start}
 .stk{display:flex;height:10px;border-radius:5px;overflow:hidden;background:var(--bd)}
 .lst{font-size:13px}.lst div{padding:6px 0;border-bottom:1px solid var(--bd)}
 .scroll{overflow-x:auto}
+.lst a{color:var(--tx);text-decoration:none}.lst a:hover{text-decoration:underline}
+.tg{display:inline-block;font-size:11px;border:1px solid var(--bd);border-radius:99px;padding:0 7px;margin-left:4px;color:var(--mut)}
+.tg.k{color:var(--ac);border-color:var(--ac)}.tg.r{color:var(--str);border-color:var(--str)}
 #sc-rd{font-size:13px;min-height:20px}
 #diag{max-width:1200px;margin:0 auto;padding:0 16px 40px;font-size:12px;color:var(--mut)}
 #diag b{color:var(--tx)}
@@ -224,7 +227,7 @@ function render(){
   if(stkState==="ok")renderStock();
 }
 /* ===== 주식 탭 (data/stocks.json, 탭을 처음 열 때 불러옴) ===== */
-let STK=null,stkState="idle",curSym=null,curRange="1Y",STKV=null;
+let STK=null,stkState="idle",curSym=null,curRange="1Y",STKV=null,newsTag="전체";
 const RANGES=[["1M",1],["6M",6],["1Y",12],["5Y",60],["전체",0]];
 const esc=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const fmN=(a,nd=2)=>a==null?"-":Number(a).toLocaleString(undefined,{minimumFractionDigits:nd,maximumFractionDigits:nd});
@@ -242,8 +245,9 @@ async function loadStocks(){
   }catch(e){stkState="data/stocks.json을 불러오지 못했습니다 ("+e.message+")"}
   renderStock();
 }
-function pickStock(k){curSym=k;renderStock()}
+function pickStock(k){curSym=k;newsTag="전체";renderStock()}
 function setRange(r){curRange=r;renderStock()}
+function setNewsTag(t){newsTag=t;renderStock()}
 function stkChart(d,v){
   const up=C("--up"),dn=C("--dn"),ac=C("--ac"),mut=C("--mut"),bd=C("--bd"),n=v.length;
   if(n<2)return `<div class="sub">차트 데이터가 부족합니다.</div>`;
@@ -324,12 +328,21 @@ function renderStock(){
   const UD=A.ud||[],AM={up:"상향",down:"하향",init:"신규",main:"유지",reit:"재확인",target:"목표가"};
   if(UD.length)an+=`<div class="sub" style="margin:14px 0 2px">최근 의견·목표가 변경</div><div class="lst">${UD.map(u=>`<div><span class="sub" style="margin:0">${sd(u.d)}</span> <b>${esc(u.firm)}</b> ${esc(AM[u.act]||u.act)}${u.to?` · ${u.from&&u.from!==u.to?esc(u.from)+" → ":""}${esc(u.to)}`:""}${u.pt!=null?` · 목표가 ${u.ppt!=null&&u.ppt!==u.pt?fmN(u.ppt,0)+" → ":""}<b>${fmN(u.pt,0)}</b>`:""}</div>`).join("")}</div>`;
   if(!an)an=`<div class="sub">애널리스트 커버리지 데이터가 없습니다. (상장 직후이거나 소형주면 비어 있을 수 있습니다)</div>`;
-  const ph=(t,s)=>`<section class="card c4 ph"><h2>${t}</h2><p class="sub" style="margin:0">${s}</p></section>`;
+  // 뉴스
+  const NW=S.news||[],TG=["전체","계약","실적","리스크","애널리스트"],nf=newsTag==="전체"?NW:NW.filter(x=>(x.tg||[]).includes(newsTag));
+  const ago=d=>{const h=(Date.now()-Date.parse(d))/36e5;return h<1?"방금":h<24?Math.floor(h)+"시간 전":Math.floor(h/24)+"일 전"};
+  const tgc=t=>t==="리스크"?"r":t==="계약"?"k":"";
+  const newsCard=`<section class="card c12"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><h2 style="margin:0">뉴스 <span class="sub" style="margin:0">최근 2주 헤드라인 · 구글 뉴스</span></h2>
+    <div class="tabs" style="margin:0">${TG.map(t=>`<button class="${t===newsTag?'on':''}" onclick="setNewsTag('${t}')">${t} ${t==="전체"?NW.length:NW.filter(x=>(x.tg||[]).includes(t)).length}</button>`).join("")}</div></div>
+    ${nf.length?`<div class="lst" style="margin-top:6px">${nf.map(x=>`<div><a href="${/^https?:\/\//.test(x.u||"")?esc(x.u):"#"}" target="_blank" rel="noopener noreferrer"><b>${esc(x.t)}</b></a><div class="sub" style="margin:2px 0 0">${esc(x.s||"출처 미상")} · ${ago(x.d)} (${sd(x.d.slice(0,10))})${(x.tg||[]).map(t=>`<span class="tg ${tgc(t)}">${esc(t)}</span>`).join("")}</div></div>`).join("")}</div>`
+    :`<div class="sub" style="margin-top:8px">${NW.length?"이 분류에 해당하는 기사가 없습니다.":"수집된 뉴스가 없습니다. (수집 실패이거나 최근 2주간 기사가 없는 경우)"}</div>`}
+    <div class="sub" style="margin:8px 0 0">제목·링크만 가져오며 기사를 누르면 원문으로 이동합니다. 분류 라벨은 제목 키워드로 자동 분류한 참고용이라 틀릴 수 있고, 검색어가 비슷한 다른 회사 기사가 섞일 수 있습니다.</div></section>`;
+  const ph=(t,s)=>`<section class="card c6 ph"><h2>${t}</h2><p class="sub" style="margin:0">${s}</p></section>`;
   const w=(STK.meta&&STK.meta.warnings||[]).filter(x=>String(x).startsWith(curSym+":")||String(x).startsWith(curSym+" "));
   el.innerHTML=tabs+head+chart
     +`<section class="card c6"><h2>수익</h2><p class="sub">분기 매출·순이익·EPS</p>${earn}</section>`
     +`<section class="card c6"><h2>애널리스트 목표주가</h2><p class="sub">월가 평균 목표가와 현재가 비교</p>${an}</section>`
-    +ph("뉴스","2단계에서 자동 수집 예정 (Google News RSS)")+ph("계약 · 공시","2단계에서 SEC 공시(8-K) 연동 예정")+ph("리스크","3단계에서 내 메모 + 자동 신호(공매도·희석)로 채울 예정")
+    +newsCard+ph("계약 · 공시","다음 단계에서 SEC 공시(8-K) 연동 예정")+ph("리스크","3단계에서 내 메모 + 자동 신호(공매도·희석)로 채울 예정")
     +`<div class="c12 sub" style="margin:0">데이터 갱신 ${esc(STK.meta&&STK.meta.updated||"?")} · 출처 야후 파이낸스(비공식, 지연·누락 가능) · 투자 판단용이 아닌 참고 자료${w.length?"<br>수집 경고: "+w.map(esc).join(" / "):""}</div>`;
 }
 function setView(v){
