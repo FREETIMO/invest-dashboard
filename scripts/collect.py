@@ -44,7 +44,7 @@ def kofia(name, days=520):
     return out
 
 # ---- 시장 열기 지표: 점수화 없이 실제 수치와 최근 1년 평균을 그대로 제공 ----
-UNIT = 1_000_000  # 금융투자협회 값의 단위를 백만원으로 가정(조원 = 값/1,000,000). 뉴스 수치와 안 맞으면 이 숫자만 수정
+UNIT = 1_000_000_000_000  # 금융투자협회 값은 원 단위(조원 = 값/1조). 뉴스 수치와 안 맞으면 이 숫자만 수정
 
 def indicator(name, series, div, unit, nd, hint, win=None):
     ks = sorted(series)[-(win or WIN):]
