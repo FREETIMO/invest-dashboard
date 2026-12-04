@@ -132,7 +132,7 @@ def buffett(warn):
 # ---- 한국 국고채 10년 (한국은행 ECOS 시장금리(일별), 무료 인증키 필요) ----
 ECOS = os.environ.get("ECOS_KEY", "")
 
-def ecos_kr10(days=120):
+def ecos_kr10(days=400):
     base = "https://ecos.bok.or.kr/api/"
     # 통계표 817Y002 = 시장금리(일별). 항목코드를 이름("국고채(10년)")으로 찾아서 코드가 바뀌어도 대응
     js = json.loads(get(f"{base}StatisticItemList/{ECOS}/json/kr/1/200/817Y002/"))
@@ -141,7 +141,7 @@ def ecos_kr10(days=120):
     if not cand: raise ValueError("국고채(10년) 항목을 찾지 못함")
     code = cand[0]["ITEM_CODE"]
     end = datetime.date.today(); start = end - datetime.timedelta(days=days)
-    js = json.loads(get(f"{base}StatisticSearch/{ECOS}/json/kr/1/300/817Y002/D/{start:%Y%m%d}/{end:%Y%m%d}/{code}"))
+    js = json.loads(get(f"{base}StatisticSearch/{ECOS}/json/kr/1/500/817Y002/D/{start:%Y%m%d}/{end:%Y%m%d}/{code}"))
     if "StatisticSearch" not in js: raise ValueError(js.get("RESULT", {}).get("MESSAGE", "시계열 응답 오류"))
     out = {}
     for r in js["StatisticSearch"]["row"]:
@@ -199,12 +199,28 @@ def main():
     }
     if data_hist: data["fx_hist"] = data_hist
     # 한국 국고채 10년 (ECOS 키가 없으면 건너뜀)
+    kr = None
     if ECOS:
         try:
             kr = ecos_kr10()
             data["kr10"] = {"v": tail(kr, 60), "asof": max(kr)}
         except Exception as e: warn.append(f"한국 10년물 실패: {type(e).__name__} {str(e)[:120]}")
     else: warn.append("ECOS_KEY 없음: 한국 10년물 제외")
+    # 금리 1년 차트용 시리즈(날짜 포함): 미국 10년·3개월·10Y-3Y 스프레드, 한국 10년, 한미 금리차
+    try:
+        def lastyear(d):
+            ks = sorted(d); lim = (datetime.date.fromisoformat(ks[-1]) - datetime.timedelta(days=365)).isoformat()
+            return {k: d[k] for k in ks if k >= lim}
+        def pack(d):
+            ks = sorted(d); return {"d": ks, "v": [round(d[k], 3) for k in ks]}
+        spd = {k: y10[k] - y3[k] for k in y10 if k in y3}
+        yh = {"us10": pack(lastyear(y10)), "us3m": pack(lastyear(m3)), "spread": pack(lastyear(spd))}
+        if kr:
+            k1 = lastyear(kr); kd = sorted(k1); us = align(y10, kd)
+            yh["kr10"] = pack(k1)
+            yh["gap"] = pack({d: k1[d] - u for d, u in zip(kd, us) if u is not None})
+        data["yh"] = yh
+    except Exception as e: warn.append(f"금리 1년 시리즈 실패: {type(e).__name__} {str(e)[:100]}")
     # 시장 열기 지표 + 종합 점수
     mk, src = [], []
     def add(pos, name, series, div, unit, nd, hint, sign, win):
