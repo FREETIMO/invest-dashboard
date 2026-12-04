@@ -12,10 +12,16 @@
 html{scroll-padding-top:env(safe-area-inset-top,0px)}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--tx);font-family:-apple-system,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif;line-height:1.5}
-header{padding:20px 16px 8px;max-width:1200px;margin:auto;display:flex;flex-wrap:wrap;gap:8px;align-items:baseline;justify-content:space-between}
+nav{position:sticky;top:env(safe-area-inset-top,0px);z-index:10;background:var(--bg);border-bottom:1px solid var(--bd)}
+.navin{max-width:1200px;margin:auto;padding:12px 16px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+.navin .l{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.seg{display:inline-flex;background:var(--card);border:1px solid var(--bd);border-radius:99px;padding:3px}
+.seg button{border:0;background:none;color:var(--mut);font:inherit;font-size:14px;font-weight:600;padding:6px 18px;border-radius:99px;cursor:pointer}
+.seg button.on{background:var(--ac);color:#111}
+main[hidden]{display:none}
 h1{font-size:22px;margin:0}
 .badge{font-size:12px;color:var(--ac);border:1px solid var(--ac);border-radius:99px;padding:2px 10px}
-main{max-width:1200px;margin:auto;padding:8px 16px 40px;display:grid;grid-template-columns:repeat(12,1fr);gap:14px}
+main{max-width:1200px;margin:auto;padding:14px 16px 40px;display:grid;grid-template-columns:repeat(12,1fr);gap:14px}
 .card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:16px;min-width:0}
 .card h2{font-size:15px;margin:0 0 2px}
 .sub{font-size:12px;color:var(--mut);margin:0 0 10px}
@@ -47,11 +53,12 @@ th{color:var(--mut);font-weight:500;font-size:12px}
 </style>
 </head>
 <body>
-<header>
-  <h1>📊 나만의 투자 대시보드</h1>
+<nav><div class="navin">
+  <div class="l"><h1>📊 나만의 투자 대시보드</h1>
+    <div class="seg" role="tablist"><button id="tb-macro" class="on" role="tab" onclick="setView('macro')">🌐 매크로</button><button id="tb-stock" role="tab" onclick="setView('stock')">🔎 주식</button></div></div>
   <span class="badge" id="badge">샘플 데이터</span>
-</header>
-<main>
+</div></nav>
+<main id="v-macro">
   <section class="card c7"><h2>① 시장 열기 지표</h2><p class="sub">투자자예탁금·신용융자·VIX·하이일드 스프레드의 현재 수치와 평균 비교 (한국 지표 1년, 미국 지표 5년)</p><div id="heatbox"></div><div id="mk" class="row2"></div></section>
   <section class="card c5"><h2>② 미국 증시 밸류에이션</h2><h3 style="font-size:14px;margin:10px 0 2px">2-1 MM Bull &amp; Bear 지표</h3><p class="sub">MacroMicro US Bull and Bear Indicator · 월 1회 갱신</p><a class="lnk" href="https://en.macromicro.me/collections/34/us-stock-relative/142681/us-mm-bull-and-bear-indicator" target="_blank" rel="noopener">원본 차트 보기 ↗</a>
     <h3 style="font-size:14px;margin:18px 0 2px">2-2 지수 PER</h3><p class="sub">현재 PER · 금리와 비교 · 차트는 GuruFocus</p>
@@ -64,7 +71,9 @@ th{color:var(--mut);font-weight:500;font-size:12px}
   <section class="card c12"><h2>③ 환율</h2><p class="sub">원/달러 · 엔/달러 · 엔/원(100엔) · 6개월·1년·5년 차트 (유럽중앙은행 ECB 일별 기준환율, 마지막 값은 접속 시점 조회값)</p><div id="fx" class="row"></div></section>
   <section class="card c12"><h2>④ 금리 (미국·한국)</h2><p class="sub">미국 10년물 · 3개월물 · 10Y−3M 스프레드 · 한국 국고채 10년 · 한미 10년물 금리차 · 일본 국채 10년 · 각 차트는 최근 1년</p><div id="yl" class="row"></div></section>
   <section class="card c12"><h2>⑤ 원자재 (금·은·WTI 원유)</h2><p class="sub">금·은은 COMEX 선물, WTI는 NYMEX 선물의 최근월물 연속 시세(야후 파이낸스) · 6개월·1년·5년 · 현물 가격과 차이가 있을 수 있고 하루 1회 갱신</p><div id="cm" class="row"></div></section>
-  <section class="card c12"><h2>⑥ 관심종목 수사 보드</h2><p class="sub">뉴스 · 계약/수익 · 리스크를 붉은 실로 연결</p><div class="tabs" id="tabs"></div><div class="board" id="board"></div></section>
+</main>
+<main id="v-stock" hidden>
+  <section class="card c12"><h2>관심종목 수사 보드</h2><p class="sub">뉴스 · 계약/수익 · 리스크를 붉은 실로 연결</p><div class="tabs" id="tabs"></div><div class="board" id="board"></div></section>
 </main>
 <div id="diag"></div>
 <script>
@@ -210,6 +219,15 @@ function render(){
   $("cm").innerHTML=(CM&&CM.length)?CM.map(c=>cmCard(c,up,dn,ac,mut)).join(""):'<div class="sub">아직 수집되지 않았습니다. 데이터 갱신 후 표시됩니다.</div>';
   board(cur);
 }
+function setView(v){
+  if(v!=="stock")v="macro";
+  $("v-macro").hidden=v!=="macro";$("v-stock").hidden=v!=="stock";
+  $("tb-macro").classList.toggle("on",v==="macro");$("tb-stock").classList.toggle("on",v==="stock");
+  try{history.replaceState(null,"","#"+v)}catch(e){}
+  try{localStorage.setItem("view",v)}catch(e){}
+  window.scrollTo(0,0);
+}
+(function(){let v=location.hash.slice(1);if(v!=="macro"&&v!=="stock"){try{v=localStorage.getItem("view")}catch(e){}}setView(v)})();
 let cur="FLY";
 function board(t){
   cur=t;const T=DATA.tickers[t],ac=C("--ac"),str=C("--str"),nb=C("--note");
