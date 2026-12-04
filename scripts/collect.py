@@ -34,50 +34,17 @@ def kofia(name, days=520):
         out[f"{d[:4]}-{d[4:6]}-{d[6:]}"] = float(str(it[field]).replace(",", ""))
     return out
 
-# ---- 과열도 계산: 각 지표의 '최근 1년 내 위치(백분위)'를 평균 ----
-def align(series, dates):
-    ks = sorted(series); out = []
-    for d in dates:
-        i = bisect.bisect_right(ks, d) - 1
-        out.append(series[ks[i]] if i >= 0 else None)
-    return out
+# ---- 시장 열기 지표: 점수화 없이 실제 수치와 최근 1년 평균을 그대로 제공 ----
+UNIT = 1_000_000  # 금융투자협회 값의 단위를 백만원으로 가정(조원 = 값/1,000,000). 뉴스 수치와 안 맞으면 이 숫자만 수정
 
-def pct(window, x): return sum(v <= x for v in window) / len(window) * 100
-
-# 금융투자협회 API 값의 단위: 백만원으로 가정 -> 조원 표시(1조원 = 1,000,000백만원)
-# 뉴스(예: 신용융자 약 28~33조, 예탁금 약 100조 안팎)와 맞는지 확인하고, 안 맞으면 이 숫자만 고치세요
-UNIT = 1_000_000
-
-def label(v):
-    return "매우 냉각" if v < 20 else "냉각" if v < 40 else "중립" if v < 60 else "과열 조짐" if v < 80 else "과열"
-
-def stat(n, c, al, last, fmt, win):
-    w = [x for x in al[max(0, last - win + 1):last + 1] if x is not None]
-    cur, avg = al[last], sum(w) / len(w)
-    return {"name": n, "pct": round(c[last], 0) if c[last] is not None else None,
-            "cur": fmt(cur), "avg": fmt(avg), "dev": round((cur / avg - 1) * 100, 1) if avg else None}
-
-def heat(parts, win=250, minn=120, show=90):
-    # parts: {이름: (시계열dict, 반전여부, 표시용 원값 문자열 or None)}
-    dates = sorted(next(iter(parts.values()))[0])
-    comps = {}; als = {}
-    for name, (s, inv, _) in parts.items():
-        al = align(s, dates); als[name] = al; res = []
-        for i, v in enumerate(al):
-            w = [x for x in al[max(0, i - win + 1):i + 1] if x is not None]
-            if v is None or len(w) < minn: res.append(None); continue
-            p = pct(w, v); res.append(100 - p if inv else p)
-        comps[name] = res
-    total = []
-    for i in range(len(dates)):
-        v = [c[i] for c in comps.values() if c[i] is not None]
-        total.append(sum(v) / len(v) if v else None)
-    idx = [i for i, v in enumerate(total) if v is not None][-show:]
-    if not idx: return None
-    last = idx[-1]
-    return {"asof": dates[last], "dates": [dates[i] for i in idx], "series": [round(total[i], 1) for i in idx],
-            "latest": round(total[last], 1), "label": label(total[last]),
-            "parts": [stat(n, c, als[n], last, parts[n][2], win) for n, c in comps.items()]}
+def indicator(name, series, div, unit, nd, hint, win=250):
+    ks = sorted(series)[-win:]
+    vals = [series[k] / div for k in ks]
+    cur, avg = vals[-1], sum(vals) / len(vals)
+    return {"name": name, "unit": unit, "nd": nd, "hint": hint, "asof": ks[-1],
+            "cur": round(cur, 3), "avg": round(avg, 3), "dev": round((cur / avg - 1) * 100, 1) if avg else None,
+            "min": round(min(vals), 3), "max": round(max(vals), 3), "n": len(vals),
+            "series": [round(v, 3) for v in vals]}
 
 def main():
     warn = []
@@ -96,25 +63,23 @@ def main():
         "y3": tail({k: v for k, v in y3.items() if k in y10}, 60),
         "m3": tail(m3, 1)[0],
     }
-    # 과열도
-    parts = {}
+    # 시장 열기 지표
+    mk = []
     try:
-        vix, hy = fred("VIXCLS"), fred("BAMLH0A0HYM2")
-        parts["VIX(낮을수록 과열)"] = (vix, True, lambda v: f"{v:.1f}")
-        parts["하이일드 스프레드(좁을수록 과열)"] = (hy, True, lambda v: f"{v:.2f}%p")
-    except Exception as e: warn.append(f"FRED 심리지표 실패: {e}")
+        mk.append(indicator("VIX (공포지수)", fred("VIXCLS"), 1, "", 1, "S&P500 옵션이 예상하는 변동성. 낮을수록 시장이 안심, 높을수록 불안"))
+        mk.append(indicator("하이일드 스프레드", fred("BAMLH0A0HYM2"), 1, "%p", 2, "위험한 회사채와 국채의 금리 차. 좁을수록 위험을 선호, 넓을수록 회피"))
+    except Exception as e: warn.append(f"FRED 시장지표 실패: {e}")
     if KEY:
-        for name, title in (("deposit", "투자자예탁금"), ("credit", "신용융자 잔고")):
-            try: parts[title] = (kofia(name), False, lambda v: f"{v / UNIT:.1f}조원")
+        for name, title, hint in (("deposit", "투자자예탁금", "증시 대기 자금. 많을수록 주식을 살 수 있는 현금이 많다는 뜻"),
+                                  ("credit", "신용융자 잔고", "빚내서 주식을 산 금액. 많을수록 빚투가 많다는 뜻")):
+            try: mk.insert(0 if name == "deposit" else 1, indicator(title, kofia(name), UNIT, "조원", 1, hint))
             except Exception as e: warn.append(f"{title} 실패: {e}")
     else: warn.append("DATA_GO_KR_KEY 없음: 한국 지표 제외")
-    if parts:
-        h = heat(parts)
-        if h: data["heat"] = h
+    if mk: data["market"] = mk
     data["meta"] = {"updated": max(krw), "warnings": warn}
     pathlib.Path("data").mkdir(exist_ok=True)
     pathlib.Path("data/data.json").write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
-    print("saved", data["meta"], data.get("heat", {}).get("latest"))
+    print("saved", data["meta"], [m["name"] for m in data.get("market", [])])
 
 if __name__ == "__main__":
     main()
