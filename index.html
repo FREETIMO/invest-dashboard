@@ -62,7 +62,7 @@ th{color:var(--mut);font-weight:500;font-size:12px}
     <div id="bf"></div>
     <a class="lnk" href="https://www.currentmarketvaluation.com/models/buffett-indicator.php" target="_blank" rel="noopener">버핏 지표 차트 (Current Market Valuation) ↗</a></section>
   <section class="card c12"><h2>③ 환율</h2><p class="sub">원/달러 · 엔/달러 · 엔/원(100엔) · 6개월·1년·5년 차트 (유럽중앙은행 ECB 일별 기준환율, 마지막 값은 접속 시점 조회값)</p><div id="fx" class="row"></div></section>
-  <section class="card c12"><h2>④ 금리 (미국·한국)</h2><p class="sub">미국 10년물 · 3개월물 · 10Y−3Y 스프레드 · 한국 국고채 10년 · 한미 10년물 금리차 · 각 차트는 최근 1년</p><div id="yl" class="row"></div></section>
+  <section class="card c12"><h2>④ 금리 (미국·한국)</h2><p class="sub">미국 10년물 · 3개월물 · 10Y−3M 스프레드 · 한국 국고채 10년 · 한미 10년물 금리차 · 각 차트는 최근 1년</p><div id="yl" class="row"></div></section>
   <section class="card c12"><h2>⑤ 관심종목 수사 보드</h2><p class="sub">뉴스 · 계약/수익 · 리스크를 붉은 실로 연결</p><div class="tabs" id="tabs"></div><div class="board" id="board"></div></section>
 </main>
 <div id="diag"></div>
@@ -184,11 +184,11 @@ function render(){
   // 5
   $("fx").innerHTML=DATA.fx.map((f,i)=>fxCard(f,i,ac,up,dn,mut)).join("");
   // 6
-  const sp=DATA.y10.map((x,i)=>x-DATA.y3[i]),l=a=>a[a.length-1],YH=DATA.yh||{};
+  const l=a=>a[a.length-1],YH=DATA.yh||{},sp3m=(YH.spread&&YH.spread.v&&YH.spread.v.length)?l(YH.spread.v):(l(DATA.y10)-DATA.m3);
   const K=DATA.kr10,items=[
     {t:"미국 10년물",big:l(DATA.y10).toFixed(2)+"%",h:YH.us10,mult:1,nd:2,unit:"%",fb:DATA.y10},
     {t:"미국 3개월물",big:DATA.m3.toFixed(2)+"%",h:YH.us3m,mult:1,nd:2,unit:"%"},
-    {t:"미국 10Y−3Y 스프레드",big:(l(sp)*100).toFixed(0)+"bp",h:YH.spread,mult:100,nd:0,unit:"bp",zero:"점선 = 0 · 아래로 내려가면 역전",fb:sp}];
+    {t:"미국 10Y−3M 스프레드",big:(sp3m*100).toFixed(0)+"bp",note:"10년물 − 3개월물",h:YH.spread,mult:100,nd:0,unit:"bp",zero:"점선 = 0 · 아래로 내려가면 역전(10년물 < 3개월물)"}];
   if(K&&K.v&&K.v.length){const kl=K.v[K.v.length-1],gap=(kl-l(DATA.y10))*100;
     items.push({t:"한국 국고채 10년",big:kl.toFixed(2)+"%",note:"기준 "+K.asof,h:YH.kr10,mult:1,nd:2,unit:"%",fb:K.v},
       {t:"한미 10년물 금리차",big:(gap>=0?"+":"")+gap.toFixed(0)+"bp",note:"한국 − 미국",h:YH.gap,mult:100,nd:0,unit:"bp",zero:"점선 = 0 · 마이너스 = 미국이 더 높음"})}
