@@ -233,7 +233,7 @@ def etf_pers():
     return out, errs
 
 
-IDX_SYMS = [("S&P 500", "^GSPC"), ("나스닥 100", "^NDX"), ("다우존스", "^DJI"), ("러셀 2000", "^RUT")]
+IDX_SYMS = [("S&P 500", "^GSPC"), ("나스닥 종합", "^IXIC"), ("다우존스", "^DJI"), ("러셀 2000", "^RUT")]
 
 
 def idx_ath(warn):
