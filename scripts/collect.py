@@ -151,6 +151,33 @@ def ecos_kr10(days=400):
     return out
 
 
+# ---- 일본 국채 10년 (일본 재무성 공개 CSV, 일별, 키 불필요) ----
+JP_URLS = ["https://www.mof.go.jp/english/policy/jgbs/reference/interest_rate/jgbcm_all.csv",  # 1974년~ 전체
+           "https://www.mof.go.jp/english/policy/jgbs/reference/interest_rate/jgbcm.csv"]      # 위가 실패하면 현재 파일
+
+def getb(url):
+    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+    return urllib.request.urlopen(req, timeout=40).read().decode("cp932", errors="replace")
+
+def jgb10():
+    last = "알 수 없음"
+    for url in JP_URLS:
+        try:
+            rows = list(csv.reader(io.StringIO(getb(url))))
+            hi = next(i for i, r in enumerate(rows) if r and r[0].strip().lower().startswith("date"))
+            col = [c.strip() for c in rows[hi]].index("10Y")
+            out = {}
+            for r in rows[hi + 1:]:
+                try:
+                    y, m, d = r[0].strip().split("/")
+                    out[f"{int(y):04d}-{int(m):02d}-{int(d):02d}"] = float(r[col])
+                except (ValueError, IndexError): pass   # 결측("-")이나 설명 줄은 건너뜀
+            if len(out) > 100: return out
+            last = f"행 부족({len(out)})"
+        except Exception as e: last = f"{type(e).__name__} {str(e)[:80]}"
+    raise ValueError(last)
+
+
 def etf_pers():
     import time
     import yfinance as yf  # 워크플로에서 pip install yfinance 필요
@@ -206,6 +233,11 @@ def main():
             data["kr10"] = {"v": tail(kr, 60), "asof": max(kr)}
         except Exception as e: warn.append(f"한국 10년물 실패: {type(e).__name__} {str(e)[:120]}")
     else: warn.append("ECOS_KEY 없음: 한국 10년물 제외")
+    # 일본 국채 10년 (일본 재무성)
+    jp = None
+    try:
+        jp = jgb10(); data["jp10"] = {"v": tail(jp, 60), "asof": max(jp)}
+    except Exception as e: warn.append(f"일본 10년물 실패: {e}")
     # 금리 1년 차트용 시리즈(날짜 포함): 미국 10년·3개월·10Y-3M 스프레드, 한국 10년, 한미 금리차
     try:
         def lastyear(d):
@@ -219,6 +251,7 @@ def main():
             k1 = lastyear(kr); kd = sorted(k1); us = align(y10, kd)
             yh["kr10"] = pack(k1)
             yh["gap"] = pack({d: k1[d] - u for d, u in zip(kd, us) if u is not None})
+        if jp: yh["jp10"] = pack(lastyear(jp))
         data["yh"] = yh
     except Exception as e: warn.append(f"금리 1년 시리즈 실패: {type(e).__name__} {str(e)[:100]}")
     # 시장 열기 지표 + 종합 점수
