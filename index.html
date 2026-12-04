@@ -381,10 +381,10 @@ function renderStock(){
     <div class="sub" style="margin:8px 0 0">Form 4 중 공개시장 매수(P)·매도(S)만 집계했고, 세금 납부용 주식 상계(F)·주식 보상(A)·옵션 행사(M)·증여(G)와 파생증권 거래는 제외했습니다. 임원 매도는 세금·자산 분산·사전 계획(10b5-1)인 경우가 많아 그 자체로 악재는 아니고, 공개시장 매수가 상대적으로 더 의미 있는 신호입니다. 표본은 최근 90일 중 최대 30건이며, 보유 비중은 야후 파이낸스 값이라 부정확할 수 있습니다(기관 비중이 100%를 넘기도 합니다).</div></section>`;
   const ph=(t,s)=>`<section class="card c12 ph"><h2>${t}</h2><p class="sub" style="margin:0">${s}</p></section>`;
   const w=(STK.meta&&STK.meta.warnings||[]).filter(x=>String(x).startsWith(curSym+":")||String(x).startsWith(curSym+" "));
-  el.innerHTML=tabs+head+chart
+  el.innerHTML=tabs+head+chart+insCard
     +`<section class="card c6"><h2>수익</h2><p class="sub">분기 매출·순이익·EPS</p>${earn}</section>`
     +`<div class="c6" style="display:flex;flex-direction:column;gap:14px;min-width:0"><section class="card"><h2>애널리스트 목표주가</h2><p class="sub">월가 평균 목표가와 현재가 비교</p>${an}</section>${riskCard}</div>`
-    +newsCard+secCard+conCard+insCard
+    +newsCard+secCard+conCard
     +`<div class="c12 sub" style="margin:0">데이터 갱신 ${esc(STK.meta&&STK.meta.updated||"?")} · 출처 야후 파이낸스(비공식, 지연·누락 가능) · 투자 판단용이 아닌 참고 자료${w.length?"<br>수집 경고: "+w.map(esc).join(" / "):""}</div>`;
 }
 // 분기 매출 막대 차트 (막대=매출, 아래 ▲▼=전분기 대비, 마우스를 올리면 전년 동기 대비도 표시)
