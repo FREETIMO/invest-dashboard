@@ -87,7 +87,7 @@ def composite(src, show=90):
                       for (st, _, _, _), c in zip(src, cols)]}
 
 # ---- 지수 PER: 야후 파이낸스의 ETF trailing PER(현재값만). 지수 자체 PER과는 차이가 있을 수 있음 ----
-PER_ETFS = [("S&P 500", "SPY"), ("나스닥 100", "QQQ"), ("다우존스", "DIA"), ("러셀 2000", "IWM"), ("KOSPI 200", "069500.KS")]
+PER_ETFS = [("S&P 500", "SPY"), ("나스닥 100", "QQQ"), ("다우존스", "DIA"), ("러셀 2000", "IWM")]
 
 def etf_pers():
     import time
