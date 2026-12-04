@@ -89,21 +89,6 @@ def composite(src, show=90):
 # ---- 지수 PER: 야후 파이낸스의 ETF trailing PER(현재값만). 지수 자체 PER과는 차이가 있을 수 있음 ----
 PER_ETFS = [("S&P 500", "SPY"), ("나스닥 100", "QQQ"), ("다우존스", "DIA"), ("러셀 2000", "IWM")]
 
-# ---- S&P 500 CAPE(쉴러 PER): multpl.com 에서 현재값과 장기 평균을 읽음 (무료, 월 단위로만 바뀌어도 충분) ----
-def cape():
-    import re
-    req = urllib.request.Request("https://www.multpl.com/shiller-pe", headers={"User-Agent": "Mozilla/5.0 (dashboard-bot)"})
-    html = urllib.request.urlopen(req, timeout=30).read().decode("utf-8", "ignore")
-    text = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", html))
-    m_cur = re.search(r"Current\s+Shiller PE Ratio\s*:\s*([\d.]+)", text)
-    m_avg = re.search(r"Mean\s*:?\s*\|?\s*([\d.]+)", text)
-    cur = float(m_cur.group(1)) if m_cur else None
-    avg = float(m_avg.group(1)) if m_avg else None
-    if cur is None or not 5 < cur < 80: raise ValueError("CAPE 현재값을 읽지 못함(페이지 구조 변경?)")
-    if avg is not None and not 10 < avg < 30: avg = None   # 이상하면 평균은 버리고 현재값만 사용
-    return {"cur": round(cur, 2), "mean": round(avg, 2) if avg else None, "asof": str(datetime.date.today()), "src": "multpl.com"}
-
-
 def etf_pers():
     import time
     import yfinance as yf  # 워크플로에서 pip install yfinance 필요
@@ -171,9 +156,6 @@ def main():
             data["pe"] = pe
             data["pe_meta"] = {"asof": str(today), "note": "ETF(SPY·QQQ·DIA·IWM)의 야후 파이낸스 trailing PER. 지수 자체의 PER과는 계산 방식이 달라 차이가 있을 수 있습니다."}
     except Exception as e: warn.append(f"PER 실패: {type(e).__name__} {str(e)[:120]}")
-    # S&P 500 CAPE (실패해도 PER 카드는 그대로 표시됨)
-    try: data["cape"] = cape()
-    except Exception as e: warn.append(f"CAPE 실패: {type(e).__name__} {str(e)[:120]}")
     data["meta"] = {"updated": max(krw), "warnings": warn}
     pathlib.Path("data").mkdir(exist_ok=True)
     pathlib.Path("data/data.json").write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
