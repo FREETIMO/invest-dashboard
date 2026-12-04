@@ -266,7 +266,7 @@ function stkChart(d,v,evs){
   const MK={"실적":["#f59e0b","실적 발표"],"계약":["#16a34a","중요 계약(8-K 1.01)"],"발행":["#8b5cf6","증권 발행(S-1·S-3·424B)"],"리스크":["#dc2626","리스크 공시"]};
   const mkL=[];(evs||[]).forEach(e=>{if(e.d<d[0]||e.d>d[n-1]||!MK[e.k])return;let j=d.findIndex(x=>x>=e.d);if(j<0)return;mkL.push({...e,j})});
   STKV.mk=mkL;
-  const mkS=mkL.map((e,i)=>`<g class="mk" style="cursor:pointer" onclick="stkMk(${i})"><title>${esc(e.d+" · "+e.k+" · "+e.ti)}</title><line x1="${xs[e.j].toFixed(1)}" x2="${xs[e.j].toFixed(1)}" y1="${ys[e.j].toFixed(1)}" y2="${H-PB}" stroke="${MK[e.k][0]}" stroke-width=".8" opacity=".35"/><circle cx="${xs[e.j].toFixed(1)}" cy="${ys[e.j].toFixed(1)}" r="4.6" fill="${MK[e.k][0]}" stroke="var(--card)" stroke-width="1.4"/></g>`).join("");
+  const mkS=mkL.map((e,i)=>`<g class="mk" style="cursor:pointer" onclick="stkMk(${i})"><title>${esc(e.d+" · "+e.k+" · "+e.ti)}</title><line pointer-events="none" x1="${xs[e.j].toFixed(1)}" x2="${xs[e.j].toFixed(1)}" y1="${ys[e.j].toFixed(1)}" y2="${H-PB}" stroke="${MK[e.k][0]}" stroke-width=".8" opacity=".35"/><circle cx="${xs[e.j].toFixed(1)}" cy="${ys[e.j].toFixed(1)}" r="4.6" fill="${MK[e.k][0]}" stroke="var(--card)" stroke-width="1.4"/><circle cx="${xs[e.j].toFixed(1)}" cy="${ys[e.j].toFixed(1)}" r="10" fill="transparent"/></g>`).join("");
   const kc={};mkL.forEach(e=>kc[e.k]=(kc[e.k]||0)+1);
   const lg=Object.keys(MK).map(k=>`<span style="display:inline-flex;align-items:center;gap:4px;margin-right:12px"><i style="width:9px;height:9px;border-radius:50%;background:${MK[k][0]};display:inline-block"></i>${MK[k][1]} ${kc[k]||0}</span>`).join("");
   return `<div id="sc-rd">${STKV.rd}</div>
@@ -276,7 +276,7 @@ function stkChart(d,v,evs){
     <circle cx="${xs[hi]}" cy="${ys[hi]}" r="3.2" fill="${up}"/><text x="${cl(xs[hi])}" y="${ys[hi]-7}" font-size="11" text-anchor="middle" fill="${up}">▲ ${fmN(v[hi])}</text>
     <circle cx="${xs[lo]}" cy="${ys[lo]}" r="3.2" fill="${dn}"/><text x="${cl(xs[lo])}" y="${ys[lo]+16}" font-size="11" text-anchor="middle" fill="${dn}">▼ ${fmN(v[lo])}</text>
     <text x="${PL}" y="${H-6}" font-size="11" fill="${mut}">${sd(d[0])}</text><text x="${(PL+W-PR)/2}" y="${H-6}" font-size="11" text-anchor="middle" fill="${mut}">${sd(d[n>>1])}</text><text x="${W-PR}" y="${H-6}" font-size="11" text-anchor="end" fill="${mut}">${sd(d[n-1])}</text>
-    ${mkS}<line id="sc-x" y1="${PT}" y2="${H-PB}" stroke="${mut}" stroke-dasharray="3" visibility="hidden"/><circle id="sc-dot" r="4" fill="${ac}" stroke="var(--card)" stroke-width="1.5" visibility="hidden"/></svg>
+    ${mkS}<line id="sc-x" pointer-events="none" y1="${PT}" y2="${H-PB}" stroke="${mut}" stroke-dasharray="3" visibility="hidden"/><circle id="sc-dot" pointer-events="none" r="4" fill="${ac}" stroke="var(--card)" stroke-width="1.5" visibility="hidden"/></svg>
   <div class="sub" style="margin:6px 0 0">${lg}</div><div id="sc-mk" class="sub" style="margin:4px 0 0;min-height:18px">점을 누르면 내용이 보입니다 (같은 날 여러 건이면 겹쳐 보일 수 있습니다)</div>`;
 }
 function stkHover(e){
