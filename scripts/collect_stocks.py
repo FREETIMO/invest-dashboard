@@ -66,6 +66,8 @@ def get_info(t):
         "fpe": num(i.get("forwardPE"), 2),
         "short": round(sp * 100, 1) if sp is not None else None,   # 유통주식 대비 공매도 비율(%)
         "beta": num(i.get("beta"), 2),
+        "ins_pct": round(num(i.get("heldPercentInsiders")) * 100, 1) if num(i.get("heldPercentInsiders")) is not None else None,   # 내부자 보유 비중(%)
+        "inst_pct": round(num(i.get("heldPercentInstitutions")) * 100, 1) if num(i.get("heldPercentInstitutions")) is not None else None,   # 기관 보유 비중(%)
         "dtc": num(i.get("shortRatio"), 1),                         # 공매도 상환일수(거래량 대비)
         "sh_short": num(i.get("sharesShort")),                      # 공매도 잔고(주)
         "sh_short_prior": num(i.get("sharesShortPriorMonth")),      # 전월 공매도 잔고
@@ -247,6 +249,9 @@ def get_fin(t):
     fcf = _row(cf, "Free Cash Flow")
     if cash is not None:
         out["cash"] = float(cash.iloc[0])
+    debt = _row(bs, "Total Debt")
+    if debt is not None:
+        out["debt"] = float(debt.iloc[0])                        # 리스 부채 포함(야후 기준)
     if fcf is not None:
         f = [float(x) for x in fcf.iloc[:4]]
         out["fcf_q"] = round(sum(f) / len(f))                    # 분기 평균 FCF (음수 = 현금 소진)
@@ -305,6 +310,36 @@ def build_risk(s):
     rn = [x for x in (s.get("news") or []) if "리스크" in (x.get("tg") or [])]
     add("리스크 뉴스", _up(len(rn), TH["news"]), f"최근 2주 {len(rn)}건", "제목 키워드(소송·지연·희석 등) 기준 자동 분류")
     return {"items": items, "r": sum(x["lv"] == "r" for x in items), "y": sum(x["lv"] == "y" for x in items)}
+
+
+def build_val(s):
+    """매출 대비 가치평가. PSR = 시가총액 / 최근 4분기 매출, EV = 시가총액 + 총부채 - 현금(·단기투자)."""
+    I, F, E = s.get("info") or {}, s.get("fin") or {}, s.get("earn") or []
+    mc = I.get("mcap")
+    q4 = E[-4:]
+    ttm = None
+    if len(q4) == 4 and all(e.get("rev") is not None for e in q4):
+        try:                                                     # 4개 분기가 연속(약 9개월 이내)일 때만 합산
+            span = (datetime.date.fromisoformat(q4[-1]["q"]) - datetime.date.fromisoformat(q4[0]["q"])).days
+        except Exception:
+            span = 999
+        if span <= 300:
+            ttm = sum(e["rev"] for e in q4)
+    lq = E[-1].get("rev") if E else None
+    ann = lq * 4 if lq else None                                 # 최신 분기 연환산(빠르게 크는 회사용)
+    out = {"ttm": ttm, "ann": ann, "psr": None, "psr_a": None, "ev": None, "evs": None, "evs_a": None}
+    if not mc:
+        return out
+    if ttm and ttm > 0: out["psr"] = round(mc / ttm, 1)
+    if ann and ann > 0: out["psr_a"] = round(mc / ann, 1)
+    cash, debt = F.get("cash"), F.get("debt")
+    if cash is not None:
+        ev = mc + (debt or 0) - cash
+        out["ev"], out["debt_na"] = ev, debt is None
+        if ev > 0:
+            if ttm and ttm > 0: out["evs"] = round(ev / ttm, 1)
+            if ann and ann > 0: out["evs_a"] = round(ev / ann, 1)
+    return out
 
 
 # ---------- SEC 공시 (EDGAR) ----------
@@ -371,11 +406,14 @@ def parse_filings(j, cik, today=None, days=180, keep=20):
     docs = r.get("primaryDocument") or [""] * n
     cut = (today - datetime.timedelta(days=days)).isoformat()
     c90 = (today - datetime.timedelta(days=90)).isoformat()
-    out, f4 = [], 0
+    out, f4, f4docs = [], 0, []
     for i in range(n):
         form, d = r["form"][i], r["filingDate"][i]
         if form == "4":
-            if d >= c90: f4 += 1                         # 내부자 거래 신고 건수만 집계
+            if d >= c90:
+                f4 += 1                                  # 내부자 거래 신고 건수
+                if len(f4docs) < 40:                     # 거래 내용 분석용(최신순)
+                    f4docs.append((d, r["accessionNumber"][i].replace("-", ""), docs[i]))
             continue
         base = form.split("/")[0]                        # 10-K/A -> 10-K
         if d < cut or not (base in FORMS_OK or base.startswith("424B")):
@@ -392,7 +430,7 @@ def parse_filings(j, cik, today=None, days=180, keep=20):
         if form.endswith("/A"): ti += " (정정)"
         out.append({"d": d, "f": form, "it": items, "ti": ti, "tg": filing_tags(base, items), "u": url})
     out.sort(key=lambda x: x["d"], reverse=True)
-    return {"cik": cik, "f4": f4, "items": out[:keep],
+    return {"cik": cik, "f4": f4, "f4docs": f4docs, "items": out[:keep],
             "page": f"https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK={cik}&owner=include&count=40"}
 
 
@@ -432,6 +470,81 @@ def get_filings(sym, w):
     if not cik:
         raise ValueError("SEC CIK를 찾지 못함(미국 상장사가 아니거나 티커 불일치)")
     return parse_filings(json.loads(sec_get(f"https://data.sec.gov/submissions/CIK{cik:010d}.json")), cik)
+
+
+# ---------- 내부자 거래 방향 (Form 4: 공개시장 매수 P / 매도 S) ----------
+INS_MAX = 30                                                     # 최근 90일 중 분석할 Form 4 최대 건수
+
+
+def _f(x):
+    try:
+        return float(x)
+    except (TypeError, ValueError):
+        return None
+
+
+def parse_form4(xml_text):
+    root = ET.fromstring(xml_text.lstrip("\ufeff").strip())
+
+    def tx(node, path):
+        e = node.find(path) if node is not None else None
+        return (e.text or "").strip() if e is not None and e.text else ""
+
+    owner = tx(root, "reportingOwner/reportingOwnerId/rptOwnerName")
+    rel = root.find("reportingOwner/reportingOwnerRelationship")
+    flag = lambda k: tx(rel, k).lower() in ("1", "true")
+    role = tx(rel, "officerTitle") or ("이사" if flag("isDirector") else "10% 주주" if flag("isTenPercentOwner") else "")
+    p10 = tx(root, "aff10b5One").lower() in ("1", "true")      # 10b5-1 사전 계획 거래 표시(2023년 이후 서식)
+    out = []
+    for t in root.findall("nonDerivativeTable/nonDerivativeTransaction"):
+        out.append({
+            "n": owner, "r": role, "p10": p10,
+            "d": tx(t, "transactionDate/value")[:10],
+            "c": tx(t, "transactionCoding/transactionCode"),
+            "sh": _f(tx(t, "transactionAmounts/transactionShares/value")),
+            "px": _f(tx(t, "transactionAmounts/transactionPricePerShare/value")),
+        })
+    return out
+
+
+def summarize_insider(txs, n4, fails=0):
+    ps = [x for x in txs if x["c"] in ("P", "S")]
+    merged = {}                                                  # 같은 날·같은 사람·같은 구분은 합산
+    for x in ps:
+        m = merged.setdefault((x["d"], x["n"], x["c"], x["p10"]), {**x, "sh": 0.0, "v": 0.0})
+        m["sh"] += x["sh"] or 0
+        m["v"] += (x["sh"] or 0) * (x["px"] or 0)
+    rows = sorted(merged.values(), key=lambda m: m["d"], reverse=True)
+    for m in rows:
+        m["px"] = round(m["v"] / m["sh"], 2) if m["sh"] else None
+        m["sh"], m["v"] = round(m["sh"]), round(m["v"])
+    buy, sell = [m for m in rows if m["c"] == "P"], [m for m in rows if m["c"] == "S"]
+    return {
+        "n4": n4, "fail": fails,
+        "buy_n": len(buy), "buy_v": sum(m["v"] for m in buy), "buy_sh": sum(m["sh"] for m in buy), "buy_who": len({m["n"] for m in buy}),
+        "sell_n": len(sell), "sell_v": sum(m["v"] for m in sell), "sell_sh": sum(m["sh"] for m in sell), "sell_who": len({m["n"] for m in sell}),
+        "sell_p10": sum(1 for m in sell if m["p10"]),
+        "other": sum(1 for x in txs if x["c"] not in ("P", "S")),   # 세금 상계(F)·주식 보상(A)·옵션 행사(M) 등
+        "list": [{"d": m["d"], "n": m["n"], "r": m["r"], "c": m["c"], "sh": m["sh"], "px": m["px"], "p10": m["p10"]} for m in rows[:12]],
+    }
+
+
+def get_insider(cik, docs4, n4, warn):
+    txs, fails = [], 0
+    use = docs4[:INS_MAX]
+    for d, acc, doc in use:
+        fn = doc.split("/")[-1]                                  # xsl 렌더링 경로를 떼면 원본 XML
+        if not fn.lower().endswith(".xml"):
+            continue
+        try:
+            txs += parse_form4(sec_get(f"https://www.sec.gov/Archives/edgar/data/{cik}/{acc}/{fn}"))
+        except Exception:
+            fails += 1
+    if use and fails == len(use):
+        raise ValueError("Form 4 문서를 하나도 읽지 못함")
+    if fails:
+        warn.append(f"Form 4 {fails}/{len(use)}건 읽기 실패(나머지만 집계)")
+    return summarize_insider(txs, n4, fails)
 
 
 # ---------- 정부 계약 (USAspending.gov, 연방 계약 수주) ----------
@@ -542,6 +655,9 @@ def main():
             if s["filings"]: warn.append(f"{sym}: SEC 공시 실패 -> 이전 값 유지")
         else:
             add_excerpts(fl, warn)
+            d4 = fl.pop("f4docs", [])
+            ins = retry(lambda: get_insider(fl["cik"], d4, fl["f4"], warn), f"{sym} 내부자 거래", warn, tries=1) if d4 else summarize_insider([], 0)
+            fl["ins"] = ins if ins is not None else ((old.get(sym) or {}).get("filings") or {}).get("ins")
             s["filings"] = fl
         gv = retry(lambda: get_gov({**w, "name": s["name"]}), f"{sym} 정부 계약", warn, tries=2)
         if gv is None:
@@ -552,6 +668,7 @@ def main():
 
         fn = retry(lambda: get_fin(t), f"{sym} 재무(주식 수·현금)", warn, tries=2)
         s["fin"] = fn if fn is not None else (old.get(sym) or {}).get("fin") or {}
+        s["val"] = build_val(s)
         s["risk"] = build_risk(s)
 
         stocks[sym] = s
