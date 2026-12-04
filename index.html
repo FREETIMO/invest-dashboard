@@ -62,7 +62,7 @@ th{color:var(--mut);font-weight:500;font-size:12px}
     <div id="bf"></div>
     <a class="lnk" href="https://www.currentmarketvaluation.com/models/buffett-indicator.php" target="_blank" rel="noopener">버핏 지표 차트 (Current Market Valuation) ↗</a></section>
   <section class="card c12"><h2>③ 환율</h2><p class="sub">원/달러 · 엔/달러 · 엔/원(100엔) · 6개월·1년·5년 차트 (유럽중앙은행 ECB 일별 기준환율, 마지막 값은 접속 시점 조회값)</p><div id="fx" class="row"></div></section>
-  <section class="card c12"><h2>④ 금리 (미국·한국)</h2><p class="sub">미국 10년물 · 3개월물 · 10Y−3M 스프레드 · 한국 국고채 10년 · 한미 10년물 금리차 · 각 차트는 최근 1년</p><div id="yl" class="row"></div></section>
+  <section class="card c12"><h2>④ 금리 (미국·한국)</h2><p class="sub">미국 10년물 · 3개월물 · 10Y−3M 스프레드 · 한국 국고채 10년 · 한미 10년물 금리차 · 일본 국채 10년 · 각 차트는 최근 1년</p><div id="yl" class="row"></div></section>
   <section class="card c12"><h2>⑤ 관심종목 수사 보드</h2><p class="sub">뉴스 · 계약/수익 · 리스크를 붉은 실로 연결</p><div class="tabs" id="tabs"></div><div class="board" id="board"></div></section>
 </main>
 <div id="diag"></div>
@@ -140,7 +140,7 @@ function rateRow(h,mult,nd,unit,zero,up,dn,ac,mut){
   const ch=v[n-1]-v[0];
   const hl=(k,c)=>`<line x1="0" x2="${W}" y1="${y(v[k])}" y2="${y(v[k])}" stroke="${c}" stroke-dasharray="2 3" stroke-width=".7" opacity=".7"/>`;
   const z=zero?`<line x1="0" x2="${W}" y1="${y(0)}" y2="${y(0)}" stroke="${mut}" stroke-width=".9"/><text x="2" y="${y(0)-2}" font-size="6" fill="${mut}">0</text>`:"";
-  return `<div style="margin-top:8px;padding-top:6px;border-top:1px solid var(--bd)"><div style="font-size:12px"><b>1년</b> <span class="sub" style="margin:0">${dt(0)} ~ ${dt(n-1)} · 시작 대비</span> <b class="${ch>=0?'up':'dn'}">${fd(ch)}</b></div>
+  return `<div style="margin-top:8px;padding-top:6px;border-top:1px solid var(--bd)"><div style="font-size:12px"><b>${(t1-t0)/864e5>=330?"1년":"가용 구간"}</b> <span class="sub" style="margin:0">${dt(0)} ~ ${dt(n-1)} · 시작 대비</span> <b class="${ch>=0?'up':'dn'}">${fd(ch)}</b></div>
     <svg viewBox="0 0 ${W} ${H}">${z}${hl(hi,up)}${hl(lo,dn)}<polyline fill="none" stroke="${ac}" stroke-width="1.4" points="${pts}"/><circle cx="${x(hi)}" cy="${y(v[hi])}" r="2.4" fill="${up}"/><circle cx="${x(lo)}" cy="${y(v[lo])}" r="2.4" fill="${dn}"/></svg>
     <div style="font-size:12px;display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap"><span class="up">▲ 고점 ${fv(v[hi])} (${dt(hi)})</span><span class="dn">▼ 저점 ${fv(v[lo])} (${dt(lo)})</span></div>
     ${zero?`<div class="sub" style="margin:2px 0 0">${zero}</div>`:""}</div>`;
@@ -192,6 +192,8 @@ function render(){
   if(K&&K.v&&K.v.length){const kl=K.v[K.v.length-1],gap=(kl-l(DATA.y10))*100;
     items.push({t:"한국 국고채 10년",big:kl.toFixed(2)+"%",note:"기준 "+K.asof,h:YH.kr10,mult:1,nd:2,unit:"%",fb:K.v},
       {t:"한미 10년물 금리차",big:(gap>=0?"+":"")+gap.toFixed(0)+"bp",note:"한국 − 미국",h:YH.gap,mult:100,nd:0,unit:"bp",zero:"점선 = 0 · 마이너스 = 미국이 더 높음"})}
+  const J=DATA.jp10;
+  if(J&&J.v&&J.v.length)items.push({t:"일본 국채 10년",big:J.v[J.v.length-1].toFixed(2)+"%",note:"기준 "+J.asof+" · 일본 재무성",h:YH.jp10,mult:1,nd:2,unit:"%",fb:J.v});
   $("yl").innerHTML=items.map(it=>rateCard(it,up,dn,ac,mut)).join("");
   board(cur);
 }
