@@ -57,7 +57,10 @@ th{color:var(--mut);font-weight:500;font-size:12px}
     <h3 style="font-size:14px;margin:18px 0 2px">2-2 지수 PER</h3><p class="sub">현재 PER · 금리와 비교 · 차트는 GuruFocus</p>
     <div id="pe"></div>
     <a class="lnk" href="https://www.gurufocus.com/economic_indicators/57/sp-500-pe-ratio" target="_blank" rel="noopener">S&amp;P 500 PER ↗</a>
-    <a class="lnk" href="https://www.gurufocus.com/economic_indicators/6778/nasdaq-100-pe-ratio" target="_blank" rel="noopener">나스닥 100 PER ↗</a></section>
+    <a class="lnk" href="https://www.gurufocus.com/economic_indicators/6778/nasdaq-100-pe-ratio" target="_blank" rel="noopener">나스닥 100 PER ↗</a>
+    <h3 style="font-size:14px;margin:18px 0 2px">2-3 시총 / GDP (버핏 지표)</h3><p class="sub">연준 자금순환(비금융 기업 주식 시가총액) ÷ 명목 GDP · 분기 데이터</p>
+    <div id="bf"></div>
+    <a class="lnk" href="https://insight.factset.com/" target="_blank" rel="noopener">FactSet Insight (선행 PER) ↗</a></section>
   <section class="card c12"><h2>③ 환율</h2><p class="sub">원/달러 · 엔/달러 · 엔/원(100엔)</p><div id="fx" class="row"></div></section>
   <section class="card c12"><h2>④ 미국 금리</h2><p class="sub">10년물 · 3개월물 · 10Y−3Y 스프레드</p><div id="yl" class="row"></div><div id="spread"></div></section>
   <section class="card c12"><h2>⑤ 관심종목 수사 보드</h2><p class="sub">뉴스 · 계약/수익 · 리스크를 붉은 실로 연결</p><div class="tabs" id="tabs"></div><div class="board" id="board"></div></section>
@@ -108,6 +111,13 @@ function render(){
   const peRows=DATA.pe.map(r=>{const pe=Number(r[1]),ey=100/pe,sp=y10==null?null:ey-y10;
     return `<tr><td>${r[0]}</td><td><b>${pe.toFixed(1)}</b></td><td>${ey.toFixed(2)}%</td><td>${sp==null?"-":`<b class="${sp<0?'up':'dn'}">${sp>=0?"+":""}${sp.toFixed(2)}%p</b>`}</td><td>${r[2]}</td></tr>`}).join("");
   $("pe").innerHTML=`<table><tr><th>지수</th><th>PER</th><th>이익수익률</th><th>10Y 대비</th><th>기준 종목</th></tr>`+peRows+`</table>`+`<div class="sub" style="margin:6px 0 0">이익수익률 = 1/PER. 10Y 대비 = 이익수익률 − 미국 10년물 금리${y10==null?"":"("+y10.toFixed(2)+"%)"}. <b class="up">마이너스</b>면 주식이 국채보다 덜 벌어주는 상태(금리 대비 비싼 쪽), <b class="dn">플러스</b>면 반대입니다. 러셀 2000은 적자 기업 때문에 이익이 왜곡될 수 있습니다.</div>`+`<div class="sub" style="margin:6px 0 0">${DATA.pe_meta?`기준 ${DATA.pe_meta.asof} · ${DATA.pe_meta.note}`:"샘플 값입니다. 갱신 후 실데이터로 바뀝니다."}</div>`;
+  const B=DATA.buffett;
+  $("bf").innerHTML=B?(()=>{const main=B.now!=null?B.now:B.cur,hi=main>=B.avg,tag=B.now!=null?`추정 · ${B.now_asof}`:`${B.q} 기준`;
+    return `<div style="display:flex;align-items:baseline;gap:10px;flex-wrap:wrap"><span class="big ${hi?'up':'dn'}">${main.toFixed(0)}%</span><span class="sub" style="margin:0">${tag}</span></div>
+    <div style="font-size:13px">${B.since}년 이후 평균 ${B.avg.toFixed(0)}% · <b class="${hi?'up':'dn'}">평균의 ${(main/B.avg).toFixed(1)}배</b></div>
+    <div style="font-size:13px">분기 확정치 ${B.cur.toFixed(0)}% (${B.q}, ${B.qasof}) · 역대 분기의 ${B.pct}%보다 높음 · 최근 10년 평균 ${B.avg10.toFixed(0)}%</div>
+    <div class="sub" style="margin:2px 0 0">최저 ${B.min.toFixed(0)}% (${B.min_q}) · 최고 ${B.max.toFixed(0)}% (${B.max_q})</div>
+    <div class="sub" style="margin:6px 0 0">뉴스에 나오는 버핏 지표(Wilshire 5000 기준)와 정의가 달라 수치 자체는 다릅니다. 같은 정의 안의 과거 평균과 비교하세요. 연준 자료는 분기말 기준이라 늦게 나와서, 추정치는 분기말 이후 VTI(미국 전체 주식 ETF) 가격 변화를 반영한 값입니다. 시기를 맞출 타이밍 지표가 아니라 장기 수익률 기대치를 가늠하는 참고용입니다.</div>`})():`<div class="sub">아직 수집되지 않았습니다. 데이터 갱신 후 표시됩니다.</div>`;
   // 5
   $("fx").innerHTML=DATA.fx.map(f=>`<div class="mini"><div class="sub">${f[0]}</div><div class="big">${f[1].toLocaleString()}</div>${chg(f[1],f[2][0])}${spark(f[2],ac)}</div>`).join("");
   // 6
