@@ -114,11 +114,29 @@ function board(t){
   T.notes.forEach((x,i)=>{const p=pos[i],r=(i*7%5-2)*0.8;s+=`<g transform="rotate(${r} ${p[0]+80} ${p[1]+40})" filter="url(#sh)"><rect x="${p[0]}" y="${p[1]}" width="160" height="84" rx="4" fill="${nb}"/><text x="${p[0]+10}" y="${p[1]+26}" font-size="13" font-weight="700" fill="#222">${x[0]}</text><text x="${p[0]+10}" y="${p[1]+50}" font-size="11.5" fill="#444">${x[1].slice(0,13)}</text><text x="${p[0]+10}" y="${p[1]+66}" font-size="11.5" fill="#444">${x[1].slice(13,26)}</text></g><circle cx="${p[0]+80}" cy="${p[1]+8}" r="6" fill="${str}"/>`});
   $("board").innerHTML=s+`</svg>`;
 }
-fetch("data/data.json",{cache:"no-store"}).then(r=>r.ok?r.json():Promise.reject()).then(j=>{
-  const {meta,...rest}=j;Object.assign(DATA,rest);
-  $("badge").textContent="환율·금리 실데이터 · 갱신 "+(meta&&meta.updated||"?")+" · 나머지는 샘플";
+async function liveFx(){
+  const srcs=[
+    async()=>{const j=await(await fetch("https://api.frankfurter.dev/v1/latest?base=USD&symbols=KRW,JPY")).json();return{krw:j.rates.KRW,jpy:j.rates.JPY,t:j.date}},
+    async()=>{const j=await(await fetch("https://open.er-api.com/v6/latest/USD")).json();return{krw:j.rates.KRW,jpy:j.rates.JPY,t:(j.time_last_update_utc||"").slice(5,16)}}
+  ];
+  for(const s of srcs){try{const r=await s();if(r.krw&&r.jpy)return r}catch(e){}}
+  return null;
+}
+function applyFx(r){
+  const vals=[r.krw,r.jpy,r.krw/r.jpy*100];
+  vals.forEach((v,i)=>{const f=DATA.fx[i];f[1]=Math.round(v*100)/100;f[2]=f[2].slice(0,-1).concat(v)});
+}
+(async()=>{
+  let note="샘플 데이터";
+  try{
+    const r=await fetch("data/data.json",{cache:"no-store"});
+    if(r.ok){const {meta,...rest}=await r.json();Object.assign(DATA,rest);note="금리 실데이터 · 갱신 "+((meta&&meta.updated)||"?")}
+  }catch(e){}
+  const fx=await liveFx();
+  if(fx){applyFx(fx);note+=" · 환율 접속 시점 조회("+fx.t+")"}
+  $("badge").textContent=note+" · 나머지는 샘플";
   render();
-}).catch(()=>render());
+})();
 matchMedia("(prefers-color-scheme: dark)").addEventListener("change",render);
 </script>
 </body>
