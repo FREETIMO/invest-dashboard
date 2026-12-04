@@ -181,6 +181,38 @@ def jgb10(warn):
     return out
 
 
+# ---- 원자재: 금·은·WTI 원유 (야후 파이낸스 선물 최근월물 연속 시세, 최근 5년 일별) ----
+COMMODITIES = [("금", "GC=F", "USD/온스"), ("은", "SI=F", "USD/온스"), ("WTI 원유", "CL=F", "USD/배럴")]
+
+def commodities(warn):
+    import time
+    import yfinance as yf
+    out = []
+    for name, sym, unit in COMMODITIES:
+        series, err = None, ""
+        for attempt in range(3):                       # 야후는 요청 제한이 잦아 재시도
+            try:
+                h = yf.Ticker(sym).history(period="5y", auto_adjust=False)["Close"].dropna()
+                if len(h) > 200:
+                    series = {d.strftime("%Y-%m-%d"): float(v) for d, v in h.items()}
+                    break
+                err = f"{sym}: 데이터 부족({len(h)})"
+            except Exception as e:
+                err = f"{sym}: {type(e).__name__} {str(e)[:80]}"
+            time.sleep(5 * (attempt + 1))
+        if series is None and sym == "CL=F":           # WTI만 FRED(미국 에너지정보청) 대체 경로가 있음
+            try:
+                f = fred("DCOILWTICO"); series = {k: f[k] for k in sorted(f)[-1300:]}
+                warn.append("WTI: 야후 실패 -> FRED(EIA) 값 사용(약 1주 지연)")
+            except Exception as e: err += f" / FRED {type(e).__name__}"
+        if series is None: warn.append(f"원자재 실패 {err}"); continue
+        ks = sorted(series)[-1300:]
+        vals = [round(series[k], 2) for k in ks]
+        out.append({"name": name, "unit": unit, "sym": sym, "asof": ks[-1], "last": vals[-1], "prev": vals[-2], "d": ks, "v": vals})
+        time.sleep(1)
+    return out
+
+
 def etf_pers():
     import time
     import yfinance as yf  # 워크플로에서 pip install yfinance 필요
@@ -287,6 +319,11 @@ def main():
             data["pe"] = pe
             data["pe_meta"] = {"asof": str(today), "note": "ETF(SPY·QQQ·DIA·IWM)의 야후 파이낸스 trailing PER. 지수 자체의 PER과는 계산 방식이 달라 차이가 있을 수 있습니다."}
     except Exception as e: warn.append(f"PER 실패: {type(e).__name__} {str(e)[:120]}")
+    # 원자재 (금·은·WTI)
+    try:
+        cm = commodities(warn)
+        if cm: data["cm"] = cm
+    except Exception as e: warn.append(f"원자재 실패: {type(e).__name__} {str(e)[:120]}")
     # 시총/GDP (버핏 지표 변형, 분기 데이터)
     try: data["buffett"] = buffett(warn)
     except Exception as e: warn.append(f"시총/GDP 실패: {type(e).__name__} {str(e)[:120]}")
