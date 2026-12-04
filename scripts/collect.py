@@ -89,6 +89,46 @@ def composite(src, show=90):
 # ---- 지수 PER: 야후 파이낸스의 ETF trailing PER(현재값만). 지수 자체 PER과는 차이가 있을 수 있음 ----
 PER_ETFS = [("S&P 500", "SPY"), ("나스닥 100", "QQQ"), ("다우존스", "DIA"), ("러셀 2000", "IWM")]
 
+# ---- 시총/GDP (버핏 지표 변형): 연준 자금순환의 비금융 기업 주식 시가총액 ÷ 명목 GDP (분기 데이터, FRED 무료) ----
+# 뉴스에 나오는 버핏 지표(Wilshire 5000 기준)와 정의가 달라 수치 자체는 다름 -> 같은 정의 안에서 과거 평균과 비교
+def qend(d):  # "2026-04-01"(분기 시작일) -> 그 분기의 마지막 날
+    y, m = int(d[:4]), int(d[5:7])
+    ny, nm = (y + 1, 1) if m + 3 > 12 else (y, m + 3)
+    return datetime.date(ny, nm, 1) - datetime.timedelta(days=1)
+
+def qlabel(d): return f"{d[:4]} Q{(int(d[5:7]) - 1) // 3 + 1}"
+
+def buffett_now(eq_last, last_d, gdp_latest):
+    """연준 자료는 분기말 기준이라 늦게 나옴 -> 분기말 이후 VTI(미국 전체 주식 ETF) 가격 변화로 현재까지 보정한 추정치"""
+    import yfinance as yf
+    qe = qend(last_d)
+    t = yf.Ticker("VTI")
+    h0 = t.history(start=str(qe - datetime.timedelta(days=7)), end=str(qe + datetime.timedelta(days=1)), auto_adjust=False)["Close"]
+    h1 = t.history(period="5d", auto_adjust=False)["Close"]
+    if h0.empty or h1.empty: raise ValueError("VTI 가격 없음")
+    now = eq_last * float(h1.iloc[-1]) / float(h0.iloc[-1]) / 1000 / gdp_latest * 100
+    return round(now, 1), str(h1.index[-1].date())
+
+def buffett(warn):
+    eq, gdp = fred("NCBEILQ027S"), fred("GDP")        # 단위: 백만 달러 / 십억 달러(연율)
+    ds = [d for d in sorted(eq) if d in gdp and d >= "1952-01-01"]   # 1951년 이전은 연 1회 값뿐이라 제외
+    if len(ds) < 100: raise ValueError(f"데이터 부족({len(ds)}개)")
+    ratio = [eq[d] / 1000 / gdp[d] * 100 for d in ds]
+    cur, last = ratio[-1], ds[-1]
+    i_min, i_max = ratio.index(min(ratio)), ratio.index(max(ratio))
+    out = {"cur": round(cur, 1), "q": qlabel(last), "qasof": str(qend(last)),
+           "avg": round(sum(ratio) / len(ratio), 1), "avg10": round(sum(ratio[-40:]) / len(ratio[-40:]), 1),
+           "min": round(ratio[i_min], 1), "min_q": qlabel(ds[i_min]), "max": round(ratio[i_max], 1), "max_q": qlabel(ds[i_max]),
+           "pct": round(sum(1 for v in ratio if v < cur) / len(ratio) * 100), "n": len(ratio), "since": ds[0][:4],
+           "now": None, "now_asof": None}
+    try:
+        now, asof = buffett_now(eq[last], last, gdp[max(gdp)])
+        if 0.5 * cur < now < 2 * cur: out["now"], out["now_asof"] = now, asof
+        else: warn.append(f"시총/GDP 추정치 이상({now}) -> 분기 값만 표시")
+    except Exception as e: warn.append(f"시총/GDP 현재 추정 실패(분기 값만 표시): {type(e).__name__} {str(e)[:80]}")
+    return out
+
+
 def etf_pers():
     import time
     import yfinance as yf  # 워크플로에서 pip install yfinance 필요
@@ -156,6 +196,9 @@ def main():
             data["pe"] = pe
             data["pe_meta"] = {"asof": str(today), "note": "ETF(SPY·QQQ·DIA·IWM)의 야후 파이낸스 trailing PER. 지수 자체의 PER과는 계산 방식이 달라 차이가 있을 수 있습니다."}
     except Exception as e: warn.append(f"PER 실패: {type(e).__name__} {str(e)[:120]}")
+    # 시총/GDP (버핏 지표 변형, 분기 데이터)
+    try: data["buffett"] = buffett(warn)
+    except Exception as e: warn.append(f"시총/GDP 실패: {type(e).__name__} {str(e)[:120]}")
     data["meta"] = {"updated": max(krw), "warnings": warn}
     pathlib.Path("data").mkdir(exist_ok=True)
     pathlib.Path("data/data.json").write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
