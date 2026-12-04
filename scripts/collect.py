@@ -129,6 +129,28 @@ def buffett(warn):
     return out
 
 
+# ---- 한국 국고채 10년 (한국은행 ECOS 시장금리(일별), 무료 인증키 필요) ----
+ECOS = os.environ.get("ECOS_KEY", "")
+
+def ecos_kr10(days=120):
+    base = "https://ecos.bok.or.kr/api/"
+    # 통계표 817Y002 = 시장금리(일별). 항목코드를 이름("국고채(10년)")으로 찾아서 코드가 바뀌어도 대응
+    js = json.loads(get(f"{base}StatisticItemList/{ECOS}/json/kr/1/200/817Y002/"))
+    if "StatisticItemList" not in js: raise ValueError(js.get("RESULT", {}).get("MESSAGE", "항목 목록 응답 오류"))
+    cand = [r for r in js["StatisticItemList"]["row"] if "국고채" in r["ITEM_NAME"] and "10년" in r["ITEM_NAME"]]
+    if not cand: raise ValueError("국고채(10년) 항목을 찾지 못함")
+    code = cand[0]["ITEM_CODE"]
+    end = datetime.date.today(); start = end - datetime.timedelta(days=days)
+    js = json.loads(get(f"{base}StatisticSearch/{ECOS}/json/kr/1/300/817Y002/D/{start:%Y%m%d}/{end:%Y%m%d}/{code}"))
+    if "StatisticSearch" not in js: raise ValueError(js.get("RESULT", {}).get("MESSAGE", "시계열 응답 오류"))
+    out = {}
+    for r in js["StatisticSearch"]["row"]:
+        t, v = r.get("TIME", ""), r.get("DATA_VALUE")
+        if len(t) == 8 and v not in (None, ""): out[f"{t[:4]}-{t[4:6]}-{t[6:]}"] = float(v)
+    if not out: raise ValueError("관측값 없음")
+    return out
+
+
 def etf_pers():
     import time
     import yfinance as yf  # 워크플로에서 pip install yfinance 필요
@@ -166,6 +188,13 @@ def main():
         "y3": tail({k: v for k, v in y3.items() if k in y10}, 60),
         "m3": tail(m3, 1)[0],
     }
+    # 한국 국고채 10년 (ECOS 키가 없으면 건너뜀)
+    if ECOS:
+        try:
+            kr = ecos_kr10()
+            data["kr10"] = {"v": tail(kr, 60), "asof": max(kr)}
+        except Exception as e: warn.append(f"한국 10년물 실패: {type(e).__name__} {str(e)[:120]}")
+    else: warn.append("ECOS_KEY 없음: 한국 10년물 제외")
     # 시장 열기 지표 + 종합 점수
     mk, src = [], []
     def add(pos, name, series, div, unit, nd, hint, sign, win):
