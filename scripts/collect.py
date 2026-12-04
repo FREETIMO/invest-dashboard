@@ -182,13 +182,14 @@ def jgb10(warn):
 
 
 # ---- 원자재: 금·은·WTI 원유 (야후 파이낸스 선물 최근월물 연속 시세, 최근 5년 일별) ----
-COMMODITIES = [("금", "GC=F", "USD/온스"), ("은", "SI=F", "USD/온스"), ("WTI 원유", "CL=F", "USD/배럴")]
+COMMODITIES = [("금", "GC=F", "USD/온스"), ("은", "SI=F", "USD/온스"), ("WTI 원유", "CL=F", "USD/배럴"), ("구리", "HG=F", "USD/파운드")]
+XASSETS = [("달러 인덱스(DXY)", "DX-Y.NYB", "지수"), ("비트코인", "BTC-USD", "USD")]
 
-def commodities(warn):
+def commodities(warn, lst=None, keep=1300):
     import time
     import yfinance as yf
     out = []
-    for name, sym, unit in COMMODITIES:
+    for name, sym, unit in (lst or COMMODITIES):
         series, err = None, ""
         for attempt in range(3):                       # 야후는 요청 제한이 잦아 재시도
             try:
@@ -206,7 +207,7 @@ def commodities(warn):
                 warn.append("WTI: 야후 실패 -> FRED(EIA) 값 사용(약 1주 지연)")
             except Exception as e: err += f" / FRED {type(e).__name__}"
         if series is None: warn.append(f"원자재 실패 {err}"); continue
-        ks = sorted(series)[-1300:]
+        ks = sorted(series)[-keep:]
         vals = [round(series[k], 2) for k in ks]
         out.append({"name": name, "unit": unit, "sym": sym, "asof": ks[-1], "last": vals[-1], "prev": vals[-2], "d": ks, "v": vals})
         time.sleep(1)
@@ -257,6 +258,69 @@ def idx_ath(warn):
                 else: time.sleep(5 * (attempt + 1))
         time.sleep(1)
     return out
+
+
+# ---- 경기·물가·정책금리 (FRED 무료 + 한국은행 ECOS 기준금리) ----
+def monthly_yoy(d):
+    return {k: (v / d[f"{int(k[:4]) - 1}{k[4:]}"] - 1) * 100 for k, v in d.items() if f"{int(k[:4]) - 1}{k[4:]}" in d}
+
+def last_n(d, n): return {k: d[k] for k in sorted(d)[-n:]}
+def pk(d, nd=2):
+    ks = sorted(d); return {"d": ks, "v": [round(d[k], nd) for k in ks]}
+
+def bok_rate():
+    base = "https://ecos.bok.or.kr/api/"
+    js = json.loads(get(f"{base}StatisticItemList/{ECOS}/json/kr/1/100/722Y001/"))
+    if "StatisticItemList" not in js: raise ValueError(js.get("RESULT", {}).get("MESSAGE", "항목 목록 응답 오류"))
+    cand = [r for r in js["StatisticItemList"]["row"] if "기준금리" in r["ITEM_NAME"]]
+    if not cand: raise ValueError("기준금리 항목을 찾지 못함")
+    code = cand[0]["ITEM_CODE"]
+    end = datetime.date.today(); start = end - datetime.timedelta(days=400)
+    js = json.loads(get(f"{base}StatisticSearch/{ECOS}/json/kr/1/500/722Y001/D/{start:%Y%m%d}/{end:%Y%m%d}/{code}"))
+    if "StatisticSearch" not in js: raise ValueError(js.get("RESULT", {}).get("MESSAGE", "시계열 응답 오류"))
+    out = {}
+    for r in js["StatisticSearch"]["row"]:
+        t, v = r.get("TIME", ""), r.get("DATA_VALUE")
+        if len(t) == 8 and v not in (None, ""): out[f"{t[:4]}-{t[4:6]}-{t[6:]}"] = float(v)
+    if not out: raise ValueError("관측값 없음")
+    return out
+
+def econ(warn):
+    items = []
+    def add(t, big, note, ser, nd, unit, zero=None, mult=1):
+        it = {"t": t, "big": big, "note": note, "h": pk(ser, nd), "mult": mult, "nd": nd, "unit": unit}
+        if zero: it["zero"] = zero
+        items.append(it)
+    def ym(k): return k[:7]
+    for t, sid in (("미국 소비자물가 CPI (전년 대비)", "CPIAUCSL"), ("미국 근원 PCE 물가 (전년 대비)", "PCEPILFE")):
+        try:
+            lv = fred(sid); y = monthly_yoy(lv); ks = sorted(y); k = ks[-1]
+            mom = (lv[k] / lv[sorted(lv)[-2]] - 1) * 100
+            add(t, f"{y[k]:.1f}%", f"기준 {ym(k)} · 전월 대비 {mom:+.2f}% · 발표 시차 약 2~4주", last_n(y, 13), 1, "%")
+        except Exception as e: warn.append(f"{t} 실패: {type(e).__name__} {str(e)[:80]}")
+    try:
+        u = fred("UNRATE"); k = sorted(u)[-1]
+        add("미국 실업률", f"{u[k]:.1f}%", f"기준 {ym(k)} · 오를수록 경기 둔화 신호", last_n(u, 13), 1, "%")
+    except Exception as e: warn.append(f"실업률 실패: {type(e).__name__} {str(e)[:80]}")
+    try:
+        pl = fred("PAYEMS"); ks = sorted(pl)
+        df = {ks[i]: pl[ks[i]] - pl[ks[i - 1]] for i in range(1, len(ks))}
+        k = sorted(df)[-1]
+        add("미국 비농업 고용 (전월 대비 증감)", f"{df[k]:+,.0f}천명", f"기준 {ym(k)} · 속보치 이후 수정될 수 있음", last_n(df, 13), 0, "천명", "점선 = 0 · 마이너스 = 고용 감소")
+    except Exception as e: warn.append(f"비농업 고용 실패: {type(e).__name__} {str(e)[:80]}")
+    us_hi = None
+    try:
+        hi, lo = fred("DFEDTARU"), fred("DFEDTARL"); k = sorted(hi)[-1]; us_hi = hi[k]
+        add("미국 기준금리 (연준 목표 상단)", f"{hi[k]:.2f}%", f"목표 범위 {lo[sorted(lo)[-1]]:.2f}~{hi[k]:.2f}% · 기준 {k}", last_n(hi, 365), 2, "%")
+    except Exception as e: warn.append(f"연준 기준금리 실패: {type(e).__name__} {str(e)[:80]}")
+    if ECOS:
+        try:
+            b = bok_rate(); k = max(b)
+            gap = f" · 미국 상단 대비 {b[k] - us_hi:+.2f}%p" if us_hi is not None else ""
+            add("한국은행 기준금리", f"{b[k]:.2f}%", f"기준 {k}{gap}", last_n(b, 365), 2, "%")
+        except Exception as e: warn.append(f"한국 기준금리 실패: {type(e).__name__} {str(e)[:100]}")
+    else: warn.append("ECOS_KEY 없음: 한국 기준금리 제외")
+    return items
 
 
 def main():
@@ -350,7 +414,17 @@ def main():
         ia = idx_ath(warn)
         if ia: data["idx"] = ia
     except Exception as e: warn.append(f"지수 최고점 실패: {type(e).__name__} {str(e)[:120]}")
-    # 원자재 (금·은·WTI)
+    # 경기·물가·정책금리
+    try:
+        ec = econ(warn)
+        if ec: data["econ"] = ec
+    except Exception as e: warn.append(f"경기·물가 실패: {type(e).__name__} {str(e)[:120]}")
+    # 달러 인덱스·비트코인
+    try:
+        xa = commodities(warn, XASSETS, 1900)
+        if xa: data["xa"] = xa
+    except Exception as e: warn.append(f"달러·비트코인 실패: {type(e).__name__} {str(e)[:120]}")
+    # 원자재 (금·은·WTI·구리)
     try:
         cm = commodities(warn)
         if cm: data["cm"] = cm
