@@ -314,7 +314,7 @@ function renderStock(){
   const E=S.earn||[];let earn;
   if(E.length){const rows=E.map((e,i)=>({...e,g:(i>0&&E[i-1].rev>0&&e.rev!=null)?(e.rev/E[i-1].rev-1)*100:null})).reverse();
     const ev=(S.edates||[]).filter(e=>e.est!=null||e.act!=null);
-    earn=`<div class="scroll"><table><tr><th>분기말</th><th>매출</th><th>전분기비</th><th>순이익</th><th>EPS</th></tr>${rows.map(r=>`<tr><td>${sd(r.q)}</td><td>${mny(r.rev,cur)}</td><td>${r.g==null?"-":`<span class="${r.g>=0?'up':'dn'}">${r.g>=0?"+":""}${r.g.toFixed(1)}%</span>`}</td><td class="${r.ni==null?'':r.ni>=0?'up':'dn'}">${mny(r.ni,cur)}</td><td>${r.eps==null?"-":fmN(r.eps)}</td></tr>`).join("")}</table></div>`
+    earn=revChart(E,cur)+`<div class="scroll"><table><tr><th>분기말</th><th>매출</th><th>전분기비</th><th>순이익</th><th>EPS</th></tr>${rows.map(r=>`<tr><td>${sd(r.q)}</td><td>${mny(r.rev,cur)}</td><td>${r.g==null?"-":`<span class="${r.g>=0?'up':'dn'}">${r.g>=0?"+":""}${r.g.toFixed(1)}%</span>`}</td><td class="${r.ni==null?'':r.ni>=0?'up':'dn'}">${mny(r.ni,cur)}</td><td>${r.eps==null?"-":fmN(r.eps)}</td></tr>`).join("")}</table></div>`
     +(ev.length?`<div class="sub" style="margin:12px 0 2px">EPS 예상 vs 실제 (서프라이즈 = 실제가 예상보다 얼마나 좋았나)</div><div class="scroll"><table><tr><th>발표일</th><th>예상</th><th>실제</th><th>서프라이즈</th></tr>${ev.map(e=>`<tr><td>${sd(e.d)}</td><td>${e.est==null?"-":fmN(e.est)}</td><td>${e.act==null?'<span class="sub" style="margin:0">예정</span>':fmN(e.act)}</td><td>${e.sur==null?"-":`<span class="${e.sur>=0?'up':'dn'}">${e.sur>=0?"+":""}${e.sur.toFixed(1)}%</span>`}</td></tr>`).join("")}</table></div>`:"")
     +`<div class="sub" style="margin:8px 0 0">야후 파이낸스 분기 손익계산서. 보통 최근 4~5개 분기만 제공됩니다. 빨강 = 흑자·증가, 파랑 = 적자·감소.</div>`}
   else earn=`<div class="sub">실적 데이터가 없습니다.</div>`;
@@ -375,6 +375,26 @@ function renderStock(){
     +`<section class="card c6"><h2>애널리스트 목표주가</h2><p class="sub">월가 평균 목표가와 현재가 비교</p>${an}</section>`
     +newsCard+secCard+conCard+riskCard
     +`<div class="c12 sub" style="margin:0">데이터 갱신 ${esc(STK.meta&&STK.meta.updated||"?")} · 출처 야후 파이낸스(비공식, 지연·누락 가능) · 투자 판단용이 아닌 참고 자료${w.length?"<br>수집 경고: "+w.map(esc).join(" / "):""}</div>`;
+}
+// 분기 매출 막대 차트 (막대=매출, 아래 ▲▼=전분기 대비, 마우스를 올리면 전년 동기 대비도 표시)
+function revChart(E,cur){
+  const R=E.filter(e=>e.rev!=null&&e.rev>=0);
+  if(R.length<2)return"";
+  const ac=C("--ac"),up=C("--up"),dn=C("--dn"),mut=C("--mut"),bd=C("--bd"),tx=C("--tx");
+  const W=400,H=176,pl=6,pr=6,pt=26,pb=46,n=R.length,sw=(W-pl-pr)/n,bw=Math.min(44,sw*.62),mx=Math.max(...R.map(e=>e.rev))||1,ph=H-pt-pb;
+  const pc=v=>(v>=0?"+":"")+v.toFixed(1)+"%";
+  const g=R.map((e,i)=>{
+    const cx=pl+sw*i+sw/2,bh=Math.max(1.5,e.rev/mx*ph),y=pt+ph-bh;
+    const qg=i>0&&R[i-1].rev>0?(e.rev/R[i-1].rev-1)*100:null;
+    const py=E.find(x=>x.q===(+e.q.slice(0,4)-1)+e.q.slice(4)),yg=py&&py.rev>0?(e.rev/py.rev-1)*100:null;
+    const ql=e.q.slice(2,4)+"Q"+Math.ceil(+e.q.slice(5,7)/3);
+    const tip=e.q+" 매출 "+mny(e.rev,cur)+(qg!=null?" · 전분기 "+pc(qg):"")+(yg!=null?" · 전년 동기 "+pc(yg):"");
+    return `<g><title>${esc(tip)}</title><rect x="${(cx-bw/2).toFixed(1)}" y="${y.toFixed(1)}" width="${bw.toFixed(1)}" height="${bh.toFixed(1)}" rx="2" fill="${ac}" opacity="${i===n-1?1:.55}"/>
+      <text x="${cx.toFixed(1)}" y="${(y-5).toFixed(1)}" text-anchor="middle" font-size="10.5" fill="${tx}">${esc(mny(e.rev,cur))}</text>
+      <text x="${cx.toFixed(1)}" y="${H-pb+15}" text-anchor="middle" font-size="10.5" fill="${mut}">${ql}</text>
+      ${qg!=null?`<text x="${cx.toFixed(1)}" y="${H-pb+29}" text-anchor="middle" font-size="10.5" fill="${qg>=0?up:dn}">${qg>=0?"▲":"▼"}${Math.abs(qg).toFixed(0)}%</text>`:""}</g>`;
+  }).join("");
+  return `<div class="sub" style="margin:2px 0 0">분기 매출 추이 <span style="margin-left:4px">▲▼ 전분기 대비 · 막대에 마우스를 올리면 전년 동기 대비</span></div><svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block;margin:4px 0 10px"><line x1="${pl}" x2="${W-pr}" y1="${pt+ph}" y2="${pt+ph}" stroke="${bd}"/>${g}</svg>`;
 }
 function setView(v){
   if(v!=="stock")v="macro";
