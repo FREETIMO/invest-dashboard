@@ -41,10 +41,41 @@ def indicator(name, series, div, unit, nd, hint, win=250):
     ks = sorted(series)[-win:]
     vals = [series[k] / div for k in ks]
     cur, avg = vals[-1], sum(vals) / len(vals)
+    std = (sum((v - avg) ** 2 for v in vals) / len(vals)) ** .5
     return {"name": name, "unit": unit, "nd": nd, "hint": hint, "asof": ks[-1],
-            "cur": round(cur, 3), "avg": round(avg, 3), "dev": round((cur / avg - 1) * 100, 1) if avg else None,
+            "cur": round(cur, 3), "avg": round(avg, 3), "std": round(std, 4), "dev": round((cur / avg - 1) * 100, 1) if avg else None,
             "min": round(min(vals), 3), "max": round(max(vals), 3), "n": len(vals),
             "series": [round(v, 3) for v in vals]}
+
+def align(series, dates):
+    ks = sorted(series); out = []
+    for d in dates:
+        i = bisect.bisect_right(ks, d) - 1
+        out.append(series[ks[i]] if i >= 0 else None)
+    return out
+
+def hlabel(v):
+    return "냉각" if v < 25 else "다소 냉각" if v < 40 else "평균 수준" if v <= 60 else "다소 과열" if v <= 75 else "과열"
+
+def composite(src, show=90):
+    # src: [(지표 통계 dict, 원본 시계열 dict, 나누는 값, 방향(+1: 많을수록 뜨거움 / -1: 낮을수록 뜨거움))]
+    # 점수 = 50 + 25 x (방향 x (값-1년평균)/표준편차), 단 ±2 표준편차에서 자름 -> 0~100, 50 = 1년 평균
+    dates = sorted(src[0][1])[-show:]
+    def score(st, v, sign):
+        if v is None or not st["std"]: return None
+        return 50 + 25 * max(-2, min(2, sign * (v - st["avg"]) / st["std"]))
+    cols = [[score(st, None if v is None else v / div, sign) for v in align(ser, dates)] for st, ser, div, sign in src]
+    total = []
+    for i in range(len(dates)):
+        v = [c[i] for c in cols if c[i] is not None]
+        total.append(sum(v) / len(v) if v else None)
+    keep = [i for i, v in enumerate(total) if v is not None]
+    if not keep: return None
+    last = keep[-1]
+    return {"asof": dates[last], "latest": round(total[last], 1), "label": hlabel(total[last]),
+            "dates": [dates[i] for i in keep], "series": [round(total[i], 1) for i in keep],
+            "parts": [{"name": st["name"], "score": round(c[last]) if c[last] is not None else None}
+                      for (st, _, _, _), c in zip(src, cols)]}
 
 def main():
     warn = []
@@ -63,19 +94,28 @@ def main():
         "y3": tail({k: v for k, v in y3.items() if k in y10}, 60),
         "m3": tail(m3, 1)[0],
     }
-    # 시장 열기 지표
-    mk = []
+    # 시장 열기 지표 + 종합 점수
+    mk, src = [], []
+    def add(pos, name, series, div, unit, nd, hint, sign):
+        st = indicator(name, series, div, unit, nd, hint)
+        mk.insert(min(pos, len(mk)), st); src.insert(min(pos, len(src)), (st, series, div, sign))
     try:
-        mk.append(indicator("VIX (공포지수)", fred("VIXCLS"), 1, "", 1, "S&P500 옵션이 예상하는 변동성. 낮을수록 시장이 안심, 높을수록 불안"))
-        mk.append(indicator("하이일드 스프레드", fred("BAMLH0A0HYM2"), 1, "%p", 2, "위험한 회사채와 국채의 금리 차. 좁을수록 위험을 선호, 넓을수록 회피"))
+        vix, hy = fred("VIXCLS"), fred("BAMLH0A0HYM2")
+        add(9, "VIX (공포지수)", vix, 1, "", 1, "S&P500 옵션이 예상하는 변동성. 낮을수록 시장이 안심, 높을수록 불안", -1)
+        add(9, "하이일드 스프레드", hy, 1, "%p", 2, "위험한 회사채와 국채의 금리 차. 좁을수록 위험을 선호, 넓을수록 회피", -1)
     except Exception as e: warn.append(f"FRED 시장지표 실패: {e}")
     if KEY:
-        for name, title, hint in (("deposit", "투자자예탁금", "증시 대기 자금. 많을수록 주식을 살 수 있는 현금이 많다는 뜻"),
-                                  ("credit", "신용융자 잔고", "빚내서 주식을 산 금액. 많을수록 빚투가 많다는 뜻")):
-            try: mk.insert(0 if name == "deposit" else 1, indicator(title, kofia(name), UNIT, "조원", 1, hint))
+        for pos, name, title, hint in ((0, "deposit", "투자자예탁금", "증시 대기 자금. 많을수록 주식을 살 수 있는 현금이 많다는 뜻"),
+                                       (1, "credit", "신용융자 잔고", "빚내서 주식을 산 금액. 많을수록 빚투가 많다는 뜻")):
+            try: add(pos, title, kofia(name), UNIT, "조원", 1, hint, +1)
             except Exception as e: warn.append(f"{title} 실패: {e}")
     else: warn.append("DATA_GO_KR_KEY 없음: 한국 지표 제외")
     if mk: data["market"] = mk
+    if src:
+        try:
+            h = composite(src)
+            if h: data["heat"] = h
+        except Exception as e: warn.append(f"종합 점수 실패: {e}")
     data["meta"] = {"updated": max(krw), "warnings": warn}
     pathlib.Path("data").mkdir(exist_ok=True)
     pathlib.Path("data/data.json").write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
