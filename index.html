@@ -250,7 +250,7 @@ function setRange(r){curRange=r;renderStock()}
 function setNewsTag(t){newsTag=t;renderStock()}
 function setSecTag(t){secTag=t;renderStock()}
 function setConTag(t){conTag=t;renderStock()}
-function stkChart(d,v){
+function stkChart(d,v,evs){
   const up=C("--up"),dn=C("--dn"),ac=C("--ac"),mut=C("--mut"),bd=C("--bd"),n=v.length;
   if(n<2)return `<div class="sub">차트 데이터가 부족합니다.</div>`;
   const W=Math.max(300,Math.min(1100,($("v-stock").clientWidth||640)-68)),H=W<520?190:230,PL=6,PR=48,PT=16,PB=22;
@@ -262,6 +262,13 @@ function stkChart(d,v){
   STKV={W,xs,ys,d,v,rd:`${sd(d[0])} ~ ${sd(d[n-1])} · 기간 시작 대비 ${sgn(ch)}`};
   let g="";for(let i=0;i<4;i++){const val=bot+(top-bot)*i/3,y=Y(val);g+=`<line x1="${PL}" x2="${W-PR}" y1="${y}" y2="${y}" stroke="${bd}" stroke-width=".8"/><text x="${W-PR+5}" y="${y+4}" font-size="11" fill="${mut}">${fmN(val,val>=100?0:2)}</text>`}
   const cl=x=>Math.min(W-PR-18,Math.max(PL+18,x));
+  // 이벤트 마커: 각 날짜 이후 첫 거래일의 가격 위치에 점을 찍음(차트 구간 밖은 제외)
+  const MK={"실적":["#f59e0b","실적 발표"],"계약":["#16a34a","중요 계약(8-K 1.01)"],"발행":["#8b5cf6","증권 발행(S-1·S-3·424B)"],"리스크":["#dc2626","리스크 공시"]};
+  const mkL=[];(evs||[]).forEach(e=>{if(e.d<d[0]||e.d>d[n-1]||!MK[e.k])return;let j=d.findIndex(x=>x>=e.d);if(j<0)return;mkL.push({...e,j})});
+  STKV.mk=mkL;
+  const mkS=mkL.map((e,i)=>`<g class="mk" style="cursor:pointer" onclick="stkMk(${i})"><title>${esc(e.d+" · "+e.k+" · "+e.ti)}</title><line x1="${xs[e.j].toFixed(1)}" x2="${xs[e.j].toFixed(1)}" y1="${ys[e.j].toFixed(1)}" y2="${H-PB}" stroke="${MK[e.k][0]}" stroke-width=".8" opacity=".35"/><circle cx="${xs[e.j].toFixed(1)}" cy="${ys[e.j].toFixed(1)}" r="4.6" fill="${MK[e.k][0]}" stroke="var(--card)" stroke-width="1.4"/></g>`).join("");
+  const kc={};mkL.forEach(e=>kc[e.k]=(kc[e.k]||0)+1);
+  const lg=Object.keys(MK).map(k=>`<span style="display:inline-flex;align-items:center;gap:4px;margin-right:12px"><i style="width:9px;height:9px;border-radius:50%;background:${MK[k][0]};display:inline-block"></i>${MK[k][1]} ${kc[k]||0}</span>`).join("");
   return `<div id="sc-rd">${STKV.rd}</div>
   <svg viewBox="0 0 ${W} ${H}" style="touch-action:pan-y;cursor:crosshair" onpointermove="stkHover(event)" onpointerleave="stkLeave()">${g}
     <path d="M${xs[0].toFixed(1)},${H-PB} L${pts.replace(/ /g," L")} L${xs[n-1].toFixed(1)},${H-PB} Z" fill="${ac}" opacity=".12"/>
@@ -269,7 +276,8 @@ function stkChart(d,v){
     <circle cx="${xs[hi]}" cy="${ys[hi]}" r="3.2" fill="${up}"/><text x="${cl(xs[hi])}" y="${ys[hi]-7}" font-size="11" text-anchor="middle" fill="${up}">▲ ${fmN(v[hi])}</text>
     <circle cx="${xs[lo]}" cy="${ys[lo]}" r="3.2" fill="${dn}"/><text x="${cl(xs[lo])}" y="${ys[lo]+16}" font-size="11" text-anchor="middle" fill="${dn}">▼ ${fmN(v[lo])}</text>
     <text x="${PL}" y="${H-6}" font-size="11" fill="${mut}">${sd(d[0])}</text><text x="${(PL+W-PR)/2}" y="${H-6}" font-size="11" text-anchor="middle" fill="${mut}">${sd(d[n>>1])}</text><text x="${W-PR}" y="${H-6}" font-size="11" text-anchor="end" fill="${mut}">${sd(d[n-1])}</text>
-    <line id="sc-x" y1="${PT}" y2="${H-PB}" stroke="${mut}" stroke-dasharray="3" visibility="hidden"/><circle id="sc-dot" r="4" fill="${ac}" stroke="var(--card)" stroke-width="1.5" visibility="hidden"/></svg>`;
+    ${mkS}<line id="sc-x" y1="${PT}" y2="${H-PB}" stroke="${mut}" stroke-dasharray="3" visibility="hidden"/><circle id="sc-dot" r="4" fill="${ac}" stroke="var(--card)" stroke-width="1.5" visibility="hidden"/></svg>
+  <div class="sub" style="margin:6px 0 0">${lg}</div><div id="sc-mk" class="sub" style="margin:4px 0 0;min-height:18px">점을 누르면 내용이 보입니다 (같은 날 여러 건이면 겹쳐 보일 수 있습니다)</div>`;
 }
 function stkHover(e){
   const g=STKV;if(!g)return;const r=e.currentTarget.getBoundingClientRect(),px=(e.clientX-r.left)/r.width*g.W;
@@ -280,6 +288,9 @@ function stkHover(e){
   const ch=(g.v[k]/g.v[0]-1)*100;
   $("sc-rd").innerHTML=`${g.d[k]} · <b>${fmN(g.v[k])}</b> · 기간 시작 대비 <b class="${ch>=0?'up':'dn'}">${ch>=0?'+':''}${ch.toFixed(1)}%</b>`;
 }
+function stkMk(i){const e=STKV&&STKV.mk&&STKV.mk[i],b=$("sc-mk");if(!e||!b)return;
+  const u=/^https?:\/\//.test(e.u||"")?e.u:null;
+  b.innerHTML=`<b>${sd(e.d)}</b> · ${esc(e.k)} · ${u?`<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(e.ti)} ↗</a>`:esc(e.ti)}${e.note?" · "+esc(e.note):""}`}
 function stkLeave(){const x=$("sc-x"),dot=$("sc-dot");if(x)x.setAttribute("visibility","hidden");if(dot)dot.setAttribute("visibility","hidden");if(STKV&&$("sc-rd"))$("sc-rd").innerHTML=STKV.rd}
 function rangeBar(lo,hi,marks){
   const p=a=>Math.max(0,Math.min(100,(a-lo)/((hi-lo)||1)*100));
@@ -310,13 +321,15 @@ function renderStock(){
   // 차트
   const st=cutIdx(D,(RANGES.find(r=>r[0]===curRange)||RANGES[2])[1]);
   const short=curRange!=="전체"&&D[0]>(()=>{const e=new Date(D[n-1]);e.setMonth(e.getMonth()-(RANGES.find(r=>r[0]===curRange)||RANGES[2])[1]);return e.toISOString().slice(0,10)})();
-  const chart=`<section class="card c12"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><h2 style="margin:0">가격 차트 <span class="sub" style="margin:0">일별 종가${short?" · 상장 이후 가용 구간":""} · 마우스를 올리면 값이 보입니다</span></h2><div class="tabs" style="margin:0">${RANGES.map(r=>`<button class="${r[0]===curRange?'on':''}" onclick="setRange('${r[0]}')">${r[0]}</button>`).join("")}</div></div><div style="margin-top:8px">${stkChart(D.slice(st),V.slice(st))}</div></section>`;
+  const MEV=[...(S.edates||[]).filter(e=>e.act!=null||e.d<=new Date().toISOString().slice(0,10)).map(e=>({d:e.d,k:"실적",ti:"실적 발표"+(e.sur!=null?` (EPS 서프라이즈 ${e.sur>=0?"+":""}${e.sur}%)`:e.act!=null?` (EPS ${e.act})`:""),u:null})),...((S.filings&&S.filings.ev)||[])];
+  const chart=`<section class="card c12"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><h2 style="margin:0">가격 차트 <span class="sub" style="margin:0">일별 종가${short?" · 상장 이후 가용 구간":""} · 마우스를 올리면 값이 보입니다</span></h2><div class="tabs" style="margin:0">${RANGES.map(r=>`<button class="${r[0]===curRange?'on':''}" onclick="setRange('${r[0]}')">${r[0]}</button>`).join("")}</div></div><div style="margin-top:8px">${stkChart(D.slice(st),V.slice(st),MEV)}</div></section>`;
   // 수익
   const E=S.earn||[];let earn;
   if(E.length){const rows=E.map((e,i)=>({...e,g:(i>0&&E[i-1].rev>0&&e.rev!=null)?(e.rev/E[i-1].rev-1)*100:null})).reverse();
     const ev=(S.edates||[]).filter(e=>e.est!=null||e.act!=null);
     earn=revChart(E,cur)+`<div class="scroll"><table><tr><th>분기말</th><th>매출</th><th>전분기비</th><th>순이익</th><th>EPS</th></tr>${rows.map(r=>`<tr><td>${sd(r.q)}</td><td>${mny(r.rev,cur)}</td><td>${r.g==null?"-":`<span class="${r.g>=0?'up':'dn'}">${r.g>=0?"+":""}${r.g.toFixed(1)}%</span>`}</td><td class="${r.ni==null?'':r.ni>=0?'up':'dn'}">${mny(r.ni,cur)}</td><td>${r.eps==null?"-":fmN(r.eps)}</td></tr>`).join("")}</table></div>`
     +(ev.length?`<div class="sub" style="margin:12px 0 2px">EPS 예상 vs 실제 (서프라이즈 = 실제가 예상보다 얼마나 좋았나)</div><div class="scroll"><table><tr><th>발표일</th><th>예상</th><th>실제</th><th>서프라이즈</th></tr>${ev.map(e=>`<tr><td>${sd(e.d)}</td><td>${e.est==null?"-":fmN(e.est)}</td><td>${e.act==null?'<span class="sub" style="margin:0">예정</span>':fmN(e.act)}</td><td>${e.sur==null?"-":`<span class="${e.sur>=0?'up':'dn'}">${e.sur>=0?"+":""}${e.sur.toFixed(1)}%</span>`}</td></tr>`).join("")}</table></div>`:"")
+    +revEst(S.rev_est,cur,S.val,I.mcap)
     +`<div class="sub" style="margin:8px 0 0">야후 파이낸스 분기 손익계산서. 보통 최근 4~5개 분기만 제공됩니다. 빨강 = 흑자·증가, 파랑 = 적자·감소.</div>`}
   else earn=`<div class="sub">실적 데이터가 없습니다.</div>`;
   // 목표주가
@@ -379,15 +392,28 @@ function renderStock(){
     ${IN.list.length?`<div class="lst" style="margin-top:6px">${IN.list.map(x=>`<div><span class="tg ${x.c==="P"?"k":"r"}" style="margin:0 6px 0 0">${x.c==="P"?"매수":"매도"}</span><b>${esc(x.n)}</b> <span class="sub" style="margin:0">${esc(x.r)}</span>${x.p10?`<span class="tg">10b5-1 계획</span>`:""}<div class="sub" style="margin:2px 0 0">${sd(x.d)} · ${fmN(x.sh,0)}주${x.px!=null?" × "+mny(x.px,cur)+" = "+mny(x.sh*x.px,cur):""}</div></div>`).join("")}</div>`
     :`<div class="sub" style="margin-top:8px">최근 90일간 공개시장 매수·매도가 없습니다.</div>`}`}
     <div class="sub" style="margin:8px 0 0">Form 4 중 공개시장 매수(P)·매도(S)만 집계했고, 세금 납부용 주식 상계(F)·주식 보상(A)·옵션 행사(M)·증여(G)와 파생증권 거래는 제외했습니다. 임원 매도는 세금·자산 분산·사전 계획(10b5-1)인 경우가 많아 그 자체로 악재는 아니고, 공개시장 매수가 상대적으로 더 의미 있는 신호입니다. 표본은 최근 90일 중 최대 30건이며, 보유 비중은 야후 파이낸스 값이라 부정확할 수 있습니다(기관 비중이 100%를 넘기도 합니다).</div></section>`;
+  const instCard=`<section class="card c12"><h2>주요 기관 보유자 <span class="sub" style="margin:0">상위 5곳 · 13F 분기 보고 기준</span></h2>${instTable(S.inst)}<div class="sub" style="margin:8px 0 0">기관 전체 보유 비중 ${I.inst_pct!=null?"<b style='color:var(--tx)'>"+I.inst_pct.toFixed(1)+"%</b>":"-"}. 13F는 분기 종료 후 최대 45일 안에 제출되므로 실제와 최대 1~4개월 지연되며, 공매도·파생 포지션은 반영되지 않습니다. ‘직전 보고 대비’는 해당 기관이 직전 분기 보고보다 주식 수를 얼마나 늘리고(▲) 줄였는지(▼)입니다. 인덱스펀드(Vanguard·BlackRock 등)는 자동 매매라 변동 자체에 큰 의미를 두기 어렵습니다. 야후 파이낸스 값이라 누락·오류가 있을 수 있습니다.</div></section>`;
   const ph=(t,s)=>`<section class="card c12 ph"><h2>${t}</h2><p class="sub" style="margin:0">${s}</p></section>`;
   const w=(STK.meta&&STK.meta.warnings||[]).filter(x=>String(x).startsWith(curSym+":")||String(x).startsWith(curSym+" "));
-  el.innerHTML=tabs+head+chart+insCard
+  el.innerHTML=tabs+head+chart+insCard+instCard
     +`<section class="card c6"><h2>수익</h2><p class="sub">분기 매출·순이익·EPS</p>${earn}</section>`
     +`<div class="c6" style="display:flex;flex-direction:column;gap:14px;min-width:0"><section class="card"><h2>애널리스트 목표주가</h2><p class="sub">월가 평균 목표가와 현재가 비교</p>${an}</section>${riskCard}</div>`
     +newsCard+secCard+conCard
     +`<div class="c12 sub" style="margin:0">데이터 갱신 ${esc(STK.meta&&STK.meta.updated||"?")} · 출처 야후 파이낸스(비공식, 지연·누락 가능) · 투자 판단용이 아닌 참고 자료${w.length?"<br>수집 경고: "+w.map(esc).join(" / "):""}</div>`;
 }
 // 분기 매출 막대 차트 (막대=매출, 아래 ▲▼=전분기 대비, 마우스를 올리면 전년 동기 대비도 표시)
+function revEst(R,cur,VL,mcap){
+  if(!R||!R.length)return"";
+  const PL={"0q":"이번 분기","+1q":"다음 분기","0y":"올해","+1y":"내년"};
+  const rows=R.map(r=>`<tr><td>${PL[r.p]||esc(r.p)}</td><td><b>${mny(r.avg,cur)}</b></td><td>${mny(r.low,cur)} ~ ${mny(r.high,cur)}</td><td>${r.g==null?"-":`<span class="${r.g>=0?'up':'dn'}">${r.g>=0?"+":""}${r.g.toFixed(1)}%</span>`}</td><td>${r.n==null?"-":r.n+"명"}</td></tr>`).join("");
+  const fy=R.find(r=>r.p==="0y"),fp=(mcap&&fy&&fy.avg>0)?mcap/fy.avg:null;
+  return `<div class="sub" style="margin:14px 0 2px">매출 컨센서스 (월가 애널리스트 예상 · 성장률 = 전년 동기 대비)</div><div class="scroll"><table><tr><th>기간</th><th>평균 예상</th><th>최저 ~ 최고</th><th>예상 성장률</th><th>애널리스트</th></tr>${rows}</table></div>${fp!=null?`<div class="sub" style="margin:6px 0 0">올해 예상 매출 기준 PSR(선행) <b style="color:var(--tx)">${fmN(fp,1)}배</b> · 최저~최고 예상 폭이 클수록 의견이 갈린다는 뜻입니다.</div>`:""}`;
+}
+function instTable(L){
+  if(!L||!L.length)return`<div class="sub" style="margin-top:8px">기관 보유자 데이터가 없습니다. (다음 갱신 후 표시되거나 야후에 데이터가 없는 경우)</div>`;
+  const rows=L.map(x=>`<tr><td>${esc(x.h)}</td><td>${x.sh==null?"-":fmN(x.sh,0)}</td><td>${x.pct==null?"-":x.pct.toFixed(2)+"%"}</td><td>${x.chg==null?"-":`<span class="${x.chg>=0?'up':'dn'}">${x.chg>=0?"▲ +":"▼ "}${x.chg.toFixed(1)}%</span>`}</td><td>${x.d?sd(x.d):"-"}</td></tr>`).join("");
+  return `<div class="scroll"><table><tr><th>기관</th><th>보유 주식 수</th><th>지분율</th><th>직전 보고 대비</th><th>보고 기준일</th></tr>${rows}</table></div>`;
+}
 function revChart(E,cur){
   const R=E.filter(e=>e.rev!=null&&e.rev>=0);
   if(R.length<2)return"";
