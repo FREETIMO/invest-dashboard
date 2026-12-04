@@ -86,6 +86,41 @@ def composite(src, show=90):
             "parts": [{"name": st["name"], "score": round(c[last]) if c[last] is not None else None}
                       for (st, _, _, _), c in zip(src, cols)]}
 
+# ---- 지수 PER: S&P 500(multpl 월별 표), KOSPI(KRX, pykrx) ----
+import re
+
+def get_ua(url):
+    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (compatible; invest-dashboard)"})
+    return urllib.request.urlopen(req, timeout=30).read().decode("utf-8", "ignore")
+
+MONTHS = {m: i + 1 for i, m in enumerate("Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split())}
+
+def parse_multpl(html):
+    # 표의 "Mon D, YYYY | 값" 행을 모두 읽는다. 최신 행은 값 앞에 † 가 붙은 현재 추정치
+    import html as _h
+    text = _h.unescape(re.sub(r"<[^>]+>", " ", html))  # &#x2020; 같은 엔티티 안의 숫자를 값으로 오인하지 않도록 변환
+    out = {}
+    for mon, day, year, val in re.findall(r"([A-Z][a-z]{2}) (\d{1,2}), (\d{4})\D{0,80}?(\d+(?:\.\d+)?)", text):
+        if mon in MONTHS:
+            out[datetime.date(int(year), MONTHS[mon], int(day))] = float(val)
+    return out
+
+def sp500_per():
+    rows = parse_multpl(get_ua("https://www.multpl.com/s-p-500-pe-ratio/table/by-month"))
+    if len(rows) < 12: raise ValueError(f"표 파싱 실패({len(rows)}행)")
+    last = max(rows); cur = rows[last]
+    win = [v for d, v in rows.items() if d >= last - datetime.timedelta(days=3650)]
+    if not 3 < cur < 200: raise ValueError(f"비정상 PER {cur}")
+    return cur, sum(win) / len(win), last.isoformat(), len(win)
+
+def kospi_per():
+    from pykrx import stock  # 워크플로에서 pip install pykrx 필요
+    end = datetime.date.today(); start = end - datetime.timedelta(days=3650)
+    df = stock.get_index_fundamental(start.strftime("%Y%m%d"), end.strftime("%Y%m%d"), "1001")
+    s = df["PER"]; s = s[s > 0]
+    if s.empty: raise ValueError("PER 데이터 없음")
+    return float(s.iloc[-1]), float(s.mean()), str(s.index[-1])[:10], len(s)
+
 def main():
     warn = []
     # 환율 (Frankfurter, 일별)
@@ -125,6 +160,16 @@ def main():
             h = composite(src)
             if h: data["heat"] = h
         except Exception as e: warn.append(f"종합 점수 실패: {e}")
+    # 지수 PER (소스가 확인된 지수만. 나스닥100·다우·러셀2000은 무료 소스가 없어 제외)
+    pe, notes = [], []
+    for name, fn, note in (("S&P 500", sp500_per, "multpl, 최근 12개월 실적(as reported) 기준, 월별 평균"),
+                           ("KOSPI", kospi_per, "KRX 지수 PER, 일별 평균")):
+        try:
+            cur, avg, asof, n = fn()
+            pe.append([name, round(cur, 2), round(avg, 2)])
+            notes.append(f"{name}: 기준 {asof} · {note} (10년 평균, 표본 {n}개)")
+        except Exception as e: warn.append(f"{name} PER 실패: {e}")
+    if pe: data["pe"] = pe; data["pe_meta"] = {"notes": notes}
     data["meta"] = {"updated": max(krw), "warnings": warn}
     pathlib.Path("data").mkdir(exist_ok=True)
     pathlib.Path("data/data.json").write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
