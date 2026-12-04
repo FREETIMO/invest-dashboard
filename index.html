@@ -38,7 +38,7 @@ th{color:var(--mut);font-weight:500;font-size:12px}
 .tabs button.on{background:var(--ac);color:#111;border-color:var(--ac)}
 .board{background:var(--board);border-radius:10px;overflow-x:auto}
 .board svg{min-width:640px}
-.lnk{display:inline-block;margin-top:6px;padding:8px 16px;border:1px solid var(--ac);border-radius:99px;color:var(--ac);text-decoration:none;font-size:14px}
+.lnk{display:inline-block;margin:6px 6px 0 0;padding:8px 16px;border:1px solid var(--ac);border-radius:99px;color:var(--ac);text-decoration:none;font-size:14px}
 .lnk:hover{background:var(--ac);color:#111}
 .bar{height:6px;background:var(--bd);border-radius:4px;position:relative}
 .bar i{position:absolute;left:0;top:0;bottom:0;border-radius:4px;background:var(--ac)}
@@ -51,7 +51,10 @@ th{color:var(--mut);font-weight:500;font-size:12px}
 </header>
 <main>
   <section class="card c7"><h2>① 시장 열기 지표</h2><p class="sub">투자자예탁금·신용융자·VIX·하이일드 스프레드의 현재 수치와 평균 비교 (한국 지표 1년, 미국 지표 5년)</p><div id="heatbox"></div><div id="mk" class="row2"></div></section>
-  <section class="card c5"><h2>② MM Bull &amp; Bear 지표</h2><p class="sub">MacroMicro US Bull and Bear Indicator · 월 1회 갱신</p><a class="lnk" href="https://en.macromicro.me/collections/34/us-stock-relative/142681/us-mm-bull-and-bear-indicator" target="_blank" rel="noopener">원본 차트 보기 ↗</a></section>
+  <section class="card c5"><h2>② MM Bull &amp; Bear 지표</h2><p class="sub">MacroMicro US Bull and Bear Indicator · 월 1회 갱신</p><a class="lnk" href="https://en.macromicro.me/collections/34/us-stock-relative/142681/us-mm-bull-and-bear-indicator" target="_blank" rel="noopener">원본 차트 보기 ↗</a>
+    <div class="sub" style="margin:14px 0 4px">지수 PER 차트 (GuruFocus)</div>
+    <a class="lnk" href="https://www.gurufocus.com/economic_indicators/57/sp-500-pe-ratio" target="_blank" rel="noopener">S&amp;P 500 PER ↗</a>
+    <a class="lnk" href="https://www.gurufocus.com/economic_indicators/6778/nasdaq-100-pe-ratio" target="_blank" rel="noopener">나스닥 100 PER ↗</a></section>
   <section class="card c6"><h2>③ 지수 PER</h2><p class="sub">현재 PER vs 10년 평균</p><div id="pe"></div></section>
   <section class="card c6"><h2>⑤ 환율</h2><p class="sub">원/달러 · 엔/달러 · 엔/원(100엔)</p><div id="fx" class="row"></div></section>
   <section class="card c12"><h2>⑥ 미국 금리</h2><p class="sub">10년물 · 3개월물 · 10Y−3Y 스프레드</p><div id="yl" class="row"></div><div id="spread"></div></section>
