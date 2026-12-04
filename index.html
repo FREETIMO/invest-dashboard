@@ -58,7 +58,7 @@ th{color:var(--mut);font-weight:500;font-size:12px}
 function rng(s){return()=>(s=(s*16807)%2147483647)/2147483647}
 function walk(seed,start,vol,n){const r=rng(seed);let v=start,o=[];for(let i=0;i<n;i++){v+=(r()-.5)*vol;o.push(v)}return o}
 const DATA={
-  heat:{asof:"샘플",series:walk(7,50,12,90).map(v=>Math.min(95,Math.max(5,v))),parts:[["투자자예탁금",62],["신용융자 잔고",71],["VIX(낮을수록 과열)",44],["하이일드 스프레드(좁을수록 과열)",55]].map(a=>({name:a[0],pct:a[1]}))},
+  heat:{asof:"샘플",series:walk(7,50,12,90).map(v=>Math.min(95,Math.max(5,v))),parts:[["투자자예탁금",62],["신용융자 잔고",71],["VIX(낮을수록 과열)",44],["하이일드 스프레드(좁을수록 과열)",55]].map(a=>({name:a[0],pct:a[1],cur:"샘플",avg:"샘플",dev:a[1]-50}))},
   bullbear:38,
   pe:[["S&P 500",22.4,19.1],["나스닥 100",28.9,24.3],["다우존스",21.0,18.6],["러셀 2000",27.5,30.2],["KOSPI",11.2,11.8]],
   fx:[["원/달러",1385.2,walk(21,1380,6,40)],["엔/달러",151.3,walk(22,150,1.2,40)],["엔/원(100엔)",915.4,walk(23,915,4,40)]],
@@ -83,7 +83,7 @@ function render(){
   let s=`<div style="display:flex;align-items:baseline;gap:10px;flex-wrap:wrap"><span class="big">${hv.toFixed(0)}</span><b>${hl}</b><span class="sub">기준 ${h.asof}</span></div>`;
   s+=`<svg viewBox="0 0 ${W} ${H+8}"><rect x="0" y="0" width="${W}" height="${H*.2}" fill="${up}" opacity=".12"/><rect x="0" y="${H*.8}" width="${W}" height="${H*.2}" fill="${dn}" opacity=".12"/><polyline fill="none" stroke="${ac}" stroke-width="2.5" points="${line(hs,W,H,ac,0,100)}"/></svg>`;
   $("sent").innerHTML=s;
-  $("who").innerHTML=h.parts.map(p=>`<div style="margin:8px 0"><div style="display:flex;justify-content:space-between;font-size:13px"><span>${p.name}${p.raw?` · 현재 ${p.raw}`:""}</span><b>${p.pct==null?"-":p.pct}</b></div><div class="bar"><i style="width:${p.pct||0}%"></i></div></div>`).join("");
+  $("who").innerHTML=h.parts.map(p=>`<div style="margin:8px 0"><div style="display:flex;justify-content:space-between;font-size:13px"><span>${p.name}</span><b>${p.pct==null?"-":p.pct}</b></div>${p.cur?`<div class="sub" style="margin:2px 0 4px">현재 ${p.cur} · 1년 평균 ${p.avg} · <span class="${p.dev>=0?'up':'dn'}">평균 대비 ${p.dev>=0?"+":""}${p.dev}%</span></div>`:""}<div class="bar"><i style="width:${p.pct||0}%"></i></div></div>`).join("");
   // 2
   const v=DATA.bullbear,a=Math.PI*(1-v/100),cx=150,cy=140,R=110;
   const lab=v<25?"극단적 약세":v<45?"약세 우위":v<55?"중립":v<75?"강세 우위":"극단적 강세";
