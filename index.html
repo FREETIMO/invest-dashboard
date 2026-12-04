@@ -46,7 +46,7 @@ th{color:var(--mut);font-weight:500;font-size:12px}
   <span class="badge" id="badge">샘플 데이터</span>
 </header>
 <main>
-  <section class="card c7"><h2>① 군중 심리 지수</h2><p class="sub">언론 노출 인물(유명인·구독자 50만+ 유튜버/인플루언서)의 일별 주식 언급 횟수</p><div id="sent"></div><div id="who"></div></section>
+  <section class="card c7"><h2>① 시장 과열도</h2><p class="sub">투자자예탁금·신용융자·VIX·하이일드 스프레드가 최근 1년 중 어디에 있는지(0=매우 냉각, 100=과열)</p><div id="sent"></div><div id="who"></div></section>
   <section class="card c5"><h2>② MM Bull &amp; Bear 지표</h2><p class="sub">MacroMicro US Bull and Bear Indicator</p><div id="gauge"></div></section>
   <section class="card c6"><h2>③ 지수 PER</h2><p class="sub">현재 PER vs 10년 평균</p><div id="pe"></div></section>
   <section class="card c6"><h2>⑤ 환율</h2><p class="sub">원/달러 · 엔/달러 · 엔/원(100엔)</p><div id="fx" class="row"></div></section>
@@ -58,9 +58,7 @@ th{color:var(--mut);font-weight:500;font-size:12px}
 function rng(s){return()=>(s=(s*16807)%2147483647)/2147483647}
 function walk(seed,start,vol,n){const r=rng(seed);let v=start,o=[];for(let i=0;i<n;i++){v+=(r()-.5)*vol;o.push(v)}return o}
 const DATA={
-  mentions:walk(7,60,30,30).map(v=>Math.max(8,Math.round(v))),
-  bullish:walk(11,55,10,30).map(v=>Math.min(90,Math.max(15,v))),
-  who:[["인플루언서 A (유튜브 120만)","NVDA",14],["유명인 B","TSLA",9],["인플루언서 C (유튜브 78만)","FLY",7],["유튜버 D (유튜브 55만)","QQQ",6]],
+  heat:{asof:"샘플",series:walk(7,50,12,90).map(v=>Math.min(95,Math.max(5,v))),parts:[["투자자예탁금",62],["신용융자 잔고",71],["VIX(낮을수록 과열)",44],["하이일드 스프레드(좁을수록 과열)",55]].map(a=>({name:a[0],pct:a[1]}))},
   bullbear:38,
   pe:[["S&P 500",22.4,19.1],["나스닥 100",28.9,24.3],["다우존스",21.0,18.6],["러셀 2000",27.5,30.2],["KOSPI",11.2,11.8]],
   fx:[["원/달러",1385.2,walk(21,1380,6,40)],["엔/달러",151.3,walk(22,150,1.2,40)],["엔/원(100엔)",915.4,walk(23,915,4,40)]],
@@ -80,13 +78,12 @@ function chg(a,b){const d=(a-b)/b*100;return `<span class="${d>=0?'up':'dn'}">${
 function render(){
   const up=C("--up"),dn=C("--dn"),ac=C("--ac"),mut=C("--mut"),bd=C("--bd"),tx=C("--tx");
   // 1
-  const m=DATA.mentions,mx=Math.max(...m),W=600,H=170;
-  let s=`<svg viewBox="0 0 ${W} ${H+20}">`;
-  m.forEach((v,i)=>{const bw=W/m.length,bh=v/mx*H;s+=`<rect x="${i*bw+2}" y="${H-bh}" width="${bw-4}" height="${bh}" fill="${ac}" opacity=".55" rx="2"/>`});
-  s+=`<polyline fill="none" stroke="${up}" stroke-width="2.5" points="${line(DATA.bullish,W,H,up,0,100)}"/>`;
-  s+=`<text x="4" y="${H+16}" fill="${mut}" font-size="11">막대: 일별 언급 수 · 붉은 선: 긍정 비율(%) · 최근 30일</text></svg>`;
+  const h=DATA.heat,hs=h.series,hv=hs[hs.length-1],W=600,H=150;
+  const hl=hv<20?"매우 냉각":hv<40?"냉각":hv<60?"중립":hv<80?"과열 조짐":"과열";
+  let s=`<div style="display:flex;align-items:baseline;gap:10px;flex-wrap:wrap"><span class="big">${hv.toFixed(0)}</span><b>${hl}</b><span class="sub">기준 ${h.asof}</span></div>`;
+  s+=`<svg viewBox="0 0 ${W} ${H+8}"><rect x="0" y="0" width="${W}" height="${H*.2}" fill="${up}" opacity=".12"/><rect x="0" y="${H*.8}" width="${W}" height="${H*.2}" fill="${dn}" opacity=".12"/><polyline fill="none" stroke="${ac}" stroke-width="2.5" points="${line(hs,W,H,ac,0,100)}"/></svg>`;
   $("sent").innerHTML=s;
-  $("who").innerHTML=`<table><tr><th>오늘 많이 언급한 사람</th><th>종목</th><th>횟수</th></tr>`+DATA.who.map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join("")+`</table>`;
+  $("who").innerHTML=h.parts.map(p=>`<div style="margin:8px 0"><div style="display:flex;justify-content:space-between;font-size:13px"><span>${p.name}${p.raw?` · 현재 ${p.raw}`:""}</span><b>${p.pct==null?"-":p.pct}</b></div><div class="bar"><i style="width:${p.pct||0}%"></i></div></div>`).join("");
   // 2
   const v=DATA.bullbear,a=Math.PI*(1-v/100),cx=150,cy=140,R=110;
   const lab=v<25?"극단적 약세":v<45?"약세 우위":v<55?"중립":v<75?"강세 우위":"극단적 강세";
@@ -123,14 +120,13 @@ async function liveFx(){
   return null;
 }
 function applyFx(r){
-  const vals=[r.krw,r.jpy,r.krw/r.jpy*100];
-  vals.forEach((v,i)=>{const f=DATA.fx[i];f[1]=Math.round(v*100)/100;f[2]=f[2].slice(0,-1).concat(v)});
+  [r.krw,r.jpy,r.krw/r.jpy*100].forEach((v,i)=>{const f=DATA.fx[i];f[1]=Math.round(v*100)/100;f[2]=f[2].slice(0,-1).concat(v)});
 }
 (async()=>{
   let note="샘플 데이터";
   try{
     const r=await fetch("data/data.json",{cache:"no-store"});
-    if(r.ok){const {meta,...rest}=await r.json();Object.assign(DATA,rest);note="금리 실데이터 · 갱신 "+((meta&&meta.updated)||"?")}
+    if(r.ok){const {meta,...rest}=await r.json();Object.assign(DATA,rest);note="금리 실데이터 · 갱신 "+((meta&&meta.updated)||"?")+(rest.heat?" · 과열도 실데이터":"")}
   }catch(e){}
   const fx=await liveFx();
   if(fx){applyFx(fx);note+=" · 환율 접속 시점 조회("+fx.t+")"}
