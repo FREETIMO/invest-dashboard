@@ -21,30 +21,39 @@ KOFIA = {
     "credit":  ("getGrantingOfCreditBalanceInfo", "crdTrFingWhl"),      # 신용거래융자
 }
 
+# 평균·표준편차를 구하는 기간(영업일). 1년 = 250, 5년 = 1250. 데이터가 더 짧은 지표는 가진 기간만 사용
+WIN_KR = 250   # 투자자예탁금, 신용융자 잔고 (시장 규모가 커져 온 지표라 최근 사이클 위주로)
+WIN_US = 1250  # VIX, 하이일드 스프레드 (평균으로 되돌아오는 지표라 길게)
+WIN = WIN_US
+
 def kofia(name, days=520):
     op, field = KOFIA[name]
     start = (datetime.date.today() - datetime.timedelta(days=days)).strftime("%Y%m%d")
-    q = urllib.parse.urlencode({"serviceKey": urllib.parse.unquote(KEY), "resultType": "json",
-                                "numOfRows": 1000, "pageNo": 1, "beginBasDt": start})
-    items = json.loads(get(BASE + op + "?" + q))["response"]["body"]["items"]["item"]
-    if isinstance(items, dict): items = [items]
-    out = {}
-    for it in items:
-        d = it["basDt"]
-        out[f"{d[:4]}-{d[4:6]}-{d[6:]}"] = float(str(it[field]).replace(",", ""))
+    out, page = {}, 1
+    while True:
+        q = urllib.parse.urlencode({"serviceKey": urllib.parse.unquote(KEY), "resultType": "json",
+                                    "numOfRows": 1000, "pageNo": page, "beginBasDt": start})
+        body = json.loads(get(BASE + op + "?" + q))["response"]["body"]
+        items = body["items"]["item"] if isinstance(body.get("items"), dict) else []
+        if isinstance(items, dict): items = [items]
+        for it in items:
+            d = it["basDt"]
+            out[f"{d[:4]}-{d[4:6]}-{d[6:]}"] = float(str(it[field]).replace(",", ""))
+        if not items or page * 1000 >= int(body.get("totalCount", 0)): break
+        page += 1
     return out
 
 # ---- 시장 열기 지표: 점수화 없이 실제 수치와 최근 1년 평균을 그대로 제공 ----
 UNIT = 1_000_000  # 금융투자협회 값의 단위를 백만원으로 가정(조원 = 값/1,000,000). 뉴스 수치와 안 맞으면 이 숫자만 수정
 
-def indicator(name, series, div, unit, nd, hint, win=250):
-    ks = sorted(series)[-win:]
+def indicator(name, series, div, unit, nd, hint, win=None):
+    ks = sorted(series)[-(win or WIN):]
     vals = [series[k] / div for k in ks]
     cur, avg = vals[-1], sum(vals) / len(vals)
     std = (sum((v - avg) ** 2 for v in vals) / len(vals)) ** .5
     return {"name": name, "unit": unit, "nd": nd, "hint": hint, "asof": ks[-1],
             "cur": round(cur, 3), "avg": round(avg, 3), "std": round(std, 4), "dev": round((cur / avg - 1) * 100, 1) if avg else None,
-            "min": round(min(vals), 3), "max": round(max(vals), 3), "n": len(vals),
+            "min": round(min(vals), 3), "max": round(max(vals), 3), "n": len(vals), "years": round(len(vals) / 250, 1),
             "series": [round(v, 3) for v in vals]}
 
 def align(series, dates):
@@ -96,18 +105,18 @@ def main():
     }
     # 시장 열기 지표 + 종합 점수
     mk, src = [], []
-    def add(pos, name, series, div, unit, nd, hint, sign):
-        st = indicator(name, series, div, unit, nd, hint)
+    def add(pos, name, series, div, unit, nd, hint, sign, win):
+        st = indicator(name, series, div, unit, nd, hint, win)
         mk.insert(min(pos, len(mk)), st); src.insert(min(pos, len(src)), (st, series, div, sign))
     try:
         vix, hy = fred("VIXCLS"), fred("BAMLH0A0HYM2")
-        add(9, "VIX (공포지수)", vix, 1, "", 1, "S&P500 옵션이 예상하는 변동성. 낮을수록 시장이 안심, 높을수록 불안", -1)
-        add(9, "하이일드 스프레드", hy, 1, "%p", 2, "위험한 회사채와 국채의 금리 차. 좁을수록 위험을 선호, 넓을수록 회피", -1)
+        add(9, "VIX (공포지수)", vix, 1, "", 1, "S&P500 옵션이 예상하는 변동성. 낮을수록 시장이 안심, 높을수록 불안", -1, WIN_US)
+        add(9, "하이일드 스프레드", hy, 1, "%p", 2, "위험한 회사채와 국채의 금리 차. 좁을수록 위험을 선호, 넓을수록 회피", -1, WIN_US)
     except Exception as e: warn.append(f"FRED 시장지표 실패: {e}")
     if KEY:
         for pos, name, title, hint in ((0, "deposit", "투자자예탁금", "증시 대기 자금. 많을수록 주식을 살 수 있는 현금이 많다는 뜻"),
                                        (1, "credit", "신용융자 잔고", "빚내서 주식을 산 금액. 많을수록 빚투가 많다는 뜻")):
-            try: add(pos, title, kofia(name), UNIT, "조원", 1, hint, +1)
+            try: add(pos, title, kofia(name), UNIT, "조원", 1, hint, +1, WIN_KR)
             except Exception as e: warn.append(f"{title} 실패: {e}")
     else: warn.append("DATA_GO_KR_KEY 없음: 한국 지표 제외")
     if mk: data["market"] = mk
