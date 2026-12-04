@@ -38,6 +38,8 @@ th{color:var(--mut);font-weight:500;font-size:12px}
 .tabs button.on{background:var(--ac);color:#111;border-color:var(--ac)}
 .board{background:var(--board);border-radius:10px;overflow-x:auto}
 .board svg{min-width:640px}
+.lnk{display:inline-block;margin-top:6px;padding:8px 16px;border:1px solid var(--ac);border-radius:99px;color:var(--ac);text-decoration:none;font-size:14px}
+.lnk:hover{background:var(--ac);color:#111}
 .bar{height:6px;background:var(--bd);border-radius:4px;position:relative}
 .bar i{position:absolute;left:0;top:0;bottom:0;border-radius:4px;background:var(--ac)}
 </style>
@@ -49,7 +51,7 @@ th{color:var(--mut);font-weight:500;font-size:12px}
 </header>
 <main>
   <section class="card c7"><h2>① 시장 열기 지표</h2><p class="sub">투자자예탁금·신용융자·VIX·하이일드 스프레드의 현재 수치와 평균 비교 (한국 지표 1년, 미국 지표 5년)</p><div id="heatbox"></div><div id="mk" class="row2"></div></section>
-  <section class="card c5"><h2>② MM Bull &amp; Bear 지표</h2><p class="sub">MacroMicro US Bull and Bear Indicator</p><div id="gauge"></div></section>
+  <section class="card c5"><h2>② MM Bull &amp; Bear 지표</h2><p class="sub">MacroMicro US Bull and Bear Indicator · 월 1회 갱신</p><a class="lnk" href="https://en.macromicro.me/collections/34/us-stock-relative/142681/us-mm-bull-and-bear-indicator" target="_blank" rel="noopener">원본 차트 보기 ↗</a></section>
   <section class="card c6"><h2>③ 지수 PER</h2><p class="sub">현재 PER vs 10년 평균</p><div id="pe"></div></section>
   <section class="card c6"><h2>⑤ 환율</h2><p class="sub">원/달러 · 엔/달러 · 엔/원(100엔)</p><div id="fx" class="row"></div></section>
   <section class="card c12"><h2>⑥ 미국 금리</h2><p class="sub">10년물 · 3개월물 · 10Y−3Y 스프레드</p><div id="yl" class="row"></div><div id="spread"></div></section>
@@ -62,7 +64,6 @@ function walk(seed,start,vol,n){const r=rng(seed);let v=start,o=[];for(let i=0;i
 const DATA={
   heat:{asof:"샘플",latest:58,label:"평균 수준",series:walk(5,50,10,90).map(v=>Math.min(95,Math.max(5,v))),parts:[{name:"투자자예탁금",score:62},{name:"신용융자 잔고",score:48},{name:"VIX",score:55},{name:"하이일드",score:60}]},
   market:[["투자자예탁금","조원",1,95,6,"증시 대기 자금. 많을수록 주식을 살 수 있는 현금이 많다는 뜻"],["신용융자 잔고","조원",2,28,2,"빚내서 주식을 산 금액. 많을수록 빚투가 많다는 뜻"],["VIX (공포지수)","",3,18,3,"낮을수록 시장이 안심, 높을수록 불안"],["하이일드 스프레드","%p",4,3.4,.2,"좁을수록 위험을 선호, 넓을수록 회피"]].map(a=>{const v=walk(a[2]*13,a[3],a[4],250),cur=v[v.length-1],avg=v.reduce((x,y)=>x+y,0)/v.length;return{name:a[0],unit:a[1],nd:1,years:1,hint:a[5],asof:"샘플",cur,avg,dev:(cur/avg-1)*100,min:Math.min(...v),max:Math.max(...v),series:v}}),
-  bullbear:38,
   pe:[["S&P 500",22.4,19.1],["나스닥 100",28.9,24.3],["다우존스",21.0,18.6],["러셀 2000",27.5,30.2],["KOSPI",11.2,11.8]],
   fx:[["원/달러",1385.2,walk(21,1380,6,40)],["엔/달러",151.3,walk(22,150,1.2,40)],["엔/원(100엔)",915.4,walk(23,915,4,40)]],
   y10:walk(31,4.1,.1,60),y3:walk(32,3.9,.1,60),m3:4.3,
@@ -96,10 +97,6 @@ function render(){
     <svg viewBox="0 0 200 50" preserveAspectRatio="none" style="margin:6px 0"><line x1="0" x2="200" y1="${ay}" y2="${ay}" stroke="${mut}" stroke-dasharray="3" stroke-width="1"/><polyline fill="none" stroke="${ac}" stroke-width="2" points="${line(m.series,200,42,ac,lo,hi)}" transform="translate(0,4)"/></svg>
     <div class="sub" style="margin:0">${m.years}년 최저 ${f(m.min)} · 최고 ${f(m.max)} · 기준 ${m.asof}</div>
     <div class="sub" style="margin:4px 0 0">${m.hint}</div></div>`}).join("");
-  // 2
-  const v=DATA.bullbear,a=Math.PI*(1-v/100),cx=150,cy=140,R=110;
-  const lab=v<25?"극단적 약세":v<45?"약세 우위":v<55?"중립":v<75?"강세 우위":"극단적 강세";
-  $("gauge").innerHTML=`<svg viewBox="0 0 300 175"><path d="M40 140 A110 110 0 0 1 260 140" fill="none" stroke="${bd}" stroke-width="18" stroke-linecap="round"/><path d="M40 140 A110 110 0 0 1 ${cx+R*Math.cos(a)} ${cy-R*Math.sin(a)}" fill="none" stroke="${ac}" stroke-width="18" stroke-linecap="round"/><text x="150" y="128" text-anchor="middle" font-size="40" font-weight="700" fill="${tx}">${v}</text><text x="150" y="156" text-anchor="middle" font-size="14" fill="${mut}">${lab}</text><text x="30" y="168" font-size="11" fill="${mut}">약세</text><text x="250" y="168" font-size="11" fill="${mut}">강세</text></svg><p class="sub">※ MacroMicro는 공개 API가 없어 별도 수집 방식이 필요합니다.</p>`;
   // 3
   $("pe").innerHTML=`<table><tr><th>지수</th><th>PER</th><th>10년 평균</th><th>대비</th></tr>`+DATA.pe.map(r=>{const d=(r[1]/r[2]-1)*100;return `<tr><td>${r[0]}</td><td><b>${r[1].toFixed(1)}</b></td><td>${r[2].toFixed(1)}</td><td class="${d>=0?'up':'dn'}">${d>=0?'+':''}${d.toFixed(0)}%</td></tr>`}).join("")+`</table>`;
   // 5
