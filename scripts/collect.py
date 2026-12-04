@@ -44,15 +44,25 @@ def align(series, dates):
 
 def pct(window, x): return sum(v <= x for v in window) / len(window) * 100
 
+# 금융투자협회 API 값의 단위: 백만원으로 가정 -> 조원 표시(1조원 = 1,000,000백만원)
+# 뉴스(예: 신용융자 약 28~33조, 예탁금 약 100조 안팎)와 맞는지 확인하고, 안 맞으면 이 숫자만 고치세요
+UNIT = 1_000_000
+
 def label(v):
     return "매우 냉각" if v < 20 else "냉각" if v < 40 else "중립" if v < 60 else "과열 조짐" if v < 80 else "과열"
+
+def stat(n, c, al, last, fmt, win):
+    w = [x for x in al[max(0, last - win + 1):last + 1] if x is not None]
+    cur, avg = al[last], sum(w) / len(w)
+    return {"name": n, "pct": round(c[last], 0) if c[last] is not None else None,
+            "cur": fmt(cur), "avg": fmt(avg), "dev": round((cur / avg - 1) * 100, 1) if avg else None}
 
 def heat(parts, win=250, minn=120, show=90):
     # parts: {이름: (시계열dict, 반전여부, 표시용 원값 문자열 or None)}
     dates = sorted(next(iter(parts.values()))[0])
-    comps = {}
+    comps = {}; als = {}
     for name, (s, inv, _) in parts.items():
-        al = align(s, dates); res = []
+        al = align(s, dates); als[name] = al; res = []
         for i, v in enumerate(al):
             w = [x for x in al[max(0, i - win + 1):i + 1] if x is not None]
             if v is None or len(w) < minn: res.append(None); continue
@@ -67,8 +77,7 @@ def heat(parts, win=250, minn=120, show=90):
     last = idx[-1]
     return {"asof": dates[last], "dates": [dates[i] for i in idx], "series": [round(total[i], 1) for i in idx],
             "latest": round(total[last], 1), "label": label(total[last]),
-            "parts": [{"name": n, "pct": round(c[last], 0) if c[last] is not None else None, "raw": parts[n][2]}
-                      for n, c in comps.items()]}
+            "parts": [stat(n, c, als[n], last, parts[n][2], win) for n, c in comps.items()]}
 
 def main():
     warn = []
@@ -91,12 +100,12 @@ def main():
     parts = {}
     try:
         vix, hy = fred("VIXCLS"), fred("BAMLH0A0HYM2")
-        parts["VIX(낮을수록 과열)"] = (vix, True, f"{tail(vix, 1)[0]:.1f}")
-        parts["하이일드 스프레드(좁을수록 과열)"] = (hy, True, f"{tail(hy, 1)[0]:.2f}%p")
+        parts["VIX(낮을수록 과열)"] = (vix, True, lambda v: f"{v:.1f}")
+        parts["하이일드 스프레드(좁을수록 과열)"] = (hy, True, lambda v: f"{v:.2f}%p")
     except Exception as e: warn.append(f"FRED 심리지표 실패: {e}")
     if KEY:
         for name, title in (("deposit", "투자자예탁금"), ("credit", "신용융자 잔고")):
-            try: parts[title] = (kofia(name), False, None)
+            try: parts[title] = (kofia(name), False, lambda v: f"{v / UNIT:.1f}조원")
             except Exception as e: warn.append(f"{title} 실패: {e}")
     else: warn.append("DATA_GO_KR_KEY 없음: 한국 지표 제외")
     if parts:
