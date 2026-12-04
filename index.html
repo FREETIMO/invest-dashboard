@@ -54,7 +54,7 @@ th{color:var(--mut);font-weight:500;font-size:12px}
 <main>
   <section class="card c7"><h2>① 시장 열기 지표</h2><p class="sub">투자자예탁금·신용융자·VIX·하이일드 스프레드의 현재 수치와 평균 비교 (한국 지표 1년, 미국 지표 5년)</p><div id="heatbox"></div><div id="mk" class="row2"></div></section>
   <section class="card c5"><h2>② MM Bull &amp; Bear 지표</h2><p class="sub">MacroMicro US Bull and Bear Indicator · 월 1회 갱신</p><a class="lnk" href="https://en.macromicro.me/collections/34/us-stock-relative/142681/us-mm-bull-and-bear-indicator" target="_blank" rel="noopener">원본 차트 보기 ↗</a>
-    <h2 style="margin-top:18px">지수 PER</h2><p class="sub">현재 PER vs 10년 평균 · 차트는 GuruFocus</p>
+    <h2 style="margin-top:18px">지수 PER</h2><p class="sub">현재 PER · 차트는 GuruFocus</p>
     <div id="pe"></div>
     <a class="lnk" href="https://www.gurufocus.com/economic_indicators/57/sp-500-pe-ratio" target="_blank" rel="noopener">S&amp;P 500 PER ↗</a>
     <a class="lnk" href="https://www.gurufocus.com/economic_indicators/6778/nasdaq-100-pe-ratio" target="_blank" rel="noopener">나스닥 100 PER ↗</a></section>
@@ -70,7 +70,7 @@ function walk(seed,start,vol,n){const r=rng(seed);let v=start,o=[];for(let i=0;i
 const DATA={
   heat:{asof:"샘플",latest:58,label:"평균 수준",series:walk(5,50,10,90).map(v=>Math.min(95,Math.max(5,v))),parts:[{name:"투자자예탁금",score:62},{name:"신용융자 잔고",score:48},{name:"VIX",score:55},{name:"하이일드",score:60}]},
   market:[["투자자예탁금","조원",1,95,6,"증시 대기 자금. 많을수록 주식을 살 수 있는 현금이 많다는 뜻"],["신용융자 잔고","조원",2,28,2,"빚내서 주식을 산 금액. 많을수록 빚투가 많다는 뜻"],["VIX (공포지수)","",3,18,3,"낮을수록 시장이 안심, 높을수록 불안"],["하이일드 스프레드","%p",4,3.4,.2,"좁을수록 위험을 선호, 넓을수록 회피"]].map(a=>{const v=walk(a[2]*13,a[3],a[4],250),cur=v[v.length-1],avg=v.reduce((x,y)=>x+y,0)/v.length;return{name:a[0],unit:a[1],nd:1,years:1,hint:a[5],asof:"샘플",cur,avg,dev:(cur/avg-1)*100,min:Math.min(...v),max:Math.max(...v),series:v}}),
-  pe:[["S&P 500",22.4,19.1]],pe_meta:null,
+  pe:[["S&P 500",22.4,"SPY"],["나스닥 100",28.9,"QQQ"]],pe_meta:null,
   fx:[["원/달러",1385.2,walk(21,1380,6,40)],["엔/달러",151.3,walk(22,150,1.2,40)],["엔/원(100엔)",915.4,walk(23,915,4,40)]],
   y10:walk(31,4.1,.1,60),y3:walk(32,3.9,.1,60),m3:4.3,
   tickers:{
@@ -104,7 +104,7 @@ function render(){
     <div class="sub" style="margin:0">${m.years}년 최저 ${f(m.min)} · 최고 ${f(m.max)} · 기준 ${m.asof}</div>
     <div class="sub" style="margin:4px 0 0">${m.hint}</div></div>`}).join("");
   // 3
-  $("pe").innerHTML=`<table><tr><th>지수</th><th>PER</th><th>10년 평균</th><th>대비</th></tr>`+DATA.pe.map(r=>{const d=(r[1]/r[2]-1)*100;return `<tr><td>${r[0]}</td><td><b>${r[1].toFixed(1)}</b></td><td>${r[2].toFixed(1)}</td><td class="${d>=0?'up':'dn'}">${d>=0?'+':''}${d.toFixed(0)}%</td></tr>`}).join("")+`</table>`+(DATA.pe_meta?`<div class="sub" style="margin:6px 0 0">${DATA.pe_meta.notes.join("<br>")}</div>`:`<div class="sub" style="margin:6px 0 0">샘플 값입니다. 갱신 후 실데이터로 바뀝니다.</div>`)+`<div class="sub" style="margin:4px 0 0">KOSPI(거래소 로그인 필요)·나스닥 100·다우·러셀 2000은 자동 수집이 어려워 제외했습니다.</div>`;
+  $("pe").innerHTML=`<table><tr><th>지수</th><th>PER</th><th>기준 종목</th></tr>`+DATA.pe.map(r=>`<tr><td>${r[0]}</td><td><b>${Number(r[1]).toFixed(1)}</b></td><td>${r[2]}</td></tr>`).join("")+`</table><div class="sub" style="margin:6px 0 0">${DATA.pe_meta?`기준 ${DATA.pe_meta.asof} · ${DATA.pe_meta.note}`:"샘플 값입니다. 갱신 후 실데이터로 바뀝니다."}</div>`;
   // 5
   $("fx").innerHTML=DATA.fx.map(f=>`<div class="mini"><div class="sub">${f[0]}</div><div class="big">${f[1].toLocaleString()}</div>${chg(f[1],f[2][0])}${spark(f[2],ac)}</div>`).join("");
   // 6
