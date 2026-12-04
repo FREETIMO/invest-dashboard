@@ -86,7 +86,7 @@ def composite(src, show=90):
             "parts": [{"name": st["name"], "score": round(c[last]) if c[last] is not None else None}
                       for (st, _, _, _), c in zip(src, cols)]}
 
-# ---- 지수 PER: S&P 500(multpl 월별 표), KOSPI(KRX, pykrx) ----
+# ---- 지수 PER: S&P 500(multpl 월별 표). KOSPI는 KRX 로그인 필요로 제외 ----
 import re
 
 def get_ua(url):
@@ -106,20 +106,21 @@ def parse_multpl(html):
     return out
 
 def sp500_per():
-    rows = parse_multpl(get_ua("https://www.multpl.com/s-p-500-pe-ratio/table/by-month"))
-    if len(rows) < 12: raise ValueError(f"표 파싱 실패({len(rows)}행)")
-    last = max(rows); cur = rows[last]
-    win = [v for d, v in rows.items() if d >= last - datetime.timedelta(days=3650)]
-    if not 3 < cur < 200: raise ValueError(f"비정상 PER {cur}")
-    return cur, sum(win) / len(win), last.isoformat(), len(win)
-
-def kospi_per():
-    from pykrx import stock  # 워크플로에서 pip install pykrx 필요
-    end = datetime.date.today(); start = end - datetime.timedelta(days=3650)
-    df = stock.get_index_fundamental(start.strftime("%Y%m%d"), end.strftime("%Y%m%d"), "1001")
-    s = df["PER"]; s = s[s > 0]
-    if s.empty: raise ValueError("PER 데이터 없음")
-    return float(s.iloc[-1]), float(s.mean()), str(s.index[-1])[:10], len(s)
+    import time
+    errs = []
+    for host in ("www.multpl.com", "multpl.com"):          # 한쪽이 막혀도 다른 주소 시도
+        for attempt in range(2):                           # 일시적 오류 대비 재시도
+            try:
+                rows = parse_multpl(get_ua(f"https://{host}/s-p-500-pe-ratio/table/by-month"))
+                if len(rows) < 12: raise ValueError(f"표 파싱 실패({len(rows)}행)")
+                last = max(rows); cur = rows[last]
+                win = [v for d, v in rows.items() if d >= last - datetime.timedelta(days=3650)]
+                if not 3 < cur < 200: raise ValueError(f"비정상 PER {cur}")
+                return cur, sum(win) / len(win), last.isoformat(), len(win)
+            except Exception as e:
+                errs.append(f"{host}#{attempt + 1}: {type(e).__name__} {e}")
+                time.sleep(3)
+    raise RuntimeError(" / ".join(errs))
 
 def main():
     warn = []
@@ -160,10 +161,9 @@ def main():
             h = composite(src)
             if h: data["heat"] = h
         except Exception as e: warn.append(f"종합 점수 실패: {e}")
-    # 지수 PER (소스가 확인된 지수만. 나스닥100·다우·러셀2000은 무료 소스가 없어 제외)
+    # 지수 PER (S&P 500만. KOSPI는 KRX 로그인 필요, 나스닥100·다우·러셀2000은 무료 소스 없음)
     pe, notes = [], []
-    for name, fn, note in (("S&P 500", sp500_per, "multpl, 최근 12개월 실적(as reported) 기준, 월별 평균"),
-                           ("KOSPI", kospi_per, "KRX 지수 PER, 일별 평균")):
+    for name, fn, note in (("S&P 500", sp500_per, "multpl, 최근 12개월 실적(as reported) 기준, 월별 평균"),):
         try:
             cur, avg, asof, n = fn()
             pe.append([name, round(cur, 2), round(avg, 2)])
