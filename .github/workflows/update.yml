@@ -1,7 +1,9 @@
 name: update-data
 on:
   schedule:
-    - cron: "0 22 * * *"   # 매일 한국시간 오전 7시
+    - cron: "0 22 * * *"   # 한국시간 07:00 (미국 장 마감 후 종가·밤사이 뉴스)
+    - cron: "0 10 * * *"   # 한국시간 19:00 (낮 동안의 뉴스·공시)
+    - cron: "0 13 * * *"   # 한국시간 22:00 (미국 장 시작 전)
   workflow_dispatch:        # 수동 실행 버튼
 permissions:
   contents: write
@@ -20,6 +22,8 @@ jobs:
           ECOS_KEY: ${{ secrets.ECOS_KEY }}          # 한국은행 ECOS 인증키(한국 국고채 10년용, 없으면 건너뜀)
       - name: 관심종목 데이터 수집 (실패해도 매크로 데이터에는 영향 없음)
         run: python scripts/collect_stocks.py
+        env:
+          SEC_USER_AGENT: ${{ secrets.SEC_USER_AGENT }}   # SEC 요청 식별용: "이름 이메일" 형식
         continue-on-error: true
       - name: Commit if changed
         run: |
