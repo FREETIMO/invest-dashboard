@@ -1,0 +1,21 @@
+name: update-data
+on:
+  schedule:
+    - cron: "0 22 * * *"   # 매일 한국시간 오전 7시
+  workflow_dispatch:        # 수동 실행 버튼
+permissions:
+  contents: write
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: python scripts/collect.py
+      - name: Commit if changed
+        run: |
+          git config user.name "data-bot"
+          git config user.email "bot@users.noreply.github.com"
+          git add data/data.json
+          git diff --cached --quiet || (git commit -m "daily data update" && git push)
