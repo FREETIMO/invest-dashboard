@@ -62,7 +62,7 @@ th{color:var(--mut);font-weight:500;font-size:12px}
     <div id="bf"></div>
     <a class="lnk" href="https://www.currentmarketvaluation.com/models/buffett-indicator.php" target="_blank" rel="noopener">버핏 지표 차트 (Current Market Valuation) ↗</a></section>
   <section class="card c12"><h2>③ 환율</h2><p class="sub">원/달러 · 엔/달러 · 엔/원(100엔)</p><div id="fx" class="row"></div></section>
-  <section class="card c12"><h2>④ 미국 금리</h2><p class="sub">10년물 · 3개월물 · 10Y−3Y 스프레드</p><div id="yl" class="row"></div><div id="spread"></div></section>
+  <section class="card c12"><h2>④ 금리 (미국·한국)</h2><p class="sub">미국 10년물 · 3개월물 · 10Y−3Y 스프레드 · 한국 국고채 10년 · 한미 10년물 금리차</p><div id="yl" class="row"></div><div id="spread"></div></section>
   <section class="card c12"><h2>⑤ 관심종목 수사 보드</h2><p class="sub">뉴스 · 계약/수익 · 리스크를 붉은 실로 연결</p><div class="tabs" id="tabs"></div><div class="board" id="board"></div></section>
 </main>
 <div id="diag"></div>
@@ -122,7 +122,9 @@ function render(){
   $("fx").innerHTML=DATA.fx.map(f=>`<div class="mini"><div class="sub">${f[0]}</div><div class="big">${f[1].toLocaleString()}</div>${chg(f[1],f[2][0])}${spark(f[2],ac)}</div>`).join("");
   // 6
   const sp=DATA.y10.map((x,i)=>x-DATA.y3[i]),l=a=>a[a.length-1];
-  $("yl").innerHTML=[["10년물",l(DATA.y10).toFixed(2)+"%",DATA.y10],["3개월물",DATA.m3.toFixed(2)+"%",null],["10Y−3Y 스프레드",(l(sp)*100).toFixed(0)+"bp",sp]].map(x=>`<div class="mini"><div class="sub">${x[0]}</div><div class="big">${x[1]}</div>${x[2]?spark(x[2],ac):""}</div>`).join("");
+  const K=DATA.kr10,ylItems=[["미국 10년물",l(DATA.y10).toFixed(2)+"%",DATA.y10],["미국 3개월물",DATA.m3.toFixed(2)+"%",null],["미국 10Y−3Y 스프레드",(l(sp)*100).toFixed(0)+"bp",sp]];
+  if(K&&K.v&&K.v.length){const kl=K.v[K.v.length-1],gap=(kl-l(DATA.y10))*100;ylItems.push(["한국 국고채 10년",kl.toFixed(2)+"%",K.v,"기준 "+K.asof],["한미 10년물 금리차",(gap>=0?"+":"")+gap.toFixed(0)+"bp",null,"한국 − 미국 (마이너스 = 미국이 더 높음)"])}
+  $("yl").innerHTML=ylItems.map(x=>`<div class="mini"><div class="sub">${x[0]}</div><div class="big">${x[1]}</div>${x[2]?spark(x[2],ac):""}${x[3]?`<div class="sub" style="margin:0">${x[3]}</div>`:""}</div>`).join("");
   const lo=Math.min(...sp,0),hi=Math.max(...sp,0),zy=150-(0-lo)/(hi-lo)*150;
   $("spread").innerHTML=`<svg viewBox="0 0 600 170" style="margin-top:10px"><line x1="0" x2="600" y1="${zy}" y2="${zy}" stroke="${mut}" stroke-dasharray="4"/><polyline fill="none" stroke="${dn}" stroke-width="2.5" points="${line(sp,600,150,dn,lo,hi)}"/><text x="4" y="166" font-size="11" fill="${mut}">10Y−3Y 스프레드 (점선 = 0, 아래로 내려가면 역전)</text></svg>`;
   board(cur);
