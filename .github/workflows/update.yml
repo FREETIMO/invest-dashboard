@@ -18,9 +18,12 @@ jobs:
         env:
           DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
           ECOS_KEY: ${{ secrets.ECOS_KEY }}          # 한국은행 ECOS 인증키(한국 국고채 10년용, 없으면 건너뜀)
+      - name: 관심종목 데이터 수집 (실패해도 매크로 데이터에는 영향 없음)
+        run: python scripts/collect_stocks.py
+        continue-on-error: true
       - name: Commit if changed
         run: |
           git config user.name "data-bot"
           git config user.email "bot@users.noreply.github.com"
-          git add data/data.json
+          git add data/
           git diff --cached --quiet || (git commit -m "daily data update" && git push)
