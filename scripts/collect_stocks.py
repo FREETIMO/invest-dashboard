@@ -102,7 +102,7 @@ def get_earn(t):
 
 
 def get_edates(t):
-    df = t.get_earnings_dates(limit=8)
+    df = t.get_earnings_dates(limit=20)
     out = []
     if df is None or df.empty:
         return out
@@ -162,6 +162,48 @@ def get_analyst(t):
         out["ud"] = rows
     except Exception:
         pass
+    return out
+
+
+def get_rev_est(t):
+    """매출 컨센서스(야후): 당분기·다음 분기·올해·내년의 평균/최저/최고 예상과 예상 성장률."""
+    df = t.revenue_estimate
+    if df is None or getattr(df, "empty", True):
+        return []
+    out = []
+    for per in ("0q", "+1q", "0y", "+1y"):
+        if per not in df.index:
+            continue
+        r = df.loc[per]
+        g = num(r.get("growth"))
+        n = num(r.get("numberOfAnalysts"))
+        item = {"p": per, "avg": num(r.get("avg")), "low": num(r.get("low")), "high": num(r.get("high")),
+                "ya": num(r.get("yearAgoRevenue")), "g": round(g * 100, 1) if g is not None else None,
+                "n": int(n) if n is not None else None}
+        if item["avg"] is not None:
+            out.append(item)
+    return out
+
+
+def get_inst(t, keep=5):
+    """주요 기관 보유자 상위 N곳(13F, 분기·지연). 증감 = 직전 보고 대비 보유 주식 수 변화율(%)."""
+    df = t.institutional_holders
+    if df is None or getattr(df, "empty", True):
+        return []
+    cols = set(df.columns)
+    scol = "Shares" if "Shares" in cols else None
+    if scol is None:
+        return []
+    out = []
+    for _, r in df.sort_values(scol, ascending=False).head(keep).iterrows():
+        pct = num(r.get("pctHeld") if "pctHeld" in cols else None)
+        if pct is None and "% Out" in cols:
+            pct = num(r.get("% Out"))
+        chg = num(r.get("pctChange")) if "pctChange" in cols else None
+        out.append({"h": str(r.get("Holder", "")).strip(), "sh": num(r.get(scol)), "v": num(r.get("Value")),
+                    "pct": round(pct * 100, 2) if pct is not None else None,
+                    "chg": round(chg * 100, 1) if chg is not None else None,
+                    "d": day(r.get("Date Reported")) if r.get("Date Reported") is not None else None})
     return out
 
 
@@ -398,6 +440,25 @@ def filing_tags(form, items):
     return t
 
 
+def marker_kind(base, items):
+    """차트 마커 분류: 계약(8-K 1.01) / 발행(S-1·S-3·424B) / 리스크(NT·위험 항목). 해당 없으면 None."""
+    if base.startswith(("S-1", "S-3", "424B")):
+        return "발행"
+    if base.startswith("NT") or any(i in RISK_ITEMS for i in items):
+        return "리스크"
+    if base == "8-K" and "1.01" in items:
+        return "계약"
+    return None
+
+
+def marker_title(base, items):
+    if base == "8-K":
+        return " · ".join(ITEMS_KO.get(x, x) for x in items if x != "9.01") or "8-K 공시"
+    if base.startswith("424B"):
+        return "증권 발행 설명서(424B)"
+    return FORM_KO.get(base, base)
+
+
 def parse_filings(j, cik, today=None, days=180, keep=20):
     today = today or datetime.date.today()
     r = j["filings"]["recent"]
@@ -406,7 +467,7 @@ def parse_filings(j, cik, today=None, days=180, keep=20):
     docs = r.get("primaryDocument") or [""] * n
     cut = (today - datetime.timedelta(days=days)).isoformat()
     c90 = (today - datetime.timedelta(days=90)).isoformat()
-    out, f4, f4docs = [], 0, []
+    out, f4, f4docs, evs = [], 0, [], []
     for i in range(n):
         form, d = r["form"][i], r["filingDate"][i]
         if form == "4":
@@ -416,11 +477,16 @@ def parse_filings(j, cik, today=None, days=180, keep=20):
                     f4docs.append((d, r["accessionNumber"][i].replace("-", ""), docs[i]))
             continue
         base = form.split("/")[0]                        # 10-K/A -> 10-K
-        if d < cut or not (base in FORMS_OK or base.startswith("424B")):
+        if not (base in FORMS_OK or base.startswith("424B")):
             continue
         items = [x.strip() for x in (its[i] or "").split(",") if x.strip()]
         acc = r["accessionNumber"][i].replace("-", "")
         url = f"https://www.sec.gov/Archives/edgar/data/{cik}/{acc}/{docs[i]}"
+        mk = marker_kind(base, items)
+        if mk and len(evs) < 80:                         # 가격 차트 마커용(최근 공시 범위 전체, 제목·링크만)
+            evs.append({"d": d, "k": mk, "ti": marker_title(base, items), "u": url})
+        if d < cut:
+            continue
         if base == "8-K":
             ti = " · ".join(ITEMS_KO.get(x, x) for x in items if x != "9.01") or "8-K 공시"
         elif base.startswith("424B"):
@@ -430,7 +496,8 @@ def parse_filings(j, cik, today=None, days=180, keep=20):
         if form.endswith("/A"): ti += " (정정)"
         out.append({"d": d, "f": form, "it": items, "ti": ti, "tg": filing_tags(base, items), "u": url})
     out.sort(key=lambda x: x["d"], reverse=True)
-    return {"cik": cik, "f4": f4, "f4docs": f4docs, "items": out[:keep],
+    evs.sort(key=lambda x: x["d"])
+    return {"cik": cik, "f4": f4, "f4docs": f4docs, "items": out[:keep], "ev": evs,
             "page": f"https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK={cik}&owner=include&count=40"}
 
 
@@ -632,6 +699,14 @@ def main():
         s["edates"] = ed or []
         s["next_earn"] = get_next_earn(t, ed)
         s["analyst"] = get_analyst(t)
+        for key, fn_, what in (("rev_est", get_rev_est, "매출 컨센서스"), ("inst", get_inst, "기관 보유자")):
+            v = retry(lambda: fn_(t), f"{sym} {what}", warn, tries=2)
+            if v is None or (not v and (old.get(sym) or {}).get(key)):
+                prev = (old.get(sym) or {}).get(key)
+                s[key] = prev or []
+                if prev: warn.append(f"{sym}: {what} 없음/실패 -> 이전 값 유지")
+            else:
+                s[key] = v
         nw = retry(lambda: get_news({**w, "name": s["name"]}), f"{sym} 뉴스", warn, tries=2)
         if nw is None:                                   # 실패(빈 목록은 정상으로 취급)
             prev = (old.get(sym) or {}).get("news")
