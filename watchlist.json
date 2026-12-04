@@ -1,7 +1,19 @@
 {
   "tickers": [
-    {"sym": "FLY",  "name": "Firefly Aerospace"},
-    {"sym": "ASTS", "name": "AST SpaceMobile"},
-    {"sym": "LUNR", "name": "Intuitive Machines"}
+    {
+      "sym": "FLY",
+      "name": "Firefly Aerospace"
+    },
+    {
+      "sym": "ASTS",
+      "name": "AST SpaceMobile",
+      "gov_q": [
+        "AST & Science"
+      ]
+    },
+    {
+      "sym": "LUNR",
+      "name": "Intuitive Machines"
+    }
   ]
 }
