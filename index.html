@@ -13,7 +13,7 @@ html{scroll-padding-top:env(safe-area-inset-top,0px)}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--tx);font-family:-apple-system,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif;line-height:1.5}
 nav{position:sticky;top:env(safe-area-inset-top,0px);z-index:10;background:var(--bg);border-bottom:1px solid var(--bd)}
-.navin{max-width:1200px;margin:auto;padding:12px 16px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+.navin{max-width:1320px;margin:auto;padding:12px 16px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
 .navin .l{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 .seg{display:inline-flex;background:var(--card);border:1px solid var(--bd);border-radius:99px;padding:3px}
 .seg button{border:0;background:none;color:var(--mut);font:inherit;font-size:14px;font-weight:600;padding:6px 18px;border-radius:99px;cursor:pointer}
@@ -21,7 +21,7 @@ nav{position:sticky;top:env(safe-area-inset-top,0px);z-index:10;background:var(-
 main[hidden]{display:none}
 h1{font-size:22px;margin:0}
 .badge{font-size:12px;color:var(--ac);border:1px solid var(--ac);border-radius:99px;padding:2px 10px}
-main{max-width:1200px;margin:auto;padding:14px 16px 40px;display:grid;grid-template-columns:repeat(12,1fr);gap:14px}
+main{max-width:1320px;margin:auto;padding:14px 16px 40px;display:grid;grid-template-columns:repeat(12,1fr);gap:14px}
 .card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:16px;min-width:0}
 .card h2{font-size:15px;margin:0 0 2px}
 .sub{font-size:12px;color:var(--mut);margin:0 0 10px}
@@ -60,7 +60,7 @@ main#v-stock{align-items:start}
 .tg{display:inline-block;font-size:11px;border:1px solid var(--bd);border-radius:99px;padding:0 7px;margin-left:4px;color:var(--mut)}
 .tg.k{color:var(--ac);border-color:var(--ac)}.tg.r{color:var(--str);border-color:var(--str)}
 #sc-rd{font-size:13px;min-height:20px}
-#diag{max-width:1200px;margin:0 auto;padding:0 16px 40px;font-size:12px;color:var(--mut)}
+#diag{max-width:1320px;margin:0 auto;padding:0 16px 40px;font-size:12px;color:var(--mut)}
 #diag b{color:var(--tx)}
 .bar{height:6px;background:var(--bd);border-radius:4px;position:relative}
 .bar i{position:absolute;left:0;top:0;bottom:0;border-radius:4px;background:var(--ac)}
@@ -260,7 +260,7 @@ function setConTag(t){conTag=t;renderStock()}
 function stkChart(d,v,evs){
   const up=C("--up"),dn=C("--dn"),ac=C("--ac"),mut=C("--mut"),bd=C("--bd"),n=v.length;
   if(n<2)return `<div class="sub">차트 데이터가 부족합니다.</div>`;
-  const W=Math.max(300,Math.min(1100,($("v-stock").clientWidth||640)-68)),H=W<520?190:230,PL=6,PR=48,PT=16,PB=22;
+  const W=Math.max(300,Math.min(1210,($("v-stock").clientWidth||640)-68)),H=W<520?190:230,PL=6,PR=48,PT=16,PB=22;
   let hi=0,lo=0;v.forEach((a,i)=>{if(a>v[hi])hi=i;if(a<v[lo])lo=i});
   const pad=((v[hi]-v[lo])*.08)||1,top=v[hi]+pad,bot=v[lo]-pad,t0=Date.parse(d[0]),t1=Date.parse(d[n-1]);
   const X=i=>PL+(Date.parse(d[i])-t0)/((t1-t0)||1)*(W-PL-PR),Y=a=>PT+(top-a)/(top-bot)*(H-PT-PB);
