@@ -6,10 +6,10 @@
 import json, math, os, time, datetime, pathlib, re, html, urllib.request, urllib.parse
 import xml.etree.ElementTree as ET
 from email.utils import parsedate_to_datetime
- 
+
 KST = datetime.timezone(datetime.timedelta(hours=9))
- 
- 
+
+
 def num(x, nd=None):
     try:
         if x is None:
@@ -20,15 +20,15 @@ def num(x, nd=None):
         return round(f, nd) if nd is not None else f
     except (TypeError, ValueError):
         return None
- 
- 
+
+
 def day(ts):
     try:
         return ts.strftime("%Y-%m-%d")
     except Exception:
         return str(ts)[:10]
- 
- 
+
+
 def retry(fn, what, warn, tries=3):
     last = ""
     for a in range(tries):
@@ -39,8 +39,8 @@ def retry(fn, what, warn, tries=3):
             time.sleep(4 * (a + 1))        # 야후 요청 제한(429) 대비
     warn.append(f"{what} 실패: {last}")
     return None
- 
- 
+
+
 # ---------- 항목별 수집 ----------
 def get_price(t):
     h = t.history(period="5y", auto_adjust=False).dropna(subset=["Close"])
@@ -53,8 +53,8 @@ def get_price(t):
         "avgvol": int(sum(vol[-20:]) / len(vol[-20:])),
         "asof": day(h.index[-1]),
     }
- 
- 
+
+
 def get_info(t):
     i = t.info or {}
     sp = num(i.get("shortPercentOfFloat"))
@@ -69,19 +69,19 @@ def get_info(t):
         "sector": i.get("sector"),
         "industry": i.get("industry"),
     }
- 
- 
+
+
 def get_earn(t):
     q = t.quarterly_income_stmt
     if q is None or q.empty:
         return []
- 
+
     def row(*names):
         for n in names:
             if n in q.index:
                 return q.loc[n]
         return None
- 
+
     rev = row("Total Revenue", "Operating Revenue")
     ni = row("Net Income", "Net Income Common Stockholders")
     eps = row("Diluted EPS", "Basic EPS")
@@ -94,8 +94,8 @@ def get_earn(t):
             "eps": num(eps[col], 2) if eps is not None else None,
         })
     return out
- 
- 
+
+
 def get_edates(t):
     df = t.get_earnings_dates(limit=8)
     out = []
@@ -109,8 +109,8 @@ def get_edates(t):
             "sur": num(r.get("Surprise(%)"), 1),
         })
     return out
- 
- 
+
+
 def get_next_earn(t, edates):
     today = datetime.date.today().isoformat()
     try:
@@ -123,8 +123,8 @@ def get_next_earn(t, edates):
         pass
     ds = sorted(e["d"] for e in (edates or []) if e["act"] is None and e["d"] >= today)
     return ds[0] if ds else None
- 
- 
+
+
 def get_analyst(t):
     out = {}
     try:
@@ -158,8 +158,8 @@ def get_analyst(t):
     except Exception:
         pass
     return out
- 
- 
+
+
 # ---------- 뉴스 (구글 뉴스 RSS: 제목·링크·출처·날짜만 저장, 본문은 저장하지 않음) ----------
 TAGS = [   # 제목 키워드로 하는 단순 자동 분류(참고용). 한 기사에 여러 개 붙을 수 있음
     ("계약", r"\b(contracts?|awards?|awarded|agreements?|partnerships?|selected|backlog|task order|nasa|space force|air force|department of defense|dod|pentagon|launch services)\b"),
@@ -167,13 +167,13 @@ TAGS = [   # 제목 키워드로 하는 단순 자동 분류(참고용). 한 기
     ("리스크", r"\b(delays?|delayed|postpone[sd]?|scrub(bed)?|anomaly|fail(s|ed|ure)?|lawsuits?|sued|class action|investigation|probe|offering|dilution|dilutive|short seller|short report|going concern|plunge[sd]?|tumble[sd]?|sinks?|slump[sd]?|recall)\b"),
     ("애널리스트", r"\b(price target|upgrade[sd]?|downgrade[sd]?|initiates|analysts?|rating|reiterates?|outperform|overweight)\b"),
 ]
- 
- 
+
+
 def tag(title):
     t = title.lower()
     return [name for name, pat in TAGS if re.search(pat, t)]
- 
- 
+
+
 def parse_rss(xml, days=14, keep=12, now=None):
     utc = datetime.timezone.utc
     now = now or datetime.datetime.now(utc)
@@ -199,20 +199,27 @@ def parse_rss(xml, days=14, keep=12, now=None):
         out.append({"t": title, "u": link, "s": source, "d": dt.strftime("%Y-%m-%dT%H:%MZ"), "tg": tag(title)})
     out.sort(key=lambda x: x["d"], reverse=True)
     return out[:keep]
- 
- 
+
+
 def get_news(w, days=14, keep=12):
     q = w.get("q") or '"%s"' % (w.get("name") or w["sym"])      # watchlist.json의 "q"로 검색어를 직접 지정 가능
     url = "https://news.google.com/rss/search?" + urllib.parse.urlencode(
         {"q": f"{q} when:{days}d", "hl": "en-US", "gl": "US", "ceid": "US:en"})
     req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (compatible; invest-dashboard)"})
     return parse_rss(urllib.request.urlopen(req, timeout=30).read().decode("utf-8", "replace"), days, keep)
- 
- 
+
+
+def get_contract_news(w, days=180, keep=15):
+    """계약 관련 보도만 따로 길게(6개월) 수집. 제목에 계약 키워드가 있는 기사만 남김."""
+    base = w.get("q") or '"%s"' % (w.get("name") or w["sym"])
+    q = f'{base} (contract OR awarded OR agreement OR partnership OR "task order" OR "selected by")'
+    items = get_news({**w, "q": q}, days=days, keep=60)
+    return [x for x in items if "계약" in x["tg"]][:keep]
+
 # ---------- SEC 공시 (EDGAR) ----------
 # SEC는 요청자를 식별하는 User-Agent를 요구합니다. 저장소 Secrets에 SEC_USER_AGENT = "이름 이메일" 형식으로 등록하세요.
 SEC_UA = os.environ.get("SEC_USER_AGENT", "").strip()
- 
+
 ITEMS_KO = {
     "1.01": "중요 계약 체결", "1.02": "중요 계약 해지", "1.03": "파산·회생 절차",
     "2.01": "자산 인수·처분 완료", "2.02": "실적 발표", "2.03": "채무 발생", "2.04": "채무 조기상환 사유 발생",
@@ -232,16 +239,16 @@ FORMS_OK = {"8-K", "10-Q", "10-K", "S-1", "S-3", "S-3ASR", "NT 10-Q", "NT 10-K",
             "SCHEDULE 13D", "SCHEDULE 13G", "6-K", "20-F"}
 RISK_ITEMS = {"1.02", "1.03", "2.04", "2.06", "3.01", "4.01", "4.02"}
 _CIK = None
- 
- 
+
+
 def sec_get(url, data=None, headers=None):
     h = {"User-Agent": SEC_UA or "invest-dashboard (SEC_USER_AGENT not set)"}
     h.update(headers or {})
     time.sleep(0.4)                                      # SEC 권장: 초당 10건 이하
     req = urllib.request.Request(url, data=data, headers=h)
     return urllib.request.urlopen(req, timeout=30).read().decode("utf-8", "replace")
- 
- 
+
+
 def cik_for(sym, w):
     global _CIK
     if w.get("cik"):
@@ -250,8 +257,8 @@ def cik_for(sym, w):
         j = json.loads(sec_get("https://www.sec.gov/files/company_tickers.json"))
         _CIK = {v["ticker"].upper(): int(v["cik_str"]) for v in j.values()}
     return _CIK.get(sym.upper())
- 
- 
+
+
 def filing_tags(form, items):
     t = []
     if any(i in ("1.01", "1.02", "2.01") for i in items): t.append("계약")
@@ -259,8 +266,8 @@ def filing_tags(form, items):
     if form.startswith(("S-1", "S-3", "424B")) or any(i in ("2.03", "3.02") for i in items): t.append("자금조달")
     if form.startswith("NT") or any(i in RISK_ITEMS for i in items): t.append("리스크")
     return t
- 
- 
+
+
 def parse_filings(j, cik, today=None, days=180, keep=20):
     today = today or datetime.date.today()
     r = j["filings"]["recent"]
@@ -292,8 +299,8 @@ def parse_filings(j, cik, today=None, days=180, keep=20):
     out.sort(key=lambda x: x["d"], reverse=True)
     return {"cik": cik, "f4": f4, "items": out[:keep],
             "page": f"https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK={cik}&owner=include&count=40"}
- 
- 
+
+
 def excerpt(doc_html, item, n=300):
     t = re.sub(r"(?is)<(script|style).*?</\1>", " ", doc_html)
     t = re.sub(r"(?s)<[^>]+>", " ", t)
@@ -307,8 +314,8 @@ def excerpt(doc_html, item, n=300):
     if len(x) > n:
         x = x[:n].rsplit(" ", 1)[0] + "…"
     return x
- 
- 
+
+
 def add_excerpts(fl, warn, max_docs=5):
     today = datetime.date.today().isoformat()
     done = 0
@@ -323,15 +330,15 @@ def add_excerpts(fl, warn, max_docs=5):
             if x: it["x"] = x
         except Exception as e:
             warn.append(f"공시 본문 발췌 실패({it['d']}): {type(e).__name__} {str(e)[:60]}")
- 
- 
+
+
 def get_filings(sym, w):
     cik = cik_for(sym, w)
     if not cik:
         raise ValueError("SEC CIK를 찾지 못함(미국 상장사가 아니거나 티커 불일치)")
     return parse_filings(json.loads(sec_get(f"https://data.sec.gov/submissions/CIK{cik:010d}.json")), cik)
- 
- 
+
+
 # ---------- 정부 계약 (USAspending.gov, 연방 계약 수주) ----------
 def parse_gov(resp, queries, keep=10):
     STOP = {"inc", "llc", "corp", "co", "the", "ltd", "lp"}
@@ -351,8 +358,8 @@ def parse_gov(resp, queries, keep=10):
                     "u": f"https://www.usaspending.gov/award/{gid}" if gid else None})
     out.sort(key=lambda x: x["s"] or "", reverse=True)
     return out[:keep]
- 
- 
+
+
 def get_gov(w, years=3):
     qs = w.get("gov_q") or [w.get("name") or w["sym"]]   # 자회사 명의 계약이면 watchlist.json의 gov_q로 지정
     today = datetime.date.today()
@@ -371,8 +378,8 @@ def get_gov(w, years=3):
                 seen.add(g["id"]); out.append(g)
     out.sort(key=lambda x: x["s"] or "", reverse=True)
     return out[:10]
- 
- 
+
+
 # ---------- 메인 ----------
 def main():
     import yfinance as yf
@@ -387,14 +394,14 @@ def main():
             old = json.loads(p.read_text(encoding="utf-8")).get("stocks", {})
         except Exception:
             pass
- 
+
     stocks, order = {}, []
     for w in wl:
         sym = w["sym"].strip()
         order.append(sym)
         t = yf.Ticker(sym)
         s = {"sym": sym, "name": w.get("name") or sym}
- 
+
         pr = retry(lambda: get_price(t), f"{sym} 가격", warn)
         if pr is None:
             if sym in old:
@@ -405,12 +412,12 @@ def main():
             time.sleep(2)
             continue
         s.update(pr)
- 
+
         info = retry(lambda: get_info(t), f"{sym} 기본정보", warn)
         s["info"] = info or {}
         if info and info.get("name") and not w.get("name"):
             s["name"] = info["name"]
- 
+
         e = retry(lambda: get_earn(t), f"{sym} 분기 실적", warn)
         s["earn"] = e or []
         ed = retry(lambda: get_edates(t), f"{sym} 실적 발표일", warn, tries=2)
@@ -427,7 +434,13 @@ def main():
             s["news"] = nw
         if not s["analyst"].get("pt"):
             warn.append(f"{sym}: 목표주가 없음(커버리지 부족일 수 있음)")
- 
+
+        cn = retry(lambda: get_contract_news({**w, "name": s["name"]}), f"{sym} 계약 뉴스", warn, tries=2)
+        if cn is None:
+            s["cnews"] = (old.get(sym) or {}).get("cnews")
+            if s["cnews"]: warn.append(f"{sym}: 계약 뉴스 실패 -> 이전 값 유지")
+        else:
+            s["cnews"] = cn
         fl = retry(lambda: get_filings(sym, w), f"{sym} SEC 공시", warn, tries=2)
         if fl is None:
             s["filings"] = (old.get(sym) or {}).get("filings")
@@ -441,17 +454,16 @@ def main():
             if s["gov"] is not None: warn.append(f"{sym}: 정부 계약 실패 -> 이전 값 유지")
         else:
             s["gov"] = gv
- 
+
         stocks[sym] = s
         time.sleep(2)
- 
+
     now = datetime.datetime.now(KST).strftime("%Y-%m-%d %H:%M KST")
     out = {"meta": {"updated": now, "warnings": warn}, "order": order, "stocks": stocks}
     pathlib.Path("data").mkdir(exist_ok=True)
     p.write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     print("saved", now, list(stocks), warn)
- 
- 
+
+
 if __name__ == "__main__":
     main()
- 
