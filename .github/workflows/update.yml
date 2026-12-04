@@ -17,6 +17,7 @@ jobs:
       - run: python scripts/collect.py
         env:
           DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
+          ECOS_KEY: ${{ secrets.ECOS_KEY }}          # 한국은행 ECOS 인증키(한국 국고채 10년용, 없으면 건너뜀)
       - name: Commit if changed
         run: |
           git config user.name "data-bot"
