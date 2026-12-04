@@ -49,7 +49,10 @@ th{color:var(--mut);font-weight:500;font-size:12px}
 </header>
 <main>
   <section class="card c7"><h2>① 시장 열기 지표</h2><p class="sub">투자자예탁금·신용융자·VIX·하이일드 스프레드의 현재 수치와 평균 비교 (한국 지표 1년, 미국 지표 5년)</p><div id="heatbox"></div><div id="mk" class="row2"></div></section>
-  <section class="card c5"><h2>② MM Bull &amp; Bear 지표</h2><p class="sub">MacroMicro US Bull and Bear Indicator</p><div id="gauge"></div></section>
+  <section class="card c5"><h2>② MM Bull &amp; Bear 지표</h2><p class="sub">MacroMicro US Bull and Bear Indicator</p><div id="gauge"></div>
+  <details id="mmd" style="margin-top:8px"><summary style="cursor:pointer;font-size:13px">원본 차트 불러오기 (MacroMicro)</summary>
+    <iframe id="mmf" title="MacroMicro US Bull and Bear Indicator" style="width:100%;height:420px;border:1px solid var(--bd);border-radius:10px;margin-top:8px;background:var(--card)" referrerpolicy="no-referrer"></iframe>
+    <p class="sub" style="margin:6px 0 0">아래가 비어 있거나 오류가 나면 사이트가 삽입을 막은 것입니다. <a href="https://en.macromicro.me/collections/34/us-stock-relative/142681/us-mm-bull-and-bear-indicator" target="_blank" rel="noopener" style="color:var(--ac)">원본 차트 새 창에서 열기 ↗</a></p></details></section>
   <section class="card c6"><h2>③ 지수 PER</h2><p class="sub">현재 PER vs 10년 평균</p><div id="pe"></div></section>
   <section class="card c6"><h2>⑤ 환율</h2><p class="sub">원/달러 · 엔/달러 · 엔/원(100엔)</p><div id="fx" class="row"></div></section>
   <section class="card c12"><h2>⑥ 미국 금리</h2><p class="sub">10년물 · 3개월물 · 10Y−3Y 스프레드</p><div id="yl" class="row"></div><div id="spread"></div></section>
@@ -99,7 +102,7 @@ function render(){
   // 2
   const v=DATA.bullbear,a=Math.PI*(1-v/100),cx=150,cy=140,R=110;
   const lab=v<25?"극단적 약세":v<45?"약세 우위":v<55?"중립":v<75?"강세 우위":"극단적 강세";
-  $("gauge").innerHTML=`<svg viewBox="0 0 300 175"><path d="M40 140 A110 110 0 0 1 260 140" fill="none" stroke="${bd}" stroke-width="18" stroke-linecap="round"/><path d="M40 140 A110 110 0 0 1 ${cx+R*Math.cos(a)} ${cy-R*Math.sin(a)}" fill="none" stroke="${ac}" stroke-width="18" stroke-linecap="round"/><text x="150" y="128" text-anchor="middle" font-size="40" font-weight="700" fill="${tx}">${v}</text><text x="150" y="156" text-anchor="middle" font-size="14" fill="${mut}">${lab}</text><text x="30" y="168" font-size="11" fill="${mut}">약세</text><text x="250" y="168" font-size="11" fill="${mut}">강세</text></svg><p class="sub">※ MacroMicro는 공개 API가 없어 별도 수집 방식이 필요합니다.</p>`;
+  $("gauge").innerHTML=`<svg viewBox="0 0 300 175"><path d="M40 140 A110 110 0 0 1 260 140" fill="none" stroke="${bd}" stroke-width="18" stroke-linecap="round"/><path d="M40 140 A110 110 0 0 1 ${cx+R*Math.cos(a)} ${cy-R*Math.sin(a)}" fill="none" stroke="${ac}" stroke-width="18" stroke-linecap="round"/><text x="150" y="128" text-anchor="middle" font-size="40" font-weight="700" fill="${tx}">${v}</text><text x="150" y="156" text-anchor="middle" font-size="14" fill="${mut}">${lab}</text><text x="30" y="168" font-size="11" fill="${mut}">약세</text><text x="250" y="168" font-size="11" fill="${mut}">강세</text></svg><p class="sub">※ 위 게이지는 샘플 값입니다. 실제 값은 아래 원본 차트에서 확인하세요.</p>`;
   // 3
   $("pe").innerHTML=`<table><tr><th>지수</th><th>PER</th><th>10년 평균</th><th>대비</th></tr>`+DATA.pe.map(r=>{const d=(r[1]/r[2]-1)*100;return `<tr><td>${r[0]}</td><td><b>${r[1].toFixed(1)}</b></td><td>${r[2].toFixed(1)}</td><td class="${d>=0?'up':'dn'}">${d>=0?'+':''}${d.toFixed(0)}%</td></tr>`}).join("")+`</table>`;
   // 5
@@ -145,6 +148,7 @@ function applyFx(r){
   $("badge").textContent=note+" · 나머지는 샘플";
   render();
 })();
+$("mmd").addEventListener("toggle",e=>{const f=$("mmf");if(e.target.open&&!f.src)f.src="https://en.macromicro.me/collections/34/us-stock-relative/142681/us-mm-bull-and-bear-indicator"});
 matchMedia("(prefers-color-scheme: dark)").addEventListener("change",render);
 </script>
 </body>
