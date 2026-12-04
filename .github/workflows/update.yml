@@ -12,6 +12,8 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
+      - run: pip install pykrx   # KOSPI PER 수집용 (실패해도 collect.py는 KOSPI만 건너뜀)
+        continue-on-error: true
       - run: python scripts/collect.py
         env:
           DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
