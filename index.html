@@ -54,6 +54,167 @@ th{color:var(--mut);font-weight:500;font-size:12px}
 <main>
   <section class="card c7"><h2>① 시장 열기 지표</h2><p class="sub">투자자예탁금·신용융자·VIX·하이일드 스프레드의 현재 수치와 평균 비교 (한국 지표 1년, 미국 지표 5년)</p><div id="heatbox"></div><div id="mk" class="row2"></div></section>
   <section class="card c5"><h2>② MM Bull &amp; Bear 지표</h2><p class="sub">MacroMicro US Bull and Bear Indicator · 월 1회 갱신</p><a class="lnk" href="https://en.macromicro.me/collections/34/us-stock-relative/142681/us-mm-bull-and-bear-indicator" target="_blank" rel="noopener">원본 차트 보기 ↗</a>
+    <h2 style="margin-top:18px">지수 PER</h2><p class="sub">현재 PER · 금리·CAPE와 비교 · 차트는 GuruFocus</p>
+    <div id="pe"></div>
+    <a class="lnk" href="https://www.gurufocus.com/economic_indicators/57/sp-500-pe-ratio" target="_blank" rel="noopener">S&amp;P 500 PER ↗</a>
+    <a class="lnk" href="https://www.gurufocus.com/economic_indicators/6778/nasdaq-100-pe-ratio" target="_blank" rel="noopener">나스닥 100 PER ↗</a></section>
+  <section class="card c12"><h2>③ 환율</h2><p class="sub">원/달러 · 엔/달러 · 엔/원(100엔)</p><div id="fx" class="row"></div></section>
+  <section class="card c12"><h2>④ 미국 금리</h2><p class="sub">10년물 · 3개월물 · 10Y−3Y 스프레드</p><div id="yl" class="row"></div><div id="spread"></div></section>
+  <section class="card c12"><h2>⑤ 관심종목 수사 보드</h2><p class="sub">뉴스 · 계약/수익 · 리스크를 붉은 실로 연결</p><div class="tabs" id="tabs"></div><div class="board" id="board"></div></section>
+</main>
+<div id="diag"></div>
+<script>
+/* ===== 여기만 실제 데이터로 교체하면 됩니다 (현재는 전부 샘플) ===== */
+function rng(s){return()=>(s=(s*16807)%2147483647)/2147483647}
+function walk(seed,start,vol,n){const r=rng(seed);let v=start,o=[];for(let i=0;i<n;i++){v+=(r()-.5)*vol;o.push(v)}return o}
+const DATA={
+  heat:{asof:"샘플",latest:58,label:"평균 수준",series:walk(5,50,10,90).map(v=>Math.min(95,Math.max(5,v))),parts:[{name:"투자자예탁금",score:62},{name:"신용융자 잔고",score:48},{name:"VIX",score:55},{name:"하이일드",score:60}]},
+  market:[["투자자예탁금","조원",1,95,6,"증시 대기 자금. 많을수록 주식을 살 수 있는 현금이 많다는 뜻"],["신용융자 잔고","조원",2,28,2,"빚내서 주식을 산 금액. 많을수록 빚투가 많다는 뜻"],["VIX (공포지수)","",3,18,3,"낮을수록 시장이 안심, 높을수록 불안"],["하이일드 스프레드","%p",4,3.4,.2,"좁을수록 위험을 선호, 넓을수록 회피"]].map(a=>{const v=walk(a[2]*13,a[3],a[4],250),cur=v[v.length-1],avg=v.reduce((x,y)=>x+y,0)/v.length;return{name:a[0],unit:a[1],nd:1,years:1,hint:a[5],asof:"샘플",cur,avg,dev:(cur/avg-1)*100,min:Math.min(...v),max:Math.max(...v),series:v}}),
+  pe:[["S&P 500",22.4,"SPY"],["나스닥 100",28.9,"QQQ"]],pe_meta:null,
+  fx:[["원/달러",1385.2,walk(21,1380,6,40)],["엔/달러",151.3,walk(22,150,1.2,40)],["엔/원(100엔)",915.4,walk(23,915,4,40)]],
+  y10:walk(31,4.1,.1,60),y3:walk(32,3.9,.1,60),m3:4.3,
+  tickers:{
+    FLY:{n:"Firefly Aerospace",notes:[["📰 뉴스","발사 일정 관련 헤드라인(샘플)"],["🧾 수익","분기 매출·백로그 요약(샘플)"],["🛰 계약","NASA/국방 계약 소식(샘플)"],["⚠ 리스크","발사 지연·희석 우려(샘플)"],["📈 애널리스트","목표주가 변경(샘플)"]]},
+    ASTS:{n:"AST SpaceMobile",notes:[["📰 뉴스","위성 발사 헤드라인(샘플)"],["🧾 수익","통신사 계약 매출(샘플)"],["🤝 파트너","통신사 제휴 소식(샘플)"],["⚠ 리스크","자금 조달 필요(샘플)"]]},
+    LUNR:{n:"Intuitive Machines",notes:[["📰 뉴스","달 착륙선 임무(샘플)"],["🧾 수익","CLPS 계약 수익(샘플)"],["🛰 계약","NASA 추가 계약(샘플)"],["⚠ 리스크","임무 실패 가능성(샘플)"]]}
+  }
+};
+/* ================================================================== */
+const $=id=>document.getElementById(id);
+const C=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+function line(vals,w,h,col,min,max){min=min??Math.min(...vals);max=max??Math.max(...vals);const p=vals.map((v,i)=>[i/(vals.length-1)*w,h-(v-min)/(max-min||1)*h]);return p.map(a=>a.join(",")).join(" ")}
+function spark(v,col){return `<svg viewBox="0 0 200 50" preserveAspectRatio="none"><polyline fill="none" stroke="${col}" stroke-width="2" points="${line(v,200,46,col)}"/></svg>`}
+function chg(a,b){const d=(a-b)/b*100;return `<span class="${d>=0?'up':'dn'}">${d>=0?'▲':'▼'} ${Math.abs(d).toFixed(2)}%</span>`}
+function render(){
+  const up=C("--up"),dn=C("--dn"),ac=C("--ac"),mut=C("--mut"),bd=C("--bd"),tx=C("--tx");
+  // 0
+  const H=DATA.heat;
+  $("heatbox").innerHTML=H?`<div class="mini" style="margin-bottom:10px"><div class="sub">종합 시장 열기 (50 = 각 지표의 평균 수준)</div>
+    <div style="display:flex;align-items:baseline;gap:10px;flex-wrap:wrap"><span class="big">${H.latest.toFixed(0)}</span><b>${H.label}</b><span class="sub" style="margin:0">기준 ${H.asof}</span></div>
+    <svg viewBox="0 0 400 90" preserveAspectRatio="none" style="margin:6px 0"><line x1="0" x2="400" y1="45" y2="45" stroke="${mut}" stroke-dasharray="3"/><polyline fill="none" stroke="${ac}" stroke-width="2" points="${line(H.series,400,80,ac,0,100)}" transform="translate(0,5)"/></svg>
+    <div style="font-size:13px">${H.parts.map(p=>`${p.name} <b>${p.score==null?"-":p.score}</b>`).join(" · ")}</div>
+    <div class="sub" style="margin:6px 0 0">네 지표가 각각 자기 평균에서 얼마나 벗어났는지(예탁금·신용융자는 최근 1년 평균, VIX·하이일드는 최근 5년 평균 기준, 데이터가 짧으면 가능한 기간)(표준편차 기준, ±2에서 자름)를 0~100으로 바꿔 똑같은 비중으로 평균 낸 값입니다. 예탁금·신용융자는 많을수록, VIX·하이일드 스프레드는 낮을수록 점수가 올라갑니다. 50보다 높으면 평균보다 뜨겁다는 뜻이고, 투자 판단용 신호가 아니라 참고 지표입니다.</div></div>`:"";
+  // 1
+  $("mk").innerHTML=(DATA.market||[]).map(m=>{
+    const f=x=>x.toLocaleString(undefined,{minimumFractionDigits:m.nd,maximumFractionDigits:m.nd})+(m.unit?" "+m.unit:"");
+    const lo=m.min,hi=m.max,y=v=>46-(v-lo)/(hi-lo||1)*42,ay=y(m.avg),pts=line(m.series,200,42,ac,lo,hi).split(" "),lp=pts[pts.length-1].split(",");
+    return `<div class="mini"><div class="sub">${m.name}</div><div class="big">${f(m.cur)}</div>
+    <div style="font-size:13px">${m.years}년 평균 ${f(m.avg)} · <b class="${m.dev>=0?'up':'dn'}">평균 대비 ${m.dev>=0?"+":""}${m.dev.toFixed(1)}%</b></div>
+    <svg viewBox="0 0 200 50" preserveAspectRatio="none" style="margin:6px 0"><line x1="0" x2="200" y1="${ay}" y2="${ay}" stroke="${mut}" stroke-dasharray="3" stroke-width="1"/><polyline fill="none" stroke="${ac}" stroke-width="2" points="${line(m.series,200,42,ac,lo,hi)}" transform="translate(0,4)"/></svg>
+    <div class="sub" style="margin:0">${m.years}년 최저 ${f(m.min)} · 최고 ${f(m.max)} · 기준 ${m.asof}</div>
+    <div class="sub" style="margin:4px 0 0">${m.hint}</div></div>`}).join("");
+  // 3
+  const y10=(DATA.y10&&DATA.y10.length)?Number(DATA.y10[DATA.y10.length-1]):null;
+  const peRows=DATA.pe.map(r=>{const pe=Number(r[1]),ey=100/pe,sp=y10==null?null:ey-y10;
+    return `<tr><td>${r[0]}</td><td><b>${pe.toFixed(1)}</b></td><td>${ey.toFixed(2)}%</td><td>${sp==null?"-":`<b class="${sp<0?'up':'dn'}">${sp>=0?"+":""}${sp.toFixed(2)}%p</b>`}</td><td>${r[2]}</td></tr>`}).join("");
+  const cp=DATA.cape,cpHtml=cp&&cp.cur?`<div style="margin-top:10px;font-size:13px"><b>S&P 500 CAPE(쉴러 PER)</b> ${Number(cp.cur).toFixed(1)}${cp.mean?` · 장기 평균 ${Number(cp.mean).toFixed(1)} · <b class="${cp.cur>=cp.mean?'up':'dn'}">평균의 ${(cp.cur/cp.mean).toFixed(1)}배</b>`:""}<div class="sub" style="margin:2px 0 0">10년 평균 이익 기준이라 불황기 이익 왜곡이 적습니다 · ${cp.src||"multpl.com"}${cp.asof?" · 기준 "+cp.asof:""}</div></div>`:"";
+  $("pe").innerHTML=`<table><tr><th>지수</th><th>PER</th><th>이익수익률</th><th>10Y 대비</th><th>기준 종목</th></tr>`+peRows+`</table>`+`<div class="sub" style="margin:6px 0 0">이익수익률 = 1/PER. 10Y 대비 = 이익수익률 − 미국 10년물 금리${y10==null?"":"("+y10.toFixed(2)+"%)"}. <b class="up">마이너스</b>면 주식이 국채보다 덜 벌어주는 상태(금리 대비 비싼 쪽), <b class="dn">플러스</b>면 반대입니다. 러셀 2000은 적자 기업 때문에 이익이 왜곡될 수 있습니다.</div>`+cpHtml+`<div class="sub" style="margin:6px 0 0">${DATA.pe_meta?`기준 ${DATA.pe_meta.asof} · ${DATA.pe_meta.note}`:"샘플 값입니다. 갱신 후 실데이터로 바뀝니다."}</div>`;
+  // 5
+  $("fx").innerHTML=DATA.fx.map(f=>`<div class="mini"><div class="sub">${f[0]}</div><div class="big">${f[1].toLocaleString()}</div>${chg(f[1],f[2][0])}${spark(f[2],ac)}</div>`).join("");
+  // 6
+  const sp=DATA.y10.map((x,i)=>x-DATA.y3[i]),l=a=>a[a.length-1];
+  $("yl").innerHTML=[["10년물",l(DATA.y10).toFixed(2)+"%",DATA.y10],["3개월물",DATA.m3.toFixed(2)+"%",null],["10Y−3Y 스프레드",(l(sp)*100).toFixed(0)+"bp",sp]].map(x=>`<div class="mini"><div class="sub">${x[0]}</div><div class="big">${x[1]}</div>${x[2]?spark(x[2],ac):""}</div>`).join("");
+  const lo=Math.min(...sp,0),hi=Math.max(...sp,0),zy=150-(0-lo)/(hi-lo)*150;
+  $("spread").innerHTML=`<svg viewBox="0 0 600 170" style="margin-top:10px"><line x1="0" x2="600" y1="${zy}" y2="${zy}" stroke="${mut}" stroke-dasharray="4"/><polyline fill="none" stroke="${dn}" stroke-width="2.5" points="${line(sp,600,150,dn,lo,hi)}"/><text x="4" y="166" font-size="11" fill="${mut}">10Y−3Y 스프레드 (점선 = 0, 아래로 내려가면 역전)</text></svg>`;
+  board(cur);
+}
+let cur="FLY";
+function board(t){
+  cur=t;const T=DATA.tickers[t],ac=C("--ac"),str=C("--str"),nb=C("--note");
+  $("tabs").innerHTML=Object.keys(DATA.tickers).map(k=>`<button class="${k==t?'on':''}" onclick="board('${k}')">${k}</button>`).join("");
+  const n=T.notes.length,pos=[[90,40],[480,30],[640,150],[90,250],[330,270]];
+  let s=`<svg viewBox="0 0 820 400"><defs><filter id="sh"><feDropShadow dx="2" dy="3" stdDeviation="3" flood-opacity=".35"/></filter></defs>`;
+  const cx=410,cy=200;
+  T.notes.forEach((x,i)=>{const p=pos[i];s+=`<path d="M${cx} ${cy} Q${(cx+p[0]+80)/2} ${(cy+p[1])/2+30} ${p[0]+80} ${p[1]+8}" fill="none" stroke="${str}" stroke-width="2"/>`});
+  s+=`<g filter="url(#sh)"><rect x="${cx-80}" y="${cy-34}" width="160" height="68" rx="6" fill="${nb}"/></g><text x="${cx}" y="${cy-4}" text-anchor="middle" font-size="22" font-weight="700" fill="#222">${t}</text><text x="${cx}" y="${cy+20}" text-anchor="middle" font-size="12" fill="#555">${T.n}</text><circle cx="${cx}" cy="${cy-34}" r="6" fill="${str}"/>`;
+  T.notes.forEach((x,i)=>{const p=pos[i],r=(i*7%5-2)*0.8;s+=`<g transform="rotate(${r} ${p[0]+80} ${p[1]+40})" filter="url(#sh)"><rect x="${p[0]}" y="${p[1]}" width="160" height="84" rx="4" fill="${nb}"/><text x="${p[0]+10}" y="${p[1]+26}" font-size="13" font-weight="700" fill="#222">${x[0]}</text><text x="${p[0]+10}" y="${p[1]+50}" font-size="11.5" fill="#444">${x[1].slice(0,13)}</text><text x="${p[0]+10}" y="${p[1]+66}" font-size="11.5" fill="#444">${x[1].slice(13,26)}</text></g><circle cx="${p[0]+80}" cy="${p[1]+8}" r="6" fill="${str}"/>`});
+  $("board").innerHTML=s+`</svg>`;
+}
+async function liveFx(){
+  const srcs=[
+    async()=>{const j=await(await fetch("https://api.frankfurter.dev/v1/latest?base=USD&symbols=KRW,JPY")).json();return{krw:j.rates.KRW,jpy:j.rates.JPY,t:j.date}},
+    async()=>{const j=await(await fetch("https://open.er-api.com/v6/latest/USD")).json();return{krw:j.rates.KRW,jpy:j.rates.JPY,t:(j.time_last_update_utc||"").slice(5,16)}}
+  ];
+  for(const s of srcs){try{const r=await s();if(r.krw&&r.jpy)return r}catch(e){}}
+  return null;
+}
+function applyFx(r){
+  [r.krw,r.jpy,r.krw/r.jpy*100].forEach((v,i)=>{const f=DATA.fx[i];f[1]=Math.round(v*100)/100;f[2]=f[2].slice(0,-1).concat(v)});
+}
+(async()=>{
+  let note="샘플 데이터",diag="<b>데이터 상태</b><br>data.json을 불러오지 못했습니다(파일이 없거나 아직 생성 전).";
+  try{
+    const r=await fetch("data/data.json",{cache:"no-store"});
+    if(!r.ok)diag="<b>데이터 상태</b><br>data.json 응답 오류: HTTP "+r.status;
+    if(r.ok){const {meta,...rest}=await r.json();
+      const w=(meta&&meta.warnings)||[];
+      diag="<b>데이터 상태</b> · 갱신 "+((meta&&meta.updated)||"?")+" · 수집된 항목: "+Object.keys(rest).join(", ")+"<br>"+(w.length?"경고:<br>"+w.map(x=>"· "+String(x).replace(/</g,"&lt;")).join("<br>"):"경고 없음");Object.assign(DATA,rest);note="금리 실데이터 · 갱신 "+((meta&&meta.updated)||"?")+(rest.market?" · 시장지표 실데이터":"")+(rest.pe?" · PER 실데이터":"")}
+  }catch(e){}
+  const fx=await liveFx();
+  if(fx){applyFx(fx);note+=" · 환율 접속 시점 조회("+fx.t+")"}
+  $("badge").textContent=note+" · 나머지는 샘플";
+  $("diag").innerHTML=diag;
+  render();
+})();
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change",render);
+</script>
+</body>
+</html><!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>나만의 투자 대시보드</title>
+<style>
+:root{--bg:#f4f5f7;--card:#fff;--tx:#14181f;--mut:#6b7482;--bd:#dde1e8;--up:#d6303a;--dn:#2a62d9;--ac:#b8860b;--board:#e9dfc8;--note:#fffdf4;--str:#c0262d}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0e1116;--card:#171b22;--tx:#e8ebf0;--mut:#8a94a3;--bd:#262c36;--up:#ff5a62;--dn:#5b8cff;--ac:#e0b04a;--board:#2a2620;--note:#efe6cf;--str:#e0454d}}
+:root[data-theme="dark"]{--bg:#0e1116;--card:#171b22;--tx:#e8ebf0;--mut:#8a94a3;--bd:#262c36;--up:#ff5a62;--dn:#5b8cff;--ac:#e0b04a;--board:#2a2620;--note:#efe6cf;--str:#e0454d}
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font-family:-apple-system,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif;line-height:1.5}
+header{padding:20px 16px 8px;max-width:1200px;margin:auto;display:flex;flex-wrap:wrap;gap:8px;align-items:baseline;justify-content:space-between}
+h1{font-size:22px;margin:0}
+.badge{font-size:12px;color:var(--ac);border:1px solid var(--ac);border-radius:99px;padding:2px 10px}
+main{max-width:1200px;margin:auto;padding:8px 16px 40px;display:grid;grid-template-columns:repeat(12,1fr);gap:14px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:16px;min-width:0}
+.card h2{font-size:15px;margin:0 0 2px}
+.sub{font-size:12px;color:var(--mut);margin:0 0 10px}
+.c7{grid-column:span 7}.c5{grid-column:span 5}.c12{grid-column:span 12}.c4{grid-column:span 4}.c6{grid-column:span 6}
+@media(max-width:860px){.c7,.c5,.c4,.c6{grid-column:span 12}}
+svg{display:block;width:100%;height:auto}
+table{width:100%;border-collapse:collapse;font-size:14px}
+td,th{padding:7px 4px;border-bottom:1px solid var(--bd);text-align:right}
+th:first-child,td:first-child{text-align:left}
+th{color:var(--mut);font-weight:500;font-size:12px}
+.up{color:var(--up)}.dn{color:var(--dn)}
+.big{font-size:26px;font-weight:700}
+.row{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+@media(max-width:560px){.row{grid-template-columns:1fr}}
+.mini{border:1px solid var(--bd);border-radius:10px;padding:10px}
+.row2{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+@media(max-width:560px){.row2{grid-template-columns:1fr}}
+.tabs{display:flex;gap:6px;margin-bottom:8px;flex-wrap:wrap}
+.tabs button{background:none;color:var(--tx);border:1px solid var(--bd);border-radius:99px;padding:4px 14px;cursor:pointer;font:inherit;font-size:13px}
+.tabs button.on{background:var(--ac);color:#111;border-color:var(--ac)}
+.board{background:var(--board);border-radius:10px;overflow-x:auto}
+.board svg{min-width:640px}
+.lnk{display:inline-block;margin:6px 6px 0 0;padding:8px 16px;border:1px solid var(--ac);border-radius:99px;color:var(--ac);text-decoration:none;font-size:14px}
+.lnk:hover{background:var(--ac);color:#111}
+#diag{max-width:1200px;margin:0 auto;padding:0 16px 40px;font-size:12px;color:var(--mut)}
+#diag b{color:var(--tx)}
+.bar{height:6px;background:var(--bd);border-radius:4px;position:relative}
+.bar i{position:absolute;left:0;top:0;bottom:0;border-radius:4px;background:var(--ac)}
+</style>
+</head>
+<body>
+<header>
+  <h1>📊 나만의 투자 대시보드</h1>
+  <span class="badge" id="badge">샘플 데이터</span>
+</header>
+<main>
+  <section class="card c7"><h2>① 시장 열기 지표</h2><p class="sub">투자자예탁금·신용융자·VIX·하이일드 스프레드의 현재 수치와 평균 비교 (한국 지표 1년, 미국 지표 5년)</p><div id="heatbox"></div><div id="mk" class="row2"></div></section>
+  <section class="card c5"><h2>② MM Bull &amp; Bear 지표</h2><p class="sub">MacroMicro US Bull and Bear Indicator · 월 1회 갱신</p><a class="lnk" href="https://en.macromicro.me/collections/34/us-stock-relative/142681/us-mm-bull-and-bear-indicator" target="_blank" rel="noopener">원본 차트 보기 ↗</a>
     <h2 style="margin-top:18px">지수 PER</h2><p class="sub">현재 PER · 차트는 GuruFocus</p>
     <div id="pe"></div>
     <a class="lnk" href="https://www.gurufocus.com/economic_indicators/57/sp-500-pe-ratio" target="_blank" rel="noopener">S&amp;P 500 PER ↗</a>
