@@ -152,30 +152,33 @@ def ecos_kr10(days=400):
 
 
 # ---- 일본 국채 10년 (일본 재무성 공개 CSV, 일별, 키 불필요) ----
-JP_URLS = ["https://www.mof.go.jp/english/policy/jgbs/reference/interest_rate/jgbcm_all.csv",  # 1974년~ 전체
-           "https://www.mof.go.jp/english/policy/jgbs/reference/interest_rate/jgbcm.csv"]      # 위가 실패하면 현재 파일
+JP_BASE = "https://www.mof.go.jp/english/policy/jgbs/reference/interest_rate/"
+JP_URLS = [JP_BASE + "historical/jgbcme_all.csv",   # 1974년~ 과거 전체
+           JP_BASE + "jgbcme.csv"]                  # 이번 달 최신 (둘을 합쳐서 사용)
 
 def getb(url):
     req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
-    return urllib.request.urlopen(req, timeout=40).read().decode("cp932", errors="replace")
+    return urllib.request.urlopen(req, timeout=60).read().decode("cp932", errors="replace")
 
-def jgb10():
-    last = "알 수 없음"
-    for url in JP_URLS:
+def jgb_csv(url):
+    rows = list(csv.reader(io.StringIO(getb(url))))
+    hi = next(i for i, r in enumerate(rows) if r and r[0].strip().lower().startswith("date"))
+    col = [c.strip() for c in rows[hi]].index("10Y")
+    out = {}
+    for r in rows[hi + 1:]:
         try:
-            rows = list(csv.reader(io.StringIO(getb(url))))
-            hi = next(i for i, r in enumerate(rows) if r and r[0].strip().lower().startswith("date"))
-            col = [c.strip() for c in rows[hi]].index("10Y")
-            out = {}
-            for r in rows[hi + 1:]:
-                try:
-                    y, m, d = r[0].strip().split("/")
-                    out[f"{int(y):04d}-{int(m):02d}-{int(d):02d}"] = float(r[col])
-                except (ValueError, IndexError): pass   # 결측("-")이나 설명 줄은 건너뜀
-            if len(out) > 100: return out
-            last = f"행 부족({len(out)})"
-        except Exception as e: last = f"{type(e).__name__} {str(e)[:80]}"
-    raise ValueError(last)
+            y, m, d = r[0].strip().split("/")
+            out[f"{int(y):04d}-{int(m):02d}-{int(d):02d}"] = float(r[col])
+        except (ValueError, IndexError): pass       # 결측("-"), 빈 줄, 안내 문구는 건너뜀
+    return out
+
+def jgb10(warn):
+    out = {}
+    for url in JP_URLS:
+        try: out.update(jgb_csv(url))               # 뒤 파일(최신)이 앞 파일 값을 덮어씀
+        except Exception as e: warn.append(f"일본 10년물 {url.rsplit('/', 1)[-1]} 실패: {type(e).__name__} {str(e)[:80]}")
+    if not out: raise ValueError("두 파일 모두 실패")
+    return out
 
 
 def etf_pers():
@@ -236,7 +239,7 @@ def main():
     # 일본 국채 10년 (일본 재무성)
     jp = None
     try:
-        jp = jgb10(); data["jp10"] = {"v": tail(jp, 60), "asof": max(jp)}
+        jp = jgb10(warn); data["jp10"] = {"v": tail(jp, 60), "asof": max(jp)}
     except Exception as e: warn.append(f"일본 10년물 실패: {e}")
     # 금리 1년 차트용 시리즈(날짜 포함): 미국 10년·3개월·10Y-3M 스프레드, 한국 10년, 한미 금리차
     try:
