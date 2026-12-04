@@ -363,7 +363,7 @@ function renderStock(){
     <div class="sub" style="margin:8px 0 0">회사가 체결한 계약을 빠짐없이 알 수는 없습니다. 비공개 계약은 어디에도 나오지 않고, 여기에는 공개된 것만 모았습니다: ① 정부 계약(USAspending, 최근 3년, 국방부는 약 90일 지연, 협약·보조금은 빠질 수 있음) ② 회사가 ‘중요 계약’으로 SEC에 공시한 것(최근 6개월) ③ 계약 키워드가 들어간 보도(최근 6개월, 키워드 매칭이라 무관한 기사가 섞일 수 있음). 같은 계약이 여러 출처에 중복으로 나올 수 있습니다. 정부 계약이 자회사 명의면 watchlist.json의 gov_q에 그 이름을 지정하세요.</div></section>`;
   // 리스크 (자동 신호)
   const RK=S.risk,LV={r:["높음","r"],y:["주의","k"],g:["양호",""],n:["없음",""]};
-  const riskCard=`<section class="card c12"><h2>리스크 <span class="sub" style="margin:0">자동 신호 · 공매도·희석·현금</span></h2>
+  const riskCard=`<section class="card"><h2>리스크 <span class="sub" style="margin:0">자동 신호 · 공매도·희석·현금</span></h2>
     ${RK&&RK.items?`<div class="sub" style="margin:6px 0 0">높음 <b class="${RK.r?'dn':''}">${RK.r}</b> · 주의 <b>${RK.y}</b> · 전체 ${RK.items.length}개 신호</div>
     <div class="lst" style="margin-top:6px">${RK.items.map(x=>`<div><span class="tg ${LV[x.lv][1]}" style="margin:0 6px 0 0">${LV[x.lv][0]}</span><b>${esc(x.k)}</b> ${esc(x.t)}${x.d?`<div class="sub" style="margin:2px 0 0">${esc(x.d)}</div>`:""}</div>`).join("")}</div>`
     :`<div class="sub" style="margin-top:8px">아직 수집되지 않았습니다. 다음 갱신 후 표시됩니다.</div>`}
@@ -372,8 +372,8 @@ function renderStock(){
   const w=(STK.meta&&STK.meta.warnings||[]).filter(x=>String(x).startsWith(curSym+":")||String(x).startsWith(curSym+" "));
   el.innerHTML=tabs+head+chart
     +`<section class="card c6"><h2>수익</h2><p class="sub">분기 매출·순이익·EPS</p>${earn}</section>`
-    +`<section class="card c6"><h2>애널리스트 목표주가</h2><p class="sub">월가 평균 목표가와 현재가 비교</p>${an}</section>`
-    +newsCard+secCard+conCard+riskCard
+    +`<div class="c6" style="display:flex;flex-direction:column;gap:14px;min-width:0"><section class="card"><h2>애널리스트 목표주가</h2><p class="sub">월가 평균 목표가와 현재가 비교</p>${an}</section>${riskCard}</div>`
+    +newsCard+secCard+conCard
     +`<div class="c12 sub" style="margin:0">데이터 갱신 ${esc(STK.meta&&STK.meta.updated||"?")} · 출처 야후 파이낸스(비공식, 지연·누락 가능) · 투자 판단용이 아닌 참고 자료${w.length?"<br>수집 경고: "+w.map(esc).join(" / "):""}</div>`;
 }
 // 분기 매출 막대 차트 (막대=매출, 아래 ▲▼=전분기 대비, 마우스를 올리면 전년 동기 대비도 표시)
