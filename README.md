@@ -12,7 +12,9 @@
 - 실데이터: 환율(원/달러, 엔/달러, 엔/원), 미국 10년물·3년물·3개월물, 10Y-3Y 스프레드 (FRED)
 - 주식 탭(실데이터, `data/stocks.json`): 가격·차트·52주 범위·시총·PER·공매도 비율·분기 실적·애널리스트 목표주가 (야후 파이낸스)
 - 종목 뉴스: 구글 뉴스 RSS 최근 2주 헤드라인(제목·링크만, 키워드 자동 분류)
-- 아직 준비 중: 계약·공시(SEC 8-K), 리스크
+- SEC 공시(EDGAR): 최근 6개월 8-K·10-Q/10-K·증권 발행·지분 보고, 내부자 거래(Form 4) 건수
+- 정부 계약 수주(USAspending): 최근 3년 연방 계약
+- 아직 준비 중: 리스크
 - FRED 환율은 하루 정도 지연될 수 있습니다.
 
 ## 다음 확장
@@ -26,3 +28,9 @@
 ### 뉴스 검색어 바꾸기
 기본 검색어는 `"회사명"`(따옴표 포함)입니다. 다른 회사 기사가 섞이면 `watchlist.json`에서 종목별로 `q`를 지정하세요.
 예: `{"sym": "FLY", "name": "Firefly Aerospace", "q": "\"Firefly Aerospace\" OR \"Firefly Alpha\""}`
+
+### 계약·공시 설정
+- **SEC_USER_AGENT (필수 권장)**: SEC는 요청자를 식별하는 값을 요구합니다. 저장소 Settings → Secrets and variables → Actions → New repository secret 에서
+  이름 `SEC_USER_AGENT`, 값 `홍길동 myemail@example.com` 처럼 등록하세요. 없으면 SEC가 요청을 거부할 수 있습니다.
+- **gov_q**: 정부 계약이 자회사 명의면 `watchlist.json`에서 종목별로 지정합니다. 예: `"gov_q": ["AST & Science"]`
+- **cik**: 티커로 회사를 못 찾으면 `"cik": 1234567` 처럼 직접 지정할 수 있습니다.
