@@ -40,6 +40,8 @@ th{color:var(--mut);font-weight:500;font-size:12px}
 .board svg{min-width:640px}
 .lnk{display:inline-block;margin:6px 6px 0 0;padding:8px 16px;border:1px solid var(--ac);border-radius:99px;color:var(--ac);text-decoration:none;font-size:14px}
 .lnk:hover{background:var(--ac);color:#111}
+#diag{max-width:1200px;margin:0 auto;padding:0 16px 40px;font-size:12px;color:var(--mut)}
+#diag b{color:var(--tx)}
 .bar{height:6px;background:var(--bd);border-radius:4px;position:relative}
 .bar i{position:absolute;left:0;top:0;bottom:0;border-radius:4px;background:var(--ac)}
 </style>
@@ -60,6 +62,7 @@ th{color:var(--mut);font-weight:500;font-size:12px}
   <section class="card c12"><h2>④ 미국 금리</h2><p class="sub">10년물 · 3개월물 · 10Y−3Y 스프레드</p><div id="yl" class="row"></div><div id="spread"></div></section>
   <section class="card c12"><h2>⑤ 관심종목 수사 보드</h2><p class="sub">뉴스 · 계약/수익 · 리스크를 붉은 실로 연결</p><div class="tabs" id="tabs"></div><div class="board" id="board"></div></section>
 </main>
+<div id="diag"></div>
 <script>
 /* ===== 여기만 실제 데이터로 교체하면 됩니다 (현재는 전부 샘플) ===== */
 function rng(s){return()=>(s=(s*16807)%2147483647)/2147483647}
@@ -135,14 +138,18 @@ function applyFx(r){
   [r.krw,r.jpy,r.krw/r.jpy*100].forEach((v,i)=>{const f=DATA.fx[i];f[1]=Math.round(v*100)/100;f[2]=f[2].slice(0,-1).concat(v)});
 }
 (async()=>{
-  let note="샘플 데이터";
+  let note="샘플 데이터",diag="<b>데이터 상태</b><br>data.json을 불러오지 못했습니다(파일이 없거나 아직 생성 전).";
   try{
     const r=await fetch("data/data.json",{cache:"no-store"});
-    if(r.ok){const {meta,...rest}=await r.json();Object.assign(DATA,rest);note="금리 실데이터 · 갱신 "+((meta&&meta.updated)||"?")+(rest.market?" · 시장지표 실데이터":"")+(rest.pe?" · PER 실데이터":"")}
+    if(!r.ok)diag="<b>데이터 상태</b><br>data.json 응답 오류: HTTP "+r.status;
+    if(r.ok){const {meta,...rest}=await r.json();
+      const w=(meta&&meta.warnings)||[];
+      diag="<b>데이터 상태</b> · 갱신 "+((meta&&meta.updated)||"?")+" · 수집된 항목: "+Object.keys(rest).join(", ")+"<br>"+(w.length?"경고:<br>"+w.map(x=>"· "+String(x).replace(/</g,"&lt;")).join("<br>"):"경고 없음");Object.assign(DATA,rest);note="금리 실데이터 · 갱신 "+((meta&&meta.updated)||"?")+(rest.market?" · 시장지표 실데이터":"")+(rest.pe?" · PER 실데이터":"")}
   }catch(e){}
   const fx=await liveFx();
   if(fx){applyFx(fx);note+=" · 환율 접속 시점 조회("+fx.t+")"}
   $("badge").textContent=note+" · 나머지는 샘플";
+  $("diag").innerHTML=diag;
   render();
 })();
 matchMedia("(prefers-color-scheme: dark)").addEventListener("change",render);
