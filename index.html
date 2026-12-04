@@ -227,7 +227,7 @@ function render(){
   if(stkState==="ok")renderStock();
 }
 /* ===== 주식 탭 (data/stocks.json, 탭을 처음 열 때 불러옴) ===== */
-let STK=null,stkState="idle",curSym=null,curRange="1Y",STKV=null,newsTag="전체";
+let STK=null,stkState="idle",curSym=null,curRange="1Y",STKV=null,newsTag="전체",secTag="전체";
 const RANGES=[["1M",1],["6M",6],["1Y",12],["5Y",60],["전체",0]];
 const esc=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const fmN=(a,nd=2)=>a==null?"-":Number(a).toLocaleString(undefined,{minimumFractionDigits:nd,maximumFractionDigits:nd});
@@ -245,9 +245,10 @@ async function loadStocks(){
   }catch(e){stkState="data/stocks.json을 불러오지 못했습니다 ("+e.message+")"}
   renderStock();
 }
-function pickStock(k){curSym=k;newsTag="전체";renderStock()}
+function pickStock(k){curSym=k;newsTag="전체";secTag="전체";renderStock()}
 function setRange(r){curRange=r;renderStock()}
 function setNewsTag(t){newsTag=t;renderStock()}
+function setSecTag(t){secTag=t;renderStock()}
 function stkChart(d,v){
   const up=C("--up"),dn=C("--dn"),ac=C("--ac"),mut=C("--mut"),bd=C("--bd"),n=v.length;
   if(n<2)return `<div class="sub">차트 데이터가 부족합니다.</div>`;
@@ -337,12 +338,28 @@ function renderStock(){
     ${nf.length?`<div class="lst" style="margin-top:6px">${nf.map(x=>`<div><a href="${/^https?:\/\//.test(x.u||"")?esc(x.u):"#"}" target="_blank" rel="noopener noreferrer"><b>${esc(x.t)}</b></a><div class="sub" style="margin:2px 0 0">${esc(x.s||"출처 미상")} · ${ago(x.d)} (${sd(x.d.slice(0,10))})${(x.tg||[]).map(t=>`<span class="tg ${tgc(t)}">${esc(t)}</span>`).join("")}</div></div>`).join("")}</div>`
     :`<div class="sub" style="margin-top:8px">${NW.length?"이 분류에 해당하는 기사가 없습니다.":"수집된 뉴스가 없습니다. (수집 실패이거나 최근 2주간 기사가 없는 경우)"}</div>`}
     <div class="sub" style="margin:8px 0 0">제목·링크만 가져오며 기사를 누르면 원문으로 이동합니다. 분류 라벨은 제목 키워드로 자동 분류한 참고용이라 틀릴 수 있고, 검색어가 비슷한 다른 회사 기사가 섞일 수 있습니다.</div></section>`;
-  const ph=(t,s)=>`<section class="card c6 ph"><h2>${t}</h2><p class="sub" style="margin:0">${s}</p></section>`;
+  // SEC 공시
+  const FL=S.filings,SI=(FL&&FL.items)||[],ST=["전체","계약","자금조달","실적","리스크"],sf=secTag==="전체"?SI:SI.filter(x=>(x.tg||[]).includes(secTag));
+  const okU=u=>/^https?:\/\//.test(u||"")?esc(u):"#";
+  const secCard=`<section class="card c7"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><h2 style="margin:0">SEC 공시 <span class="sub" style="margin:0">최근 6개월 · EDGAR</span></h2>
+    ${FL?`<div class="tabs" style="margin:0">${ST.map(t=>`<button class="${t===secTag?'on':''}" onclick="setSecTag('${t}')">${t} ${t==="전체"?SI.length:SI.filter(x=>(x.tg||[]).includes(t)).length}</button>`).join("")}</div>`:""}</div>
+    ${FL?`<div class="sub" style="margin:6px 0 0">내부자 거래(Form 4) 최근 90일 <b>${FL.f4}</b>건 · <a href="${okU(FL.page)}" target="_blank" rel="noopener noreferrer" style="color:var(--ac)">SEC 전체 공시 ↗</a></div>
+    ${sf.length?`<div class="lst" style="margin-top:6px">${sf.map(x=>`<div><span class="tg" style="margin:0 6px 0 0">${esc(x.f)}</span><a href="${okU(x.u)}" target="_blank" rel="noopener noreferrer"><b>${esc(x.ti)}</b></a>${(x.tg||[]).map(t=>`<span class="tg ${tgc(t)}">${esc(t)}</span>`).join("")}<div class="sub" style="margin:2px 0 0">${sd(x.d)} 접수</div>${x.x?`<div class="sub" style="margin:4px 0 0">“${esc(x.x)}” <span class="tg">자동 발췌</span></div>`:""}</div>`).join("")}</div>`:`<div class="sub" style="margin-top:8px">${SI.length?"이 분류에 해당하는 공시가 없습니다.":"최근 6개월간 해당 공시가 없습니다."}</div>`}
+    <div class="sub" style="margin:8px 0 0">8-K(수시공시)는 항목 번호를 한글로 풀어 보여 줍니다. ‘중요 계약 체결’(1.01)은 회사가 계약 사실을 공식 공시한 것이라 가장 직접적인 계약 신호입니다. 자동 발췌는 본문 앞부분을 기계적으로 잘라 온 것이라 부정확할 수 있으니 원문을 확인하세요. 증권 발행(S-1·S-3·424B)이나 3.02 항목은 주식 수 증가(희석) 가능성을 뜻합니다.</div>`
+    :`<div class="sub" style="margin-top:8px">아직 수집되지 않았습니다. 다음 갱신 후 표시됩니다.</div>`}</section>`;
+  // 정부 계약
+  const G=S.gov,gsum=(G||[]).reduce((a,x)=>a+(x.amt||0),0);
+  const govCard=`<section class="card c5"><h2>정부 계약 수주 <span class="sub" style="margin:0">최근 3년 · USAspending</span></h2>
+    ${G==null?`<div class="sub">아직 수집되지 않았습니다. 다음 갱신 후 표시됩니다.</div>`
+    :G.length?`<div class="sub" style="margin:0 0 4px">표시된 ${G.length}건 합계 <b style="color:var(--tx)">${mny(gsum)}</b></div><div class="lst">${G.map(x=>`<div><b>${x.amt!=null?mny(x.amt):"-"}</b> <span class="sub" style="margin:0">${esc(x.ag||"")}</span><div style="margin:2px 0 0">${x.u?`<a href="${okU(x.u)}" target="_blank" rel="noopener noreferrer">${esc(x.ds||x.id||"계약")}</a>`:esc(x.ds||x.id||"계약")}</div><div class="sub" style="margin:2px 0 0">${sd(x.s)}${x.e?" ~ "+sd(x.e):""} · ${esc(x.r||"")}</div></div>`).join("")}</div>`
+    :`<div class="sub">최근 3년간 이 이름으로 검색된 연방 계약이 없습니다. 자회사 명의로 계약하는 회사라면 watchlist.json의 gov_q에 그 이름을 지정하세요.</div>`}
+    <div class="sub" style="margin:8px 0 0">미국 연방 정부의 계약(Contracts) 수주 내역입니다. 국방부 계약은 공개까지 약 90일 지연되고, 보조금·협약 형태(일부 NASA 협약 등)는 빠질 수 있습니다. 금액은 계약 총액 기준입니다.</div></section>`;
+  const ph=(t,s)=>`<section class="card c12 ph"><h2>${t}</h2><p class="sub" style="margin:0">${s}</p></section>`;
   const w=(STK.meta&&STK.meta.warnings||[]).filter(x=>String(x).startsWith(curSym+":")||String(x).startsWith(curSym+" "));
   el.innerHTML=tabs+head+chart
     +`<section class="card c6"><h2>수익</h2><p class="sub">분기 매출·순이익·EPS</p>${earn}</section>`
     +`<section class="card c6"><h2>애널리스트 목표주가</h2><p class="sub">월가 평균 목표가와 현재가 비교</p>${an}</section>`
-    +newsCard+ph("계약 · 공시","다음 단계에서 SEC 공시(8-K) 연동 예정")+ph("리스크","3단계에서 내 메모 + 자동 신호(공매도·희석)로 채울 예정")
+    +newsCard+secCard+govCard+ph("리스크","3단계에서 내 메모 + 자동 신호(공매도·희석)로 채울 예정")
     +`<div class="c12 sub" style="margin:0">데이터 갱신 ${esc(STK.meta&&STK.meta.updated||"?")} · 출처 야후 파이낸스(비공식, 지연·누락 가능) · 투자 판단용이 아닌 참고 자료${w.length?"<br>수집 경고: "+w.map(esc).join(" / "):""}</div>`;
 }
 function setView(v){
