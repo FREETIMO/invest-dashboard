@@ -177,6 +177,12 @@ function cmCard(c,up,dn,ac,mut){
   }).join("");
   return `<div class="mini"><div class="sub">${c.name} (${c.unit})</div><div class="big">${fm(c.last)}</div>${chg(c.last,c.prev)} <span class="sub" style="margin:0">전일 대비 · 기준 ${c.asof}</span>${rows}</div>`;
 }
+function idxTable(){
+  const X=DATA.idx;if(!X)return`<div class="sub" style="margin:10px 0 0">지수 현재가·최고점 대비는 다음 갱신 후 표시됩니다.</div>`;
+  const rows=["S&P 500","나스닥 100","다우존스","러셀 2000"].filter(k=>X[k]).map(k=>{const x=X[k],dd=x.dd;
+    return `<tr><td>${k}</td><td><b>${x.last.toLocaleString("en-US",{maximumFractionDigits:2})}</b></td><td>${x.ath.toLocaleString("en-US",{maximumFractionDigits:2})} <span class="sub" style="margin:0">(${x.ath_d})</span></td><td><b class="${dd<-0.005?'dn':''}">${dd>-0.005?"최고점":dd.toFixed(1)+"%"}</b></td></tr>`}).join("");
+  const d=Object.values(X)[0];
+  return `<h3 style="font-size:13px;margin:14px 0 4px">현재가 · 사상 최고점 대비</h3><table><tr><th>지수</th><th>현재가</th><th>사상 최고점 (종가)</th><th>최고점 대비</th></tr>${rows}</table><div class="sub" style="margin:6px 0 0">지수 자체의 종가 기준(야후 파이낸스 ^GSPC·^NDX·^DJI·^RUT, 가격지수라 배당 제외), 기준일 ${d.d}. 장중 최고가가 아니라 종가 최고치라 다른 사이트와 조금 다를 수 있고, 하루 1~3회 갱신됩니다.</div>`}
 function chg(a,b){const d=(a-b)/b*100;return `<span class="${d>=0?'up':'dn'}">${d>=0?'▲':'▼'} ${Math.abs(d).toFixed(2)}%</span>`}
 function render(){
   const up=C("--up"),dn=C("--dn"),ac=C("--ac"),mut=C("--mut"),bd=C("--bd"),tx=C("--tx");
@@ -200,7 +206,7 @@ function render(){
   const y10=(DATA.y10&&DATA.y10.length)?Number(DATA.y10[DATA.y10.length-1]):null;
   const peRows=DATA.pe.map(r=>{const pe=Number(r[1]),ey=100/pe,sp=y10==null?null:ey-y10;
     return `<tr><td>${r[0]}</td><td><b>${pe.toFixed(1)}</b></td><td>${ey.toFixed(2)}%</td><td>${sp==null?"-":`<b class="${sp<0?'up':'dn'}">${sp>=0?"+":""}${sp.toFixed(2)}%p</b>`}</td><td>${r[2]}</td></tr>`}).join("");
-  $("pe").innerHTML=`<table><tr><th>지수</th><th>PER</th><th>이익수익률</th><th>10Y 대비</th><th>기준 종목</th></tr>`+peRows+`</table>`+`<div class="sub" style="margin:6px 0 0">이익수익률 = 1/PER. 10Y 대비 = 이익수익률 − 미국 10년물 금리${y10==null?"":"("+y10.toFixed(2)+"%)"}. <b class="up">마이너스</b>면 주식이 국채보다 덜 벌어주는 상태(금리 대비 비싼 쪽), <b class="dn">플러스</b>면 반대입니다. 러셀 2000은 적자 기업 때문에 이익이 왜곡될 수 있습니다.</div>`+`<div class="sub" style="margin:6px 0 0">${DATA.pe_meta?`기준 ${DATA.pe_meta.asof} · ${DATA.pe_meta.note}`:"샘플 값입니다. 갱신 후 실데이터로 바뀝니다."}</div>`;
+  $("pe").innerHTML=`<table><tr><th>지수</th><th>PER</th><th>이익수익률</th><th>10Y 대비</th><th>기준 종목</th></tr>`+peRows+`</table>`+`<div class="sub" style="margin:6px 0 0">이익수익률 = 1/PER. 10Y 대비 = 이익수익률 − 미국 10년물 금리${y10==null?"":"("+y10.toFixed(2)+"%)"}. <b class="up">마이너스</b>면 주식이 국채보다 덜 벌어주는 상태(금리 대비 비싼 쪽), <b class="dn">플러스</b>면 반대입니다. 러셀 2000은 적자 기업 때문에 이익이 왜곡될 수 있습니다.</div>`+`<div class="sub" style="margin:6px 0 0">${DATA.pe_meta?`기준 ${DATA.pe_meta.asof} · ${DATA.pe_meta.note}`:"샘플 값입니다. 갱신 후 실데이터로 바뀝니다."}</div>`+idxTable();
   const B=DATA.buffett;
   $("bf").innerHTML=B?(()=>{const main=B.now!=null?B.now:B.cur,hi=main>=B.avg,tag=B.now!=null?`추정 · ${B.now_asof}`:`${B.q} 기준`;
     return `<div style="display:flex;align-items:baseline;gap:10px;flex-wrap:wrap"><span class="big ${hi?'up':'dn'}">${main.toFixed(0)}%</span><span class="sub" style="margin:0">${tag}</span></div>
