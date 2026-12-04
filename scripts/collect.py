@@ -233,6 +233,32 @@ def etf_pers():
     return out, errs
 
 
+IDX_SYMS = [("S&P 500", "^GSPC"), ("나스닥 100", "^NDX"), ("다우존스", "^DJI"), ("러셀 2000", "^RUT")]
+
+
+def idx_ath(warn):
+    """지수 현재값과 사상 최고점(종가 기준, 야후 전체 이력) 대비 하락률."""
+    import time
+    import yfinance as yf
+    out = {}
+    for name, sym in IDX_SYMS:
+        for attempt in range(3):
+            try:
+                h = yf.Ticker(sym).history(period="max", auto_adjust=False)["Close"].dropna()
+                if len(h) < 20: raise ValueError("데이터 부족")
+                hi = h.idxmax()
+                last = float(h.iloc[-1])
+                out[name] = {"sym": sym, "last": round(last, 2), "ath": round(float(h.max()), 2),
+                             "ath_d": hi.strftime("%Y-%m-%d"), "d": h.index[-1].strftime("%Y-%m-%d"),
+                             "dd": round((last / float(h.max()) - 1) * 100, 2)}
+                break
+            except Exception as e:
+                if attempt == 2: warn.append(f"지수 최고점 {sym} 실패: {type(e).__name__} {str(e)[:80]}")
+                else: time.sleep(5 * (attempt + 1))
+        time.sleep(1)
+    return out
+
+
 def main():
     warn = []
     # 환율 (Frankfurter, 일별)
@@ -319,6 +345,11 @@ def main():
             data["pe"] = pe
             data["pe_meta"] = {"asof": str(today), "note": "ETF(SPY·QQQ·DIA·IWM)의 야후 파이낸스 trailing PER. 지수 자체의 PER과는 계산 방식이 달라 차이가 있을 수 있습니다."}
     except Exception as e: warn.append(f"PER 실패: {type(e).__name__} {str(e)[:120]}")
+    # 지수 현재가·사상 최고점 대비
+    try:
+        ia = idx_ath(warn)
+        if ia: data["idx"] = ia
+    except Exception as e: warn.append(f"지수 최고점 실패: {type(e).__name__} {str(e)[:120]}")
     # 원자재 (금·은·WTI)
     try:
         cm = commodities(warn)
