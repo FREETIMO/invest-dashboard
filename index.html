@@ -4,13 +4,6 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>나만의 투자 대시보드</title>
-<link rel="icon" href="/favicon.ico">
-<link rel="apple-touch-icon" href="/apple-touch-icon.png">
-<meta property="og:type" content="website">
-<meta property="og:title" content="나만의 투자 대시보드">
-<meta property="og:description" content="환율·금리·관심종목을 한눈에">
-<meta property="og:image" content="https://invest-dashboard.cksdnd2003.workers.dev/apple-touch-icon.png">
-<meta property="og:url" content="https://invest-dashboard.cksdnd2003.workers.dev/">
 <style>
 :root{--bg:#f4f5f7;--card:#fff;--tx:#14181f;--mut:#6b7482;--bd:#dde1e8;--up:#d6303a;--dn:#2a62d9;--ac:#b8860b;--board:#e9dfc8;--note:#fffdf4;--str:#c0262d}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0e1116;--card:#171b22;--tx:#e8ebf0;--mut:#8a94a3;--bd:#262c36;--up:#ff5a62;--dn:#5b8cff;--ac:#e0b04a;--board:#2a2620;--note:#efe6cf;--str:#e0454d}}
@@ -308,11 +301,12 @@ function renderStock(){
   let ne="-";if(S.next_earn){const dd=Math.round((Date.parse(S.next_earn+"T00:00:00")-new Date().setHours(0,0,0,0))/864e5);ne=sd(S.next_earn)+` <span class="sub" style="margin:0">(${dd>0?"D-"+dd:dd===0?"오늘":"D+"+(-dd)})</span>`}
   const vr=S.avgvol?S.vol/S.avgvol:null;
   const tile=(k,v)=>`<div class="tile"><div class="k">${k}</div><div class="v">${v}</div></div>`;
+  const VL=S.val||{},vt=(a,b)=>a!=null?fmN(a,1)+"배"+(b!=null?`<div class="sub" style="margin:2px 0 0;font-weight:400">연환산 ${fmN(b,1)}배</div>`:""):"-";
   const head=`<section class="card c12"><div style="display:flex;align-items:baseline;gap:10px;flex-wrap:wrap"><h2 style="font-size:18px;margin:0">${esc(S.name)}</h2><span class="sub" style="margin:0">${esc(S.sym)}${I.sector?" · "+esc(I.sector):""}${I.industry?" · "+esc(I.industry):""}</span></div>
     <div style="display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin-top:4px"><span class="big">${((!cur||cur==="USD")?"$":cur+" ")+fmN(last)}</span>${sgn((last/prev-1)*100,2)}<span class="sub" style="margin:0">전일 대비 · 종가 기준 ${esc(S.asof)}</span></div>
     <div class="sub" style="margin:10px 0 0">52주 범위 (${sd(D[i52])} ~ ${sd(D[n-1])})</div>
     ${rangeBar(L52,H52,[{v:L52,c:dn,t:"저 "+fmN(L52),pos:"b"},{v:H52,c:up,t:"고 "+fmN(H52),pos:"b"},{v:last,c:ac,t:"현재 "+fmN(last),pos:"a"}])}
-    <div class="stats">${tile("시가총액",mny(I.mcap,cur))}${tile("52주 고점 대비",`<span class="${fromHi>=0?'up':'dn'}">${fromHi.toFixed(1)}%</span>`)}${tile("PER (후행 / 선행)",(I.pe!=null?fmN(I.pe,1):"적자·없음")+" / "+(I.fpe!=null?fmN(I.fpe,1):"-"))}${tile("거래량 (20일 평균 대비)",S.vol!=null?fmN(S.vol/1e6,2)+"M"+(vr?` <span class="sub" style="margin:0">${vr.toFixed(1)}배</span>`:""):"-")}${tile("공매도 비율 (유통주식)",I.short!=null?I.short.toFixed(1)+"%":"-")}${tile("베타",I.beta!=null?fmN(I.beta,2):"-")}${tile("다음 실적 발표",ne)}</div></section>`;
+    <div class="stats">${tile("시가총액",mny(I.mcap,cur))}${tile("52주 고점 대비",`<span class="${fromHi>=0?'up':'dn'}">${fromHi.toFixed(1)}%</span>`)}${tile("PER (후행 / 선행)",(I.pe!=null?fmN(I.pe,1):"적자·없음")+" / "+(I.fpe!=null?fmN(I.fpe,1):"-"))}${tile("PSR (시총÷매출)",vt(VL.psr,VL.psr_a))}${tile("EV/Sales",vt(VL.evs,VL.evs_a))}${tile("거래량 (20일 평균 대비)",S.vol!=null?fmN(S.vol/1e6,2)+"M"+(vr?` <span class="sub" style="margin:0">${vr.toFixed(1)}배</span>`:""):"-")}${tile("공매도 비율 (유통주식)",I.short!=null?I.short.toFixed(1)+"%":"-")}${tile("베타",I.beta!=null?fmN(I.beta,2):"-")}${tile("다음 실적 발표",ne)}</div>${(VL.ttm!=null||VL.ann!=null)?`<div class="sub" style="margin:8px 0 0">PSR = 시가총액 ÷ 최근 4분기 매출(연환산 = 최신 분기 매출 × 4, 빠르게 성장 중일 때 참고). EV/Sales = (시가총액 + 총부채 − 현금·단기투자) ÷ 매출. 적자 기업은 PER 대신 매출 대비로 비교하며, 같은 업종끼리 비교해야 의미가 있습니다. 분기 재무제표 기준이라 최근 증자·차입은 반영되지 않을 수 있습니다.</div>`:""}</section>`;
   // 차트
   const st=cutIdx(D,(RANGES.find(r=>r[0]===curRange)||RANGES[2])[1]);
   const short=curRange!=="전체"&&D[0]>(()=>{const e=new Date(D[n-1]);e.setMonth(e.getMonth()-(RANGES.find(r=>r[0]===curRange)||RANGES[2])[1]);return e.toISOString().slice(0,10)})();
@@ -375,12 +369,22 @@ function renderStock(){
     <div class="lst" style="margin-top:6px">${RK.items.map(x=>`<div><span class="tg ${LV[x.lv][1]}" style="margin:0 6px 0 0">${LV[x.lv][0]}</span><b>${esc(x.k)}</b> ${esc(x.t)}${x.d?`<div class="sub" style="margin:2px 0 0">${esc(x.d)}</div>`:""}</div>`).join("")}</div>`
     :`<div class="sub" style="margin-top:8px">아직 수집되지 않았습니다. 다음 갱신 후 표시됩니다.</div>`}
     <div class="sub" style="margin:8px 0 0">기준값(예: 공매도 10%↑ 주의·20%↑ 높음)은 scripts/collect_stocks.py의 TH에서 바꿀 수 있습니다. 공매도 수치는 월 2회 발표라 며칠~2주 지연되고, 주식 수·현금은 분기 재무제표 기준이라 최신 증자·소진 속도를 반영하지 못할 수 있습니다. 규칙에 따른 자동 신호일 뿐 매매 판단용이 아닙니다.</div></section>`;
+  // 내부자 거래 (Form 4 공개시장 매수·매도)
+  const IN=FL&&FL.ins;
+  const insCard=`<section class="card c12"><h2>내부자 거래 <span class="sub" style="margin:0">최근 90일 · SEC Form 4 · 공개시장 매수(P)·매도(S)</span></h2>
+    ${!FL?`<div class="sub" style="margin-top:8px">아직 수집되지 않았습니다. 다음 갱신 후 표시됩니다.</div>`
+    :!IN?`<div class="sub" style="margin-top:8px">상세 내역은 다음 갱신 후 표시됩니다. (Form 4 ${FL.f4}건 접수)</div>`
+    :`<div class="stats">${tile("공개시장 매수",IN.buy_n?mny(IN.buy_v,cur)+` <span class="sub" style="margin:0">${IN.buy_n}건 · ${IN.buy_who}명</span>`:"없음")}${tile("공개시장 매도",IN.sell_n?mny(IN.sell_v,cur)+` <span class="sub" style="margin:0">${IN.sell_n}건 · ${IN.sell_who}명${IN.sell_p10?" · 계획매도 "+IN.sell_p10+"건":""}</span>`:"없음")}${tile("순매수 / 순매도",(IN.buy_n||IN.sell_n)?`<span class="${IN.buy_v-IN.sell_v>=0?'up':'dn'}">${IN.buy_v-IN.sell_v>=0?"순매수 ":"순매도 "}${mny(Math.abs(IN.buy_v-IN.sell_v),cur)}</span>`:"거래 없음")}${tile("내부자 보유 비중",I.ins_pct!=null?I.ins_pct.toFixed(1)+"%":"-")}${tile("기관 보유 비중",I.inst_pct!=null?I.inst_pct.toFixed(1)+"%":"-")}</div>
+    <div class="sub" style="margin:8px 0 0">Form 4 ${IN.n4}건 접수${IN.n4>30?` (최근 30건만 분석)`:""}${IN.other?` · 세금 상계·주식 보상·옵션 행사 등 ${IN.other}건은 제외`:""}</div>
+    ${IN.list.length?`<div class="lst" style="margin-top:6px">${IN.list.map(x=>`<div><span class="tg ${x.c==="P"?"k":"r"}" style="margin:0 6px 0 0">${x.c==="P"?"매수":"매도"}</span><b>${esc(x.n)}</b> <span class="sub" style="margin:0">${esc(x.r)}</span>${x.p10?`<span class="tg">10b5-1 계획</span>`:""}<div class="sub" style="margin:2px 0 0">${sd(x.d)} · ${fmN(x.sh,0)}주${x.px!=null?" × "+mny(x.px,cur)+" = "+mny(x.sh*x.px,cur):""}</div></div>`).join("")}</div>`
+    :`<div class="sub" style="margin-top:8px">최근 90일간 공개시장 매수·매도가 없습니다.</div>`}`}
+    <div class="sub" style="margin:8px 0 0">Form 4 중 공개시장 매수(P)·매도(S)만 집계했고, 세금 납부용 주식 상계(F)·주식 보상(A)·옵션 행사(M)·증여(G)와 파생증권 거래는 제외했습니다. 임원 매도는 세금·자산 분산·사전 계획(10b5-1)인 경우가 많아 그 자체로 악재는 아니고, 공개시장 매수가 상대적으로 더 의미 있는 신호입니다. 표본은 최근 90일 중 최대 30건이며, 보유 비중은 야후 파이낸스 값이라 부정확할 수 있습니다(기관 비중이 100%를 넘기도 합니다).</div></section>`;
   const ph=(t,s)=>`<section class="card c12 ph"><h2>${t}</h2><p class="sub" style="margin:0">${s}</p></section>`;
   const w=(STK.meta&&STK.meta.warnings||[]).filter(x=>String(x).startsWith(curSym+":")||String(x).startsWith(curSym+" "));
   el.innerHTML=tabs+head+chart
     +`<section class="card c6"><h2>수익</h2><p class="sub">분기 매출·순이익·EPS</p>${earn}</section>`
     +`<div class="c6" style="display:flex;flex-direction:column;gap:14px;min-width:0"><section class="card"><h2>애널리스트 목표주가</h2><p class="sub">월가 평균 목표가와 현재가 비교</p>${an}</section>${riskCard}</div>`
-    +newsCard+secCard+conCard
+    +newsCard+secCard+conCard+insCard
     +`<div class="c12 sub" style="margin:0">데이터 갱신 ${esc(STK.meta&&STK.meta.updated||"?")} · 출처 야후 파이낸스(비공식, 지연·누락 가능) · 투자 판단용이 아닌 참고 자료${w.length?"<br>수집 경고: "+w.map(esc).join(" / "):""}</div>`;
 }
 // 분기 매출 막대 차트 (막대=매출, 아래 ▲▼=전분기 대비, 마우스를 올리면 전년 동기 대비도 표시)
