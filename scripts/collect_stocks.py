@@ -66,6 +66,9 @@ def get_info(t):
         "fpe": num(i.get("forwardPE"), 2),
         "short": round(sp * 100, 1) if sp is not None else None,   # 유통주식 대비 공매도 비율(%)
         "beta": num(i.get("beta"), 2),
+        "dtc": num(i.get("shortRatio"), 1),                         # 공매도 상환일수(거래량 대비)
+        "sh_short": num(i.get("sharesShort")),                      # 공매도 잔고(주)
+        "sh_short_prior": num(i.get("sharesShortPriorMonth")),      # 전월 공매도 잔고
         "sector": i.get("sector"),
         "industry": i.get("industry"),
     }
@@ -216,9 +219,101 @@ def get_contract_news(w, days=180, keep=15):
     items = get_news({**w, "q": q}, days=days, keep=60)
     return [x for x in items if "계약" in x["tg"]][:keep]
 
+# ---------- 리스크 자동 신호 (공매도·희석·현금) ----------
+# 기준값은 여기서 조정: (주의 기준, 높음 기준). 현금 여력은 분기 수이고 작을수록 위험.
+TH = {"short": (10, 20), "sh_chg": (5, 15), "runway": (8, 4), "offer": (1, 3), "news": (2, 5)}
+
+
+def _row(df, *names):
+    if df is None or getattr(df, "empty", True):
+        return None
+    for n in names:
+        if n in df.index:
+            s = df.loc[n].dropna()
+            if len(s):
+                return s.sort_index(ascending=False)            # 최신 분기가 앞
+    return None
+
+
+def get_fin(t):
+    out = {}
+    bs, cf = t.quarterly_balance_sheet, t.quarterly_cashflow
+    sh = _row(bs, "Ordinary Shares Number", "Share Issued")
+    if sh is not None and len(sh) >= 2:
+        k = min(4, len(sh) - 1)                                  # 최대 4분기 전과 비교
+        out["sh_chg"] = round((float(sh.iloc[0]) / float(sh.iloc[k]) - 1) * 100, 1)
+        out["sh_span"] = k
+    cash = _row(bs, "Cash Cash Equivalents And Short Term Investments", "Cash And Cash Equivalents")
+    fcf = _row(cf, "Free Cash Flow")
+    if cash is not None:
+        out["cash"] = float(cash.iloc[0])
+    if fcf is not None:
+        f = [float(x) for x in fcf.iloc[:4]]
+        out["fcf_q"] = round(sum(f) / len(f))                    # 분기 평균 FCF (음수 = 현금 소진)
+    return out
+
+
+def _up(v, th):                                                  # 클수록 위험
+    return "r" if v >= th[1] else "y" if v >= th[0] else "g"
+
+
+def build_risk(s):
+    I, F, FL = s.get("info") or {}, s.get("fin") or {}, s.get("filings")
+    items = []
+
+    def add(k, lv, t, d=""):
+        items.append({"k": k, "lv": lv, "t": t, "d": d})
+
+    sp = I.get("short")                                          # 공매도
+    if sp is None:
+        add("공매도", "n", "데이터 없음")
+    else:
+        d = []
+        if I.get("dtc") is not None: d.append(f"상환일수 {I['dtc']:.1f}일")
+        a, b = I.get("sh_short"), I.get("sh_short_prior")
+        if a and b: d.append(f"전월 대비 {(a / b - 1) * 100:+.0f}%")
+        add("공매도", _up(sp, TH["short"]), f"유통주식의 {sp:.1f}%", " · ".join(d))
+
+    c = F.get("sh_chg")                                          # 주식 수 증가(희석)
+    if c is None:
+        add("주식 수 증가", "n", "데이터 없음")
+    else:
+        add("주식 수 증가", _up(c, TH["sh_chg"]), f"{F.get('sh_span', 4)}분기 전 대비 {c:+.1f}%", "발행주식이 늘수록 기존 주주 지분이 희석됩니다")
+
+    fq, cash = F.get("fcf_q"), F.get("cash")                     # 현금 여력(유상증자 가능성)
+    if fq is None or cash is None:
+        add("현금 여력", "n", "데이터 없음")
+    elif fq >= 0:
+        add("현금 여력", "g", "최근 4분기 평균 잉여현금흐름 흑자")
+    else:
+        rq = cash / -fq
+        add("현금 여력", "r" if rq < TH["runway"][1] else "y" if rq < TH["runway"][0] else "g",
+            f"현재 속도로 약 {rq:.1f}분기", f"현금·단기투자 ${cash / 1e6:,.0f}M · 분기 평균 소진 ${-fq / 1e6:,.0f}M")
+
+    if FL is None:                                               # SEC 공시 기반
+        add("증권 발행 공시", "n", "SEC 공시 없음")
+        add("공시 위험 항목", "n", "SEC 공시 없음")
+    else:
+        its = FL.get("items") or []
+        fin = [x for x in its if "자금조달" in (x.get("tg") or [])]
+        add("증권 발행 공시", _up(len(fin), TH["offer"]), f"6개월간 {len(fin)}건",
+            " · ".join(dict.fromkeys(x["ti"] for x in fin))[:90])
+        rk = [x for x in its if "리스크" in (x.get("tg") or [])]
+        add("공시 위험 항목", "r" if rk else "g", f"6개월간 {len(rk)}건",
+            " · ".join(dict.fromkeys(x["ti"] for x in rk))[:90])
+
+    rn = [x for x in (s.get("news") or []) if "리스크" in (x.get("tg") or [])]
+    add("리스크 뉴스", _up(len(rn), TH["news"]), f"최근 2주 {len(rn)}건", "제목 키워드(소송·지연·희석 등) 기준 자동 분류")
+    return {"items": items, "r": sum(x["lv"] == "r" for x in items), "y": sum(x["lv"] == "y" for x in items)}
+
+
 # ---------- SEC 공시 (EDGAR) ----------
 # SEC는 요청자를 식별하는 User-Agent를 요구합니다. 저장소 Secrets에 SEC_USER_AGENT = "이름 이메일" 형식으로 등록하세요.
 SEC_UA = os.environ.get("SEC_USER_AGENT", "").strip()
+_ua = SEC_UA.encode("ascii", "ignore").decode("ascii").strip()   # HTTP 헤더는 latin-1만 가능: 한글 등 제거
+if SEC_UA and _ua != SEC_UA:
+    print("경고: SEC_USER_AGENT에 비ASCII 문자가 있어 제거했습니다. 영문 이름으로 바꾸세요.")
+SEC_UA = _ua
 
 ITEMS_KO = {
     "1.01": "중요 계약 체결", "1.02": "중요 계약 해지", "1.03": "파산·회생 절차",
@@ -454,6 +549,10 @@ def main():
             if s["gov"] is not None: warn.append(f"{sym}: 정부 계약 실패 -> 이전 값 유지")
         else:
             s["gov"] = gv
+
+        fn = retry(lambda: get_fin(t), f"{sym} 재무(주식 수·현금)", warn, tries=2)
+        s["fin"] = fn if fn is not None else (old.get(sym) or {}).get("fin") or {}
+        s["risk"] = build_risk(s)
 
         stocks[sym] = s
         time.sleep(2)
