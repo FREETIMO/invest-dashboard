@@ -14,6 +14,20 @@
     {
       "sym": "LUNR",
       "name": "Intuitive Machines"
+    },
+    {
+      "sym": "SPCX",
+      "name": "SpaceX",
+      "gov_q": [
+        "Space Exploration Technologies"
+      ]
+    },
+    {
+      "sym": "RKLB",
+      "name": "Rocket Lab",
+      "gov_q": [
+        "Rocket Lab USA"
+      ]
     }
   ]
 }
