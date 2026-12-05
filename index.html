@@ -23,6 +23,9 @@ nav{position:sticky;top:env(safe-area-inset-top,0px);z-index:10;background:var(-
 .seg .pill{position:absolute;z-index:0;top:3px;bottom:3px;left:0;width:0;border-radius:99px;background:var(--ac);transition:transform .32s cubic-bezier(.4,0,.2,1),width .32s cubic-bezier(.4,0,.2,1);pointer-events:none}
 .seg .pill.noanim{transition:none}
 @media (prefers-reduced-motion:reduce){.seg .pill,.seg button{transition:none}}
+.alert{max-width:1320px;margin:10px auto 0;padding:0 16px}
+.alert>div{border:1px solid #d99a00;background:rgba(217,154,0,.12);border-radius:10px;padding:8px 12px;font-size:13px;line-height:1.6}
+.alert>div.red{border-color:#d9363e;background:rgba(217,54,62,.12)}
 .logo{width:30px;height:30px;border-radius:8px;object-fit:cover;vertical-align:middle;margin-right:8px}
 main[hidden]{display:none}
 h1{font-size:22px;margin:0}
@@ -79,6 +82,7 @@ main#v-stock{align-items:start}
     <div class="seg" role="tablist"><span class="pill" id="pill"></span><button id="tb-macro" class="on" role="tab" onclick="setView('macro')">🌐 매크로</button><button id="tb-stock" role="tab" onclick="setView('stock')">🔎 주식</button></div></div>
   <span class="badge" id="badge">샘플 데이터</span>
 </div></nav>
+<div id="alert" class="alert" hidden></div>
 <main id="v-macro">
   <section class="card c12" id="phase"></section>
   <section class="card c7"><h2>① 시장 열기 지표</h2><p class="sub">투자자예탁금·신용융자·VIX·하이일드 스프레드의 현재 수치와 평균 비교 (한국 지표 1년, 미국 지표 5년)</p><div id="heatbox"></div><div id="mk" class="row2"></div></section>
@@ -997,7 +1001,22 @@ function applyFx(r){
   $("badge").textContent=note;
   $("diag").innerHTML=diag;
   render();
+  checkHealth();
 })();
+// 갱신 중단·수집 실패 경고 배너 (data/health_*.json)
+async function checkHealth(){
+  try{
+    const kst=new Date(Date.now()+9*36e5).toISOString().slice(0,10),msgs=[];let red=false;
+    const age=d=>d?Math.floor((Date.parse(kst)-Date.parse(d.slice(0,10)))/864e5):null;
+    const go=async(u,nm)=>{try{const r=await fetch(u,{cache:"no-store"});if(!r.ok)return null;return await r.json()}catch(e){return null}};
+    const [hm,hs]=await Promise.all([go("data/health_macro.json"),go("data/health_stocks.json")]);
+    for(const [h,nm] of [[hm,"매크로"],[hs,"주식"]]){if(!h)continue;
+      const a=age(h.run);if(a!=null&&a>=4){msgs.push(`${nm} 데이터가 ${a}일째 갱신되지 않았습니다 (마지막 수집 ${esc(h.run)}). GitHub Actions의 update-data 실행 상태를 확인하세요.`);red=true}
+      if(h.ok===false&&h.failed&&h.failed.length)msgs.push(`${nm} 수집 실패 항목: <b>${h.failed.map(esc).join(", ")}</b> (이전 값이 남아 있을 수 있습니다)`)}
+    if(!hm&&DATA&&DATA.meta===undefined){/* 상태 파일이 아직 없으면 조용히 넘어감 */}
+    const el=$("alert");if(msgs.length){el.innerHTML=`<div class="${red?"red":""}">⚠ ${msgs.join("<br>⚠ ")}</div>`;el.hidden=false}else el.hidden=true;
+  }catch(e){}
+}
 let rzT;addEventListener("resize",()=>{clearTimeout(rzT);rzT=setTimeout(()=>{if(stkState==="ok"&&!$("v-stock").hidden)renderStock()},150)});
 matchMedia("(prefers-color-scheme: dark)").addEventListener("change",render);
 </script>
