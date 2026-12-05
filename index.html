@@ -49,6 +49,7 @@ main#v-stock{align-items:start}
 .tile{border:1px solid var(--bd);border-radius:10px;padding:8px 10px}
 .tile .k{font-size:12px;color:var(--mut)}.tile .v{font-size:16px;font-weight:700}
 .ph{border-style:dashed;color:var(--mut)}
+.sbtn{border:1px solid var(--bd);background:transparent;color:var(--tx);border-radius:6px;padding:2px 8px;font-size:12px;cursor:pointer}
 .rb{position:relative;height:6px;background:var(--bd);border-radius:4px;margin:30px 18px 34px}
 .rb i{position:absolute;top:-5px;width:2px;height:16px;border-radius:1px}
 .rb span{position:absolute;font-size:11px;white-space:nowrap;transform:translateX(-50%)}
@@ -485,6 +486,100 @@ function msCard(S,order,up,dn,ac,mut){
     <div class="sub" style="margin:10px 0 0">상관은 "같이 움직인 정도"일 뿐 원인이 아니며, 기간이 바뀌면 달라집니다(그래서 60일과 1년을 같이 표시). 전체 시장(S&P 500·QQQ)과 상관이 높은 건 시장 전체의 영향이고, 시장과 별개로 금리·달러에 민감한지는 두 값의 차이로 가늠하세요. 매크로 값은 일 1~3회 수집한 종가류라 시차가 조금 있을 수 있고, 비트코인은 주말에도 거래되어 평일 종가 기준으로 맞췄습니다.</div></section>`;
 }
 
+
+// ===== 이벤트 스터디: 공시·실적 전후 주가 반응 =====
+function evRets(S){
+  const D=S.px.d,V=S.px.v,n=D.length,B=STK&&STK.bench&&STK.bench.SPY,H=[1,2,5,20],seen={},out=[];
+  const bAt=t=>{if(!B)return null;let lo=0,hi=B.d.length-1,r=-1;while(lo<=hi){const m=(lo+hi)>>1;if(B.d[m]<=t){r=m;lo=m+1}else hi=m-1}return r>=0?B.v[r]:null};
+  const MEV=[...(S.edates||[]).filter(e=>e.act!=null).map(e=>({d:e.d,k:"실적",sur:e.sur})),...((S.filings&&S.filings.ev)||[]).map(e=>({d:e.d,k:e.k,ti:e.ti}))];
+  for(const e of MEV){
+    if(!e.k||e.k==="거래량")continue;const key=e.d+"|"+e.k;if(seen[key])continue;seen[key]=1;
+    let i=D.findIndex(x=>x>=e.d);if(i<1)continue;
+    if(Date.parse(D[i])-Date.parse(D[i-1])>6*864e5)continue; // 데이터가 성긴 구간 제외
+    const r={d:e.d,k:e.k,sur:e.sur,ti:e.ti,r:[],x:[]};
+    H.forEach(h=>{const j=i+h-1;if(j>=n||Date.parse(D[j])-Date.parse(D[i])>h*4*864e5+864e5*4){r.r.push(null);r.x.push(null);return}
+      const g=V[j]/V[i-1]-1;r.r.push(g*100);const b0=bAt(D[i-1]),b1=bAt(D[j]);r.x.push(b0&&b1?(g-(b1/b0-1))*100:null)});
+    if(r.r.some(x=>x!=null))out.push(r);
+  }
+  return out.sort((a,b)=>a.d<b.d?1:-1);
+}
+function evCard(S){
+  const head=`<h2>이벤트 스터디 <span class="sub" style="margin:0">공시·실적 발표 전후로 주가가 어떻게 움직였나</span></h2>`;
+  const L=evRets(S);
+  if(!L.length)return `<section class="card c12">${head}<div class="sub" style="margin-top:8px">분석할 이벤트(실적 발표·SEC 공시)가 가격 데이터 구간에 없습니다.</div></section>`;
+  const HL=["당일","2일","5일","20일"],pc=x=>x==null?`<span style="color:var(--mut)">-</span>`:`<b class="${x>=0?'up':'dn'}">${x>=0?"+":""}${x.toFixed(1)}%</b>`;
+  const avg=a=>{const v=a.filter(x=>x!=null);return v.length?v.reduce((p,c)=>p+c,0)/v.length:null};
+  const med=a=>{const v=a.filter(x=>x!=null).sort((p,c)=>p-c);return v.length?(v.length%2?v[(v.length-1)/2]:(v[v.length/2-1]+v[v.length/2])/2):null};
+  const kinds={};L.forEach(e=>(kinds[e.k]=kinds[e.k]||[]).push(e));
+  const ks=Object.keys(kinds).sort((a,b)=>kinds[b].length-kinds[a].length);
+  const rows=ks.map(k=>{const A=kinds[k],col=i=>A.map(e=>e.r[i]);const w=col(0).filter(x=>x!=null),win=w.length?w.filter(x=>x>0).length/w.length*100:null;
+    return `<tr><td><b>${esc(k)}</b>${A.length<5?` <span class="sub" style="margin:0">표본 적음</span>`:""}</td><td>${A.length}건</td><td>${pc(avg(col(0)))}</td><td>${win==null?"-":win.toFixed(0)+"%"}</td><td>${pc(med(col(0)))}</td><td>${pc(avg(col(1)))}</td><td>${pc(avg(col(2)))}</td><td>${pc(avg(A.map(e=>e.x[2])))}</td><td>${pc(avg(col(3)))}</td></tr>`}).join("");
+  const ER=L.filter(e=>e.k==="실적").slice(0,10);
+  const et=ER.length?`<div class="sub" style="margin:14px 0 2px"><b style="color:var(--tx)">실적 발표별 반응</b> · 서프라이즈와 주가 반응이 일치했는지 확인 (최근 ${ER.length}회)</div><div class="scroll"><table><tr><th>발표일</th><th>EPS 서프라이즈</th>${HL.map(h=>`<th>${h}</th>`).join("")}<th>5일 (S&amp;P 대비)</th></tr>${ER.map(e=>`<tr><td>${sd(e.d)}</td><td>${e.sur==null?"-":`<span class="${e.sur>=0?'up':'dn'}">${e.sur>=0?"+":""}${e.sur.toFixed(1)}%</span>`}</td>${e.r.map(x=>`<td>${pc(x)}</td>`).join("")}<td>${pc(e.x[2])}</td></tr>`).join("")}</table></div>`:"";
+  return `<section class="card c12">${head}<div class="sub" style="margin:2px 0 0">이벤트 직전 거래일 종가 대비 수익률입니다. <b style="color:var(--tx)">당일</b>은 이벤트 날 종가, <b style="color:var(--tx)">5일·20일</b>은 이벤트 날부터 센 거래일 기준입니다. (실적은 장 마감 후 발표가 많아 반응이 <b style="color:var(--tx)">2일</b> 열에 더 잘 나타납니다.)</div>
+  <div class="scroll"><table><tr><th>이벤트</th><th>횟수</th><th>당일 평균</th><th>당일 상승 비율</th><th>당일 중앙값</th><th>2일 평균</th><th>5일 평균</th><th>5일 (S&amp;P 대비)</th><th>20일 평균</th></tr>${rows}</table></div>${et}
+  <div class="sub" style="margin:10px 0 0">이 종목이 가진 과거 이벤트만 쓰므로 표본이 적을 수 있고(특히 최근 상장 종목), 같은 시기의 시장·다른 뉴스 영향이 섞여 있어 이벤트의 순수한 효과는 아닙니다. 평균은 극단값 한두 번에 크게 흔들리니 중앙값·상승 비율과 같이 보세요. "S&amp;P 대비"는 같은 기간 SPY 수익률을 뺀 값입니다. 거래량 급증은 주가가 크게 움직인 날을 골라낸 것이라 제외했습니다.</div></section>`;
+}
+
+// ===== 시나리오 계산기 =====
+const SCN={};
+function scLoad(sym,def){if(SCN[sym])return SCN[sym];let o=null;try{o=JSON.parse(localStorage.getItem("sc_"+sym)||"null")}catch(e){}SCN[sym]=(o&&o.p&&o.w&&o.m)?o:def;return SCN[sym]}
+function scSave(sym){try{localStorage.setItem("sc_"+sym,JSON.stringify(SCN[sym]))}catch(e){}}
+function scDef(S){
+  const P=(S.analyst||{}).pt,last=S.px.v[S.px.v.length-1];
+  const p=(P&&P.low!=null&&P.mean!=null&&P.high!=null)?[P.low,P.mean,P.high]:[last*.6,last,last*1.5];
+  const R=(S.rev_est||[]).find(r=>r.p==="+1y")||(S.rev_est||[]).find(r=>r.p==="0y");
+  return{p:p.map(x=>+(+x).toFixed(2)),w:[25,50,25],m:12,psr:[null,null,null],rv:R?"+"+(R.p==="+1y"?"1y":"0y"):null};
+}
+function scNum(id){const e=document.getElementById(id);const x=e?parseFloat(e.value):NaN;return isFinite(x)?x:null}
+function scUpd(sym){
+  const S=STK.stocks[sym];if(!S)return;const st=SCN[sym],last=S.px.v[S.px.v.length-1],n=["약세","기본","강세"];
+  for(let i=0;i<3;i++){const p=scNum("sc-p"+i),w=scNum("sc-w"+i);if(p!=null)st.p[i]=p;if(w!=null)st.w[i]=w}
+  const m=scNum("sc-m");if(m!=null&&m>0)st.m=m;scSave(sym);
+  const sw=st.w.reduce((a,b)=>a+b,0),pc=x=>`<b class="${x>=0?'up':'dn'}">${x>=0?"+":""}${x.toFixed(1)}%</b>`;
+  const cu=((S.info||{}).cur),sy=(!cu||cu==="USD")?"$":cu+" ";
+  let h=`<div class="scroll"><table><tr><th>시나리오</th><th>목표가</th><th>현재가 대비</th><th>연환산</th><th>확률</th><th>기여도</th></tr>`;
+  const ev=sw>0?st.p.reduce((a,p,i)=>a+p*st.w[i]/sw,0):null;
+  for(let i=0;i<3;i++){const g=(st.p[i]/last-1)*100,an=st.m>0&&st.p[i]>0?(Math.pow(st.p[i]/last,12/st.m)-1)*100:null;
+    h+=`<tr><td><b>${n[i]}</b></td><td>${sy}${fmN(st.p[i])}</td><td>${pc(g)}</td><td>${an==null?"-":pc(an)}</td><td>${sw>0?(st.w[i]/sw*100).toFixed(0)+"%":"-"}</td><td>${sw>0?pc(g*st.w[i]/sw):"-"}</td></tr>`}
+  h+=`</table></div>`;
+  let sum="";
+  if(ev!=null){const er=(ev/last-1)*100,an=ev>0?(Math.pow(ev/last,12/st.m)-1)*100:null;
+    const up=st.p[2]/last-1,dn=st.p[0]/last-1,rr=dn<0&&up>0?up/-dn:null;
+    sum=`<div class="stats" style="margin-top:10px"><div class="tile"><div class="sub" style="margin:0">확률 가중 기대 목표가</div><div class="big" style="font-size:20px">${sy}${fmN(ev)}</div></div><div class="tile"><div class="sub" style="margin:0">기대 수익률 (${st.m}개월)</div><div class="big" style="font-size:20px">${pc(er)}</div></div><div class="tile"><div class="sub" style="margin:0">연환산</div><div class="big" style="font-size:20px">${an==null?"-":pc(an)}</div></div><div class="tile"><div class="sub" style="margin:0">손익비 (강세 ÷ 약세 손실)</div><div class="big" style="font-size:20px">${rr==null?"-":rr.toFixed(1)+" : 1"}</div></div></div>`;
+    if(Math.abs(sw-100)>0.5)sum+=`<div class="sub" style="margin:6px 0 0">확률 합계가 ${sw.toFixed(0)}%입니다. 합계가 100이 아니어도 비율로 환산해 계산합니다.</div>`;
+    const fs=[0,10,20,30].map(t=>{const need=last*Math.pow(1+t/100,st.m/12);return `<td>${sy}${fmN(need)}</td>`}).join("");
+    sum+=`<div class="sub" style="margin:12px 0 2px">원하는 연 수익률을 얻으려면 ${st.m}개월 뒤 필요한 주가</div><div class="scroll"><table><tr><th>연 목표 수익률</th><th>0% (본전)</th><th>10%</th><th>20%</th><th>30%</th></tr><tr><td>필요 주가</td>${fs}</tr></table></div>`}
+  document.getElementById("sc-out").innerHTML=h+sum;
+  // 매출×PSR
+  const R=(S.rev_est||[]).filter(r=>r.p==="0y"||r.p==="+1y"),sh=(S.info||{}).mcap?(S.info.mcap/last):null,ro=document.getElementById("sc-rev");
+  if(ro&&R.length&&sh){const rr=R.find(r=>"+"+r.p.replace("+","")===st.rv||r.p===st.rv)||R[R.length-1];
+    const cells=[["low",0],["avg",1],["high",2]].map(([k,i])=>{const psr=scNum("sc-s"+i),rv=rr[k];if(psr==null||!(psr>0)||rv==null)return `<td>-</td>`;st.psr[i]=psr;return `<td>${sy}${fmN(rv*psr/sh)} <button class="sbtn" onclick="scApply('${sym}',${i},${(rv*psr/sh).toFixed(2)})">적용</button></td>`}).join("");
+    document.getElementById("sc-rv").innerHTML=cells;scSave(sym)}
+}
+function scApply(sym,i,v){const e=document.getElementById("sc-p"+i);if(e){e.value=v;scUpd(sym)}}
+function scReset(sym){delete SCN[sym];try{localStorage.removeItem("sc_"+sym)}catch(e){}renderStock()}
+function scRevSel(sym,v){SCN[sym].rv=v;scSave(sym);renderStock()}
+function scCard(S){
+  const sym=S.sym,st=scLoad(sym,scDef(S)),last=S.px.v[S.px.v.length-1],cu=(S.info||{}).cur,sy=(!cu||cu==="USD")?"$":cu+" ";
+  const nm=["약세","기본","강세"],inp=(id,v,w,stp)=>`<input id="${id}" type="number" step="${stp}" value="${v}" oninput="scUpd('${esc(sym)}')" style="width:${w}px;padding:5px 7px;border:1px solid var(--bd);border-radius:6px;background:var(--cd,transparent);color:var(--tx);font:inherit">`;
+  const R=(S.rev_est||[]).filter(r=>r.p==="0y"||r.p==="+1y"),sh=(S.info||{}).mcap?S.info.mcap/last:null;
+  let rv="";
+  if(R.length&&sh){const cur=R.find(r=>r.p===st.rv)||R[R.length-1],PL={"0y":"올해","+1y":"내년"};
+    const ttm=((S.val||{}).psr),def=ttm!=null?+ttm.toFixed(1):5;
+    rv=`<div class="sub" style="margin:16px 0 4px"><b style="color:var(--tx)">매출 × PSR로 목표가 만들기</b> · 예상 매출 기준</div>
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:13px">기준 매출 <select onchange="scRevSel('${esc(sym)}',this.value)" style="padding:4px 6px;border:1px solid var(--bd);border-radius:6px;background:var(--cd,transparent);color:var(--tx)">${R.map(r=>`<option value="${r.p}" ${r.p===cur.p?"selected":""}>${PL[r.p]} (${mny(r.low,cu)} ~ ${mny(r.high,cu)})</option>`).join("")}</select></div>
+    <div class="scroll"><table><tr><th></th><th>애널리스트 최저 매출</th><th>평균 매출</th><th>최고 매출</th></tr><tr><td>목표 PSR (배)</td>${[0,1,2].map(i=>`<td>${inp("sc-s"+i,st.psr[i]!=null?st.psr[i]:def,70,.5)}</td>`).join("")}</tr><tr><td>→ 주가 환산</td><td colspan="3" style="padding:0"><table style="width:100%;margin:0"><tr id="sc-rv"></tr></table></td></tr></table></div><div id="sc-rev"></div>
+    <div class="sub" style="margin:4px 0 0">주가 = 예상 매출 × 목표 PSR ÷ 현재 주식 수(시가총액÷현재가). 앞으로 주식이 더 늘면(증자·희석) 실제 주가는 이보다 낮아질 수 있습니다. 같은 업종의 PSR을 참고해 넣으세요. [적용]을 누르면 위 시나리오 목표가에 넣어 줍니다.</div>`}
+  const out=`<section class="card c12"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><h2 style="margin:0">시나리오 계산기 <span class="sub" style="margin:0">내 가정으로 기대 수익 계산 · 값은 이 브라우저에 종목별로 저장됩니다</span></h2><button class="sbtn" onclick="scReset('${esc(sym)}')">기본값으로</button></div>
+  <div class="sub" style="margin:6px 0 6px">현재가 ${sy}${fmN(last)} · 기본값은 애널리스트 최저/평균/최고 목표가와 확률 25/50/25입니다. 자기 생각대로 바꿔 보세요.</div>
+  <div class="scroll"><table><tr><th></th>${nm.map(x=>`<th>${x}</th>`).join("")}</tr><tr><td>목표가 (${esc(sy.trim())})</td>${[0,1,2].map(i=>`<td>${inp("sc-p"+i,st.p[i],90,.01)}</td>`).join("")}</tr><tr><td>확률 (%)</td>${[0,1,2].map(i=>`<td>${inp("sc-w"+i,st.w[i],70,5)}</td>`).join("")}</tr><tr><td>기간 (개월)</td><td colspan="3">${inp("sc-m",st.m,70,1)} <span class="sub" style="margin:0">목표가에 도달하는 데 걸린다고 보는 기간</span></td></tr></table></div>
+  <div id="sc-out" style="margin-top:8px"></div>${rv}
+  <div class="sub" style="margin:10px 0 0">확률과 목표가는 전부 사용자의 가정이며 예측이 아닙니다. 기대 수익이 높아 보여도 확률 추정이 틀리면 의미가 없으니, 약세 시나리오를 현실적으로(상장폐지·대규모 희석까지) 넣어 보는 것이 중요합니다. 세금·수수료·환율은 반영하지 않았습니다.</div></section>`;
+  setTimeout(()=>scUpd(sym),0);
+  return out;
+}
+
 // 현금·희석 카드
 function finCard(S,tile,cur){
   const F=S.fin||{},H=(F.hist||[]).slice(),FL=S.filings;
@@ -617,8 +712,8 @@ function renderStock(){
   const instCard=`<section class="card c12"><h2>주요 기관 보유자 <span class="sub" style="margin:0">상위 5곳 · 13F 분기 보고 기준</span></h2>${instTable(S.inst)}<div class="sub" style="margin:8px 0 0">기관 전체 보유 비중 ${I.inst_pct!=null?"<b style='color:var(--tx)'>"+I.inst_pct.toFixed(1)+"%</b>":"-"}. 13F는 분기 종료 후 최대 45일 안에 제출되므로 실제와 최대 1~4개월 지연되며, 공매도·파생 포지션은 반영되지 않습니다. ‘직전 보고 대비’는 해당 기관이 직전 분기 보고보다 주식 수를 얼마나 늘리고(▲) 줄였는지(▼)입니다. 인덱스펀드(Vanguard·BlackRock 등)는 자동 매매라 변동 자체에 큰 의미를 두기 어렵습니다. 야후 파이낸스 값이라 누락·오류가 있을 수 있습니다.</div></section>`;
   const ph=(t,s)=>`<section class="card c12 ph"><h2>${t}</h2><p class="sub" style="margin:0">${s}</p></section>`;
   const w=(STK.meta&&STK.meta.warnings||[]).filter(x=>String(x).startsWith(curSym+":")||String(x).startsWith(curSym+" "));
-  const techCard=techRel(S,tile,up,dn,ac,mut),msC=msCard(S,order,up,dn,ac,mut),cmpCard=compCard(order),finC=finCard(S,tile,cur);
-  el.innerHTML=tabs+head+chart+techCard+msC+cmpCard+finC+insCard+instCard
+  const techCard=techRel(S,tile,up,dn,ac,mut),msC=msCard(S,order,up,dn,ac,mut),cmpCard=compCard(order),finC=finCard(S,tile,cur),evC=evCard(S),scC=scCard(S);
+  el.innerHTML=tabs+head+chart+techCard+msC+evC+scC+cmpCard+finC+insCard+instCard
     +`<section class="card c6"><h2>수익</h2><p class="sub">분기 매출·순이익·EPS</p>${earn}</section>`
     +`<div class="c6" style="display:flex;flex-direction:column;gap:14px;min-width:0"><section class="card"><h2>애널리스트 목표주가</h2><p class="sub">월가 평균 목표가와 현재가 비교</p>${an}</section>${riskCard}</div>`
     +newsCard+secCard+conCard
