@@ -834,6 +834,9 @@ def main():
     out = {"meta": {"updated": now, "warnings": warn}, "order": order, "stocks": stocks, "bench": bench}
     pathlib.Path("data").mkdir(exist_ok=True)
     p.write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    failed = [f"{x} 가격" for x in order if x not in fresh]
+    if "SPY" not in bench: failed.append("비교지수 SPY")
+    pathlib.Path("data/health_stocks.json").write_text(json.dumps({"run": now, "ok": not failed, "failed": failed}, ensure_ascii=False), encoding="utf-8")
     try:
         nd = save_history(fresh, datetime.datetime.now(KST).strftime("%Y-%m-%d"))
         print("history days:", nd)
