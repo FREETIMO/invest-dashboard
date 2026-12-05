@@ -74,6 +74,7 @@ main#v-stock{align-items:start}
   <span class="badge" id="badge">샘플 데이터</span>
 </div></nav>
 <main id="v-macro">
+  <section class="card c12" id="phase"></section>
   <section class="card c7"><h2>① 시장 열기 지표</h2><p class="sub">투자자예탁금·신용융자·VIX·하이일드 스프레드의 현재 수치와 평균 비교 (한국 지표 1년, 미국 지표 5년)</p><div id="heatbox"></div><div id="mk" class="row2"></div></section>
   <section class="card c5"><h2>② 미국 증시 밸류에이션</h2><h3 style="font-size:14px;margin:10px 0 2px">2-1 MM Bull &amp; Bear 지표</h3><p class="sub">MacroMicro US Bull and Bear Indicator · 월 1회 갱신</p><a class="lnk" href="https://en.macromicro.me/collections/34/us-stock-relative/142681/us-mm-bull-and-bear-indicator" target="_blank" rel="noopener">원본 차트 보기 ↗</a>
     <h3 style="font-size:14px;margin:18px 0 2px">2-2 지수 PER</h3><p class="sub">현재 PER · 금리와 비교 · 차트는 GuruFocus</p>
@@ -221,9 +222,67 @@ function idxTable(){
   const d=Object.values(X)[0];
   return `<h3 style="font-size:13px;margin:14px 0 4px">현재가 · 사상 최고점 대비</h3><table><tr><th>지수</th><th>현재가</th><th>사상 최고점 (종가)</th><th>최고점 대비</th></tr>${rows}</table><div class="sub" style="margin:6px 0 0">지수 자체의 종가 기준(야후 파이낸스, 가격지수라 배당 제외). 나스닥은 종합지수(^IXIC) 기준이며, 위 PER 표의 “나스닥 100”(QQQ)과는 다른 지수입니다. 기준일 ${d.d}. 장중 최고가가 아니라 종가 최고치라 다른 사이트와 조금 다를 수 있고, 하루 1~3회 갱신됩니다.</div>`}
 function chg(a,b){const d=(a-b)/b*100;return `<span class="${d>=0?'up':'dn'}">${d>=0?'▲':'▼'} ${Math.abs(d).toFixed(2)}%</span>`}
+
+// ===== 경기·물가·유동성 신호 요약 (규칙 기반; 기준값은 아래 PH 설정에서 조정) =====
+const PH={
+  spread:{warn:0,note:0.5},           // 10Y−3M 금리차(%p): warn 미만 = 역전, note 미만 = 평탄
+  unemp:{warn:0.5,note:0.3},          // 실업률 3개월 평균이 12개월 내 저점보다 이만큼(%p) 높으면
+  payroll:{warn:0,note:75},           // 비농업 고용 3개월 평균 증감(천명)
+  hy:{warn:5,note:4},                 // 하이일드 스프레드(%p)
+  vix:{warn:30,note:20},              // VIX
+  cpi:{warn:4,note:3},                // CPI 전년 대비(%)
+  pce:{warn:3,note:2.5},              // 근원 PCE 전년 대비(%)
+  real:{warn:2,note:1},               // 10년 실질금리(%)
+  m2:{warn:0,note:2},                 // M2 전년 대비(%): 낮을수록 위험
+  fedMove:0.25                        // 정책금리 6개월 변화 기준(%p)
+};
+function phaseCard(up,dn,ac,mut){
+  const D=DATA||{},E=D.econ||[],M=D.market||[],S=[];
+  const eI=re=>E.find(x=>re.test(x.t)&&x.h&&x.h.v&&x.h.v.length),last=a=>a[a.length-1];
+  const mI=re=>M.find(x=>re.test(x.name)),mv=m=>m?(m.cur!=null?m.cur:null):null;
+  const add=(g,n,val,txt,lvl,rule,desc)=>S.push({g,n,val,txt,lvl,rule,desc});   // lvl: 2=경고 1=주의 0=양호
+  // 경기
+  const sp=D.yh&&D.yh.spread&&D.yh.spread.v&&D.yh.spread.v.length?last(D.yh.spread.v):null;
+  if(sp!=null)add("경기","장단기 금리차 (10Y−3M)",sp,(sp>=0?"+":"")+sp.toFixed(2)+"%p",sp<PH.spread.warn?2:sp<PH.spread.note?1:0,`${PH.spread.warn}%p 미만 = 역전(경고), ${PH.spread.note}%p 미만 = 평탄(주의)`,"역전은 과거 침체 앞에 자주 나타났습니다");
+  const u=eI(/실업률/);
+  if(u&&u.h.v.length>=15){const v=u.h.v,m3=i=>(v[i]+v[i-1]+v[i-2])/3,cur=m3(v.length-1);let lo=1e9;for(let i=Math.max(2,v.length-13);i<v.length-1;i++)lo=Math.min(lo,m3(i));const g=cur-lo;
+    add("경기","실업률 상승폭",g,(g>=0?"+":"")+g.toFixed(2)+"%p",g>=PH.unemp.warn?2:g>=PH.unemp.note?1:0,`3개월 평균이 12개월 내 저점보다 ${PH.unemp.warn}%p↑ = 경고, ${PH.unemp.note}%p↑ = 주의`,"빠르게 오르면 침체 초입 신호(샴 룰과 비슷한 방식)")}
+  const pr=eI(/비농업/);
+  if(pr&&pr.h.v.length>=3){const v=pr.h.v.slice(-3),a=v.reduce((x,y)=>x+y,0)/3;
+    add("경기","고용 증가 (3개월 평균)",a,(a>=0?"+":"")+fmN(a,0)+"천명",a<PH.payroll.warn?2:a<PH.payroll.note?1:0,`${PH.payroll.warn}천명 미만 = 감소(경고), ${PH.payroll.note}천명 미만 = 둔화(주의)`,"일자리 증가세가 꺾이는지 확인")}
+  const hy=mv(mI(/하이일드/));
+  if(hy!=null)add("경기","하이일드 스프레드",hy,hy.toFixed(2)+"%p",hy>=PH.hy.warn?2:hy>=PH.hy.note?1:0,`${PH.hy.warn}%p↑ = 경고, ${PH.hy.note}%p↑ = 주의`,"신용시장이 위험을 얼마나 두려워하는지");
+  const vx=mv(mI(/VIX/));
+  if(vx!=null)add("경기","VIX (공포지수)",vx,vx.toFixed(1),vx>=PH.vix.warn?2:vx>=PH.vix.note?1:0,`${PH.vix.warn}↑ = 경고, ${PH.vix.note}↑ = 주의`,"주식시장의 불안 수준");
+  // 물가·긴축
+  const cp=eI(/CPI/);if(cp){const x=last(cp.h.v);add("물가·긴축","CPI (전년 대비)",x,x.toFixed(1)+"%",x>=PH.cpi.warn?2:x>=PH.cpi.note?1:0,`${PH.cpi.warn}%↑ = 경고, ${PH.cpi.note}%↑ = 주의`,"소비자 물가 상승률")}
+  const pc=eI(/PCE/);if(pc){const x=last(pc.h.v);add("물가·긴축","근원 PCE (전년 대비)",x,x.toFixed(1)+"%",x>=PH.pce.warn?2:x>=PH.pce.note?1:0,`${PH.pce.warn}%↑ = 경고, ${PH.pce.note}%↑ = 주의`,"연준이 가장 중시하는 물가 지표(목표 2%)")}
+  const rr=eI(/실질금리/);if(rr){const x=last(rr.h.v);add("물가·긴축","10년 실질금리",x,x.toFixed(2)+"%",x>=PH.real.warn?2:x>=PH.real.note?1:0,`${PH.real.warn}%↑ = 경고(긴축적), ${PH.real.note}%↑ = 주의`,"높을수록 성장주·금·비트코인에 부담")}
+  let fm=null;const ff=eI(/연준 기준금리/);
+  if(ff&&ff.h.v.length>=2){const v=ff.h.v,d=ff.h.d,t0=new Date(Date.parse(d[d.length-1])-182*864e5).toISOString().slice(0,10);let b=null;for(let i=0;i<d.length;i++)if(d[i]<=t0)b=v[i];if(b==null)b=v[0];fm=last(v)-b;
+    add("물가·긴축","연준 정책금리 방향 (6개월)",fm,(fm>=0?"+":"")+fm.toFixed(2)+"%p",fm>=PH.fedMove?2:fm<=-PH.fedMove?0:1,`${PH.fedMove}%p 이상 인상 = 긴축 중(경고), 인하 = 완화(양호), 그 사이 = 동결(주의 아님)`,"금리를 올리는 중인지 내리는 중인지")}
+  // 유동성
+  const m2=eI(/M2/);if(m2){const x=last(m2.h.v);add("유동성","M2 통화량 (전년 대비)",x,(x>=0?"+":"")+x.toFixed(1)+"%",x<PH.m2.warn?2:x<PH.m2.note?1:0,`${PH.m2.warn}% 미만 = 수축(경고), ${PH.m2.note}% 미만 = 정체(주의)`,"시중 돈이 늘고 있는지")}
+  const head=`<h2>경기·물가·유동성 신호 요약 <span class="sub" style="margin:0">정해 둔 기준에 지표가 몇 개 걸리는지 세는 규칙 기반 요약</span></h2>`;
+  if(S.length<3)return `<section class="card c12">${head}<div class="sub" style="margin-top:8px">데이터가 부족해 요약할 수 없습니다. (신호 ${S.length}개 수집됨 · 최소 3개 필요) 데이터를 갱신한 뒤 표시됩니다.</div></section>`;
+  const G=["경기","물가·긴축","유동성"],sc=g=>{const a=S.filter(x=>x.g===g);return a.length?{n:a.length,w:a.filter(x=>x.lvl===2).length,y:a.filter(x=>x.lvl===1).length,s:a.reduce((p,c)=>p+c.lvl,0)/(2*a.length)}:null};
+  const lab={"경기":s=>s>=.5?["침체 경고 높음",2]:s>=.3?["둔화 신호",1]:s>=.15?["혼조",1]:["확장 신호",0],"물가·긴축":s=>s>=.5?["긴축·물가 부담 큼",2]:s>=.3?["부담 있음",1]:["안정",0],"유동성":s=>s>=.5?["축소",2]:s>=.25?["정체",1]:["확대·양호",0]};
+  const col=l=>l===2?dn:l===1?"#d99a00":up;   // 경고=파랑(한국식 색상에서 아래=파랑) 대신 의미색 사용
+  const wc=l=>l===2?"#d9363e":l===1?"#d99a00":"#2f9e5b";
+  const chips=G.map(g=>{const x=sc(g);if(!x)return"";const [t,l]=lab[g](x.s);return `<div class="tile" style="border-left:4px solid ${wc(l)}"><div class="sub" style="margin:0">${g}</div><div class="big" style="font-size:18px">${t}</div><div class="sub" style="margin:0">경고 ${x.w} · 주의 ${x.y} · 양호 ${x.n-x.w-x.y} (총 ${x.n}개)</div></div>`}).join("");
+  const worst=S.filter(x=>x.lvl===2).map(x=>x.n+" "+x.txt),watch=S.filter(x=>x.lvl===1).map(x=>x.n+" "+x.txt);
+  const one=G.map(g=>{const x=sc(g);return x?g+" "+lab[g](x.s)[0]:""}).filter(Boolean).join(" · ");
+  const tr=S.map(x=>`<tr><td style="text-align:left"><span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${wc(x.lvl)};margin-right:6px"></span>${x.g}</td><td style="text-align:left"><b>${esc(x.n)}</b><div class="sub" style="margin:0">${esc(x.desc)}</div></td><td><b>${esc(x.txt)}</b></td><td><b style="color:${wc(x.lvl)}">${["양호","주의","경고"][x.lvl]}</b></td><td class="sub" style="margin:0;text-align:left">${esc(x.rule)}</td></tr>`).join("");
+  return `<section class="card c12">${head}<div style="font-size:15px;margin:8px 0 10px"><b>${esc(one)}</b></div><div class="stats" style="margin-top:0">${chips}</div>
+  ${worst.length?`<div class="sub" style="margin:10px 0 0"><b style="color:#d9363e">경고</b>: ${worst.map(esc).join(" · ")}</div>`:""}${watch.length?`<div class="sub" style="margin:4px 0 0"><b style="color:#d99a00">주의</b>: ${watch.map(esc).join(" · ")}</div>`:""}
+  <div class="scroll"><table><tr><th style="text-align:left">구분</th><th style="text-align:left">지표</th><th>현재</th><th>상태</th><th style="text-align:left">기준</th></tr>${tr}</table></div>
+  <div class="sub" style="margin:10px 0 0">이 요약은 제가 정한 임계값에 현재 값이 해당하는지를 세는 규칙이며(코드 상단 <code>PH</code> 설정에서 숫자만 바꿔 조정 가능), 경제 전문가의 판단이나 예측이 아닙니다. 지표마다 발표 시차가 있고(고용·물가는 한 달 전 값), 전례 없는 충격은 규칙이 잡지 못합니다. 투자 판단에는 참고용으로만 쓰세요.</div></section>`;
+}
+
 function render(){
   HV.length=0;
   const up=C("--up"),dn=C("--dn"),ac=C("--ac"),mut=C("--mut"),bd=C("--bd"),tx=C("--tx");
+  try{$("phase").innerHTML=phaseCard(up,dn,ac,mut)}catch(e){$("phase").innerHTML=""}
   // 0
   const H=DATA.heat;
   const hhH=H&&H.dates?hv(H.dates,H.series,i=>i/(H.series.length-1)*400,v=>85-v*.8,v=>v.toFixed(0)+"점",90,mut,ac):["",""];
@@ -488,6 +547,111 @@ function msCard(S,order,up,dn,ac,mut){
 }
 
 
+// ===== 변동성·낙폭 =====
+function volCard(S,tile,up,dn,ac,mut){
+  const D=S.px.d,V=S.px.v,n=V.length,head=`<h2>변동성·낙폭 <span class="sub" style="margin:0">얼마나 흔들리고, 빠지면 얼마나 걸려 회복했나</span></h2>`;
+  if(n<30)return `<section class="card c12">${head}<div class="sub" style="margin-top:8px">상장 후 데이터가 짧아(${n}일) 계산하지 않습니다.</div></section>`;
+  const i1=cutIdx(D,12),R=[];
+  for(let i=Math.max(1,i1);i<n;i++)if(Date.parse(D[i])-Date.parse(D[i-1])<=5*864e5)R.push({d:D[i],r:V[i]/V[i-1]-1});
+  const sd_=a=>{if(a.length<5)return null;const m=a.reduce((x,y)=>x+y,0)/a.length;return Math.sqrt(a.reduce((x,y)=>x+(y-m)*(y-m),0)/(a.length-1))};
+  const v20=sd_(R.slice(-20).map(x=>x.r)),v1=sd_(R.map(x=>x.r)),ann=x=>x==null?"-":(x*Math.sqrt(252)*100).toFixed(0)+"%";
+  const worst=R.length?R.reduce((a,b)=>b.r<a.r?b:a):null,best=R.length?R.reduce((a,b)=>b.r>a.r?b:a):null,big=R.filter(x=>x.r<=-.05).length;
+  // 낙폭
+  let pk=0,mdd=0,mp=0,mt=0;const dd=[],eps=[];let ep=null;
+  for(let i=0;i<n;i++){
+    if(V[i]>=V[pk]){if(ep){ep.rec=D[i];eps.push(ep);ep=null}pk=i}
+    const g=V[i]/V[pk]-1;dd.push(g);
+    if(g<mdd){mdd=g;mp=pk;mt=i}
+    if(g<=-.2){if(!ep)ep={pk:D[pk],tr:D[i],dd:g,rec:null,pkI:pk};else if(g<ep.dd){ep.dd=g;ep.tr=D[i]}}
+  }
+  if(ep)eps.push(ep);
+  const cur=dd[n-1],need=cur<0?(1/(1+cur)-1)*100:0,pct=x=>`<b class="${x>=0?'up':'dn'}">${x>=0?"+":""}${(x*100).toFixed(1)}%</b>`;
+  const mo=(a,b)=>{const m=(Date.parse(b)-Date.parse(a))/864e5/30.4;return m<1.5?Math.round(m*30.4)+"일":m.toFixed(1)+"개월"};
+  const tiles=`<div class="stats">${tile("최근 20일 변동성 (연환산)",ann(v20))}${tile("최근 1년 변동성 (연환산)",ann(v1))}${tile("1년 최악의 하루",worst?pct(worst.r)+` <span class="sub" style="margin:0">${sd(worst.d)}</span>`:"-")}${tile("1년 최고의 하루",best?pct(best.r)+` <span class="sub" style="margin:0">${sd(best.d)}</span>`:"-")}${tile("하루 −5% 이상 하락 (1년)",big+"일")}${tile("전체 기간 최대 낙폭",pct(mdd)+` <span class="sub" style="margin:0">${sd(D[mp])} → ${sd(D[mt])}</span>`)}${tile("고점 대비 현재",pct(cur))}${tile("본전까지 필요한 상승",need>0?`<b class="up">+${need.toFixed(0)}%</b>`:"고점")}</div>`;
+  // 낙폭 차트
+  const W=Math.max(300,Math.min(1210,($("v-stock").clientWidth||640)-68)),H=140,PL=6,PR=44,PT=8,PB=20,mn=Math.min(mdd,-.05),t0=Date.parse(D[0]),t1=Date.parse(D[n-1]);
+  const X=k=>PL+(Date.parse(D[k])-t0)/((t1-t0)||1)*(W-PL-PR),Y=a=>PT+(a/mn)*(H-PT-PB),bd=C("--bd");
+  const hh=hv(D,dd,X,Y,x=>(x*100).toFixed(1)+"%",H,mut,ac);
+  const area=`${X(0).toFixed(1)},${Y(0)} ${dd.map((a,k)=>X(k).toFixed(1)+","+Y(a).toFixed(1)).join(" ")} ${X(n-1).toFixed(1)},${Y(0)}`;
+  const chart=`<div class="sub" style="margin:14px 0 2px"><b style="color:var(--tx)">고점 대비 낙폭 추이</b> (0% = 신고가, 아래로 갈수록 많이 빠진 상태) · 마우스를 올리면 값이 보입니다</div><svg viewBox="0 0 ${W} ${H}"${hh[0]} style="cursor:crosshair;touch-action:pan-y"><line x1="${PL}" x2="${W-PR}" y1="${Y(0)}" y2="${Y(0)}" stroke="${mut}" stroke-width=".8"/><line x1="${PL}" x2="${W-PR}" y1="${Y(-.2)<H-PB?Y(-.2):-9}" y2="${Y(-.2)<H-PB?Y(-.2):-9}" stroke="${bd}" stroke-dasharray="3 3"/><text x="${W-PR+5}" y="${Y(0)+4}" font-size="11" fill="${mut}">0%</text><text x="${W-PR+5}" y="${Y(mn)+4}" font-size="11" fill="${mut}">${(mn*100).toFixed(0)}%</text><polygon points="${area}" fill="${dn}" opacity=".22"/><polyline fill="none" stroke="${dn}" stroke-width="1.5" points="${dd.map((a,k)=>X(k).toFixed(1)+","+Y(a).toFixed(1)).join(" ")}"/><text x="${PL}" y="${H-5}" font-size="11" fill="${mut}">${sd(D[0])}</text><text x="${W-PR}" y="${H-5}" font-size="11" text-anchor="end" fill="${mut}">${sd(D[n-1])}</text>${hh[1]}</svg>`;
+  const et=eps.length?`<div class="sub" style="margin:14px 0 2px"><b style="color:var(--tx)">−20% 이상 빠진 구간</b> (직전 고점 → 최저점 → 고점 회복)</div><div class="scroll"><table><tr><th>고점</th><th>최저점</th><th>낙폭</th><th>고점→저점</th><th>저점→회복</th><th>회복일</th></tr>${eps.slice(-6).reverse().map(e=>`<tr><td>${sd(e.pk)}</td><td>${sd(e.tr)}</td><td>${pct(e.dd)}</td><td>${mo(e.pk,e.tr)}</td><td>${e.rec?mo(e.tr,e.rec):'<span class="sub" style="margin:0">아직 회복 못 함</span>'}</td><td>${e.rec?sd(e.rec):"-"}</td></tr>`).join("")}</table></div>`:`<div class="sub" style="margin:14px 0 0">데이터 구간에서 고점 대비 −20% 이상 빠진 적이 없습니다.</div>`;
+  return `<section class="card c12">${head}<div class="sub" style="margin:2px 0 0">연환산 변동성 = 일간 등락의 표준편차 × √252. 수치가 클수록 하루하루 크게 흔들린다는 뜻입니다. 낙폭은 가격 데이터 전체 구간 기준입니다(오래된 구간은 주 단위·월 단위 종가라 실제 최저점보다 덜 깊게 보일 수 있습니다).</div>${tiles}${chart}${et}<div class="sub" style="margin:10px 0 0">과거 낙폭과 회복 기간은 미래를 보장하지 않습니다. 상장한 지 오래되지 않은 종목은 겪은 하락 구간이 적어 위험이 과소평가되기 쉽습니다.</div></section>`;
+}
+
+// ===== 오늘 바뀐 것 (관심종목 전체 요약) =====
+function chgCard(order){
+  const head=`<h2>오늘 바뀐 것 <span class="sub" style="margin:0">관심종목 전체에서 눈에 띄는 변화만 모음 · 이름을 누르면 해당 종목으로 이동</span></h2>`;
+  const items=[],H=(HIST&&HIST.days)||[];
+  const pc=x=>(x>=0?"+":"")+x.toFixed(1)+"%";
+  order.forEach(sym=>{
+    const S=STK.stocks[sym];if(!S||!S.px||S.px.v.length<3)return;const V=S.px.v,D=S.px.d,n=V.length,I=S.info||{},sy=(!I.cur||I.cur==="USD")?"$":I.cur+" ";
+    const add=(k,t,lv)=>items.push({sym,k,t,lv});
+    const dr=(V[n-1]/V[n-2]-1)*100;if(Math.abs(dr)>=5)add("가격",`종가 ${pc(dr)} (전일 대비)`,Math.abs(dr)>=10?2:1);
+    if(n>60){const i1=cutIdx(D,12);let hi=-1e18,lo=1e18;for(let i=i1;i<n-1;i++){hi=Math.max(hi,V[i]);lo=Math.min(lo,V[i])}
+      if(V[n-1]>hi)add("가격","52주 신고가 경신",1);else if(V[n-1]<lo)add("가격","52주 신저가 경신",2)}
+    const vr=S.avgvol?S.vol/S.avgvol:null;if(vr&&vr>=2)add("거래량",`거래량 20일 평균의 ${vr.toFixed(1)}배`,vr>=3?2:1);
+    const h=H.filter(x=>x.s&&x.s[sym]);
+    if(h.length>=2){const a=h[h.length-2].s[sym],b=h[h.length-1].s[sym],dd=`(${sd(h[h.length-2].d)} → ${sd(h[h.length-1].d)})`;
+      if(a.pt_mean&&b.pt_mean&&Math.abs(b.pt_mean/a.pt_mean-1)>=.01)add("목표가",`평균 목표가 ${sy}${fmN(a.pt_mean)} → ${sy}${fmN(b.pt_mean)} (${pc((b.pt_mean/a.pt_mean-1)*100)}) ${dd}`,1);
+      if(a.rec_buy!=null&&b.rec_buy!=null&&a.rec_buy!==b.rec_buy)add("의견",`매수 의견 ${a.rec_buy}명 → ${b.rec_buy}명 ${dd}`,1);
+      if(a.rev_0y&&b.rev_0y&&Math.abs(b.rev_0y/a.rev_0y-1)>=.01)add("추정치",`올해 매출 예상 ${pc((b.rev_0y/a.rev_0y-1)*100)} ${dd}`,1);
+      if(a.short!=null&&b.short!=null&&Math.abs(b.short-a.short)>=1)add("공매도",`공매도 비율 ${a.short.toFixed(1)}% → ${b.short.toFixed(1)}% ${dd}`,1)}
+    const lim=new Date(Date.parse(S.asof||D[n-1])-3*864e5).toISOString().slice(0,10);
+    ((S.filings&&S.filings.ev)||[]).filter(e=>e.d>=lim&&e.k!=="거래량").slice(-2).forEach(e=>add("공시",`${e.k} · ${e.ti||""}`.slice(0,90),e.k==="발행"?2:1));
+    if(S.next_earn){const dl=Math.round((Date.parse(S.next_earn)-Date.parse(new Date().toISOString().slice(0,10)))/864e5);if(dl>=0&&dl<=7)add("일정",`실적 발표 ${dl===0?"오늘":"D-"+dl} (${sd(S.next_earn)})`,1)}
+  });
+  const hs=H.length;
+  if(!items.length)return `<section class="card c12">${head}<div class="sub" style="margin-top:8px">눈에 띄는 변화가 없습니다. (기준: 종가 ±5%, 52주 신고가·신저가, 거래량 2배, 목표가·매출 예상 1% 변동, 매수 의견·공매도 변화, 최근 3일 공시, 7일 이내 실적)${hs<2?" 목표가·의견 변화는 스냅샷이 2일 이상 쌓이면 표시됩니다.":""}</div></section>`;
+  items.sort((a,b)=>b.lv-a.lv);
+  const col={2:"#d9363e",1:"#d99a00"};
+  return `<section class="card c12">${head}<div class="lst" style="margin-top:6px">${items.slice(0,14).map(x=>`<div><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${col[x.lv]};margin-right:6px"></span><a href="#" onclick="pickStock('${esc(x.sym)}');return false" style="font-weight:700;color:var(--ac)">${esc(x.sym)}</a> <span class="tg">${x.k}</span> ${esc(x.t)}</div>`).join("")}</div>
+  ${items.length>14?`<div class="sub" style="margin:6px 0 0">외 ${items.length-14}건 (중요도 순으로 상위 14건만 표시)</div>`:""}<div class="sub" style="margin:8px 0 0">${hs<2?"목표가·의견·추정치·공매도 변화는 스냅샷이 2일 이상 쌓이면 표시됩니다. ":""}붉은 점은 크게 움직인 항목입니다. 기준: 종가 ±5%, 52주 신고가·신저가, 거래량 2배, 목표가·매출 예상 1% 변동, 최근 3일 공시, 7일 이내 실적.</div></section>`;
+}
+
+// ===== 내 포트폴리오 (브라우저에만 저장) =====
+let PF=null;
+function pfLoad(){if(PF)return PF;try{PF=JSON.parse(localStorage.getItem("pf_v1")||"{}")||{}}catch(e){PF={}}return PF}
+function pfSave(){try{localStorage.setItem("pf_v1",JSON.stringify(PF))}catch(e){}}
+function pfNum(id){const e=document.getElementById(id);if(!e||e.value==="")return null;const x=parseFloat(e.value);return isFinite(x)?x:null}
+function pfUpd(){
+  const P=pfLoad(),order=(STK.order||Object.keys(STK.stocks)).filter(k=>STK.stocks[k]),rows=[];
+  order.forEach(sym=>{const q=pfNum("pf-q-"+sym),a=pfNum("pf-a-"+sym),t=pfNum("pf-t-"+sym);P[sym]={q,a,t};
+    const S=STK.stocks[sym],last=S.px.v[S.px.v.length-1],cu=(S.info||{}).cur,usd=(!cu||cu==="USD");
+    const st=scLoad(sym,scDef(S)),sw=st.w.reduce((x,y)=>x+y,0),ev=sw>0?st.p.reduce((x,p,i)=>x+p*st.w[i]/sw,0):null;
+    rows.push({sym,q,a,t,last,usd,cu,val:q>0?q*last:0,cost:q>0&&a>0?q*a:null,er:ev?ev/last-1:null,bear:st.p[0]/last-1})});
+  pfSave();
+  const tot=rows.filter(r=>r.usd&&r.val>0).reduce((x,r)=>x+r.val,0),pc=x=>`<b class="${x>=0?'up':'dn'}">${x>=0?"+":""}${(x*100).toFixed(1)}%</b>`,usd=x=>"$"+fmN(x,0);
+  const fx=(typeof DATA!=="undefined"&&DATA&&DATA.fx_hist&&DATA.fx_hist.v&&DATA.fx_hist.v[0])?DATA.fx_hist.v[0][DATA.fx_hist.v[0].length-1]:null;
+  const krw=x=>{if(!fx)return"";const w=x*fx;return w>=1e8?` <span class="sub" style="margin:0">≈ ${(w/1e8).toFixed(2)}억원</span>`:` <span class="sub" style="margin:0">≈ ${Math.round(w/1e4).toLocaleString()}만원</span>`};
+  rows.forEach(r=>{const g=id=>document.getElementById(id);const w=tot>0&&r.usd&&r.val>0?r.val/tot:null;
+    g("pf-v-"+r.sym).innerHTML=r.val>0?(r.usd?usd(r.val):fmN(r.val,0)+" "+esc(r.cu||"")):"-";
+    g("pf-p-"+r.sym).innerHTML=r.cost?pc(r.val/r.cost-1)+` <span class="sub" style="margin:0">${r.usd?(r.val-r.cost>=0?"+":"−")+usd(Math.abs(r.val-r.cost)):""}</span>`:"-";
+    g("pf-w-"+r.sym).innerHTML=w!=null?(w*100).toFixed(1)+"%":"-";
+    g("pf-g-"+r.sym).innerHTML=(w!=null&&r.t!=null)?`<b class="${(w*100-r.t)>=0?'up':'dn'}">${(w*100-r.t>=0?"+":"")+(w*100-r.t).toFixed(1)}%p</b>`:"-";
+    g("pf-e-"+r.sym).innerHTML=r.er!=null?pc(r.er):"-"});
+  const H=rows.filter(r=>r.usd&&r.val>0),cost=H.filter(r=>r.cost).reduce((x,r)=>x+r.cost,0),vc=H.filter(r=>r.cost).reduce((x,r)=>x+r.val,0);
+  let h="";
+  if(tot>0){
+    const er=H.reduce((x,r)=>x+(r.er==null?0:r.val*r.er),0)/tot,bw=H.reduce((x,r)=>x+r.val*r.bear,0)/tot,top=H.slice().sort((a,b)=>b.val-a.val)[0];
+    h+=`<div class="stats"><div class="tile"><div class="sub" style="margin:0">총 평가금액 (USD 종목)</div><div class="big" style="font-size:20px">${usd(tot)}</div><div>${krw(tot)}</div></div><div class="tile"><div class="sub" style="margin:0">총 손익 (매수가 입력분)</div><div class="big" style="font-size:20px">${cost>0?pc(vc/cost-1):"-"}</div><div class="sub" style="margin:0">${cost>0?(vc-cost>=0?"+":"−")+usd(Math.abs(vc-cost)):""}</div></div><div class="tile"><div class="sub" style="margin:0">시나리오 기대수익 (가중)</div><div class="big" style="font-size:20px">${pc(er)}</div><div class="sub" style="margin:0">종목별 시나리오 계산기 값 기준</div></div><div class="tile"><div class="sub" style="margin:0">모두 약세 시나리오 시</div><div class="big" style="font-size:20px">${pc(bw)}</div><div class="sub" style="margin:0">${usd(tot*bw)}</div></div></div>`;
+    if(top&&top.val/tot>=.5)h+=`<div class="sub" style="margin:8px 0 0"><b style="color:#d9363e">집중도 주의</b>: ${esc(top.sym)} 한 종목이 ${(top.val/tot*100).toFixed(0)}%를 차지합니다. 관심종목이 같은 테마(우주)라면 서로 비슷하게 움직여 분산 효과가 작습니다(위 ‘매크로 민감도’의 종목 간 상관 참고).</div>`;
+    const tsum=rows.filter(r=>r.t!=null).reduce((x,r)=>x+r.t,0);if(rows.some(r=>r.t!=null)&&Math.abs(tsum-100)>0.5)h+=`<div class="sub" style="margin:6px 0 0">목표 비중 합계가 ${tsum.toFixed(0)}%입니다.</div>`;
+    if(rows.some(r=>!r.usd&&r.val>0))h+=`<div class="sub" style="margin:6px 0 0">USD가 아닌 종목은 합계에서 제외했습니다.</div>`;
+  }else h=`<div class="sub">수량을 입력하면 평가금액·손익·비중이 계산됩니다.</div>`;
+  document.getElementById("pf-sum").innerHTML=h;
+}
+function pfCard(order){
+  const P=pfLoad(),inp=(id,v,w,st)=>`<input id="${id}" type="number" step="${st}" min="0" value="${v==null?"":v}" oninput="pfUpd()" style="width:${w}px;padding:5px 7px;border:1px solid var(--bd);border-radius:6px;background:var(--cd,transparent);color:var(--tx);font:inherit">`;
+  const has=order.some(k=>P[k]&&P[k].q>0);
+  const tr=order.map(k=>{const S=STK.stocks[k],cu=(S.info||{}).cur,last=S.px.v[S.px.v.length-1],p=P[k]||{};
+    return `<tr><td><b>${esc(k)}</b></td><td>${(!cu||cu==="USD")?"$":esc(cu)+" "}${fmN(last)}</td><td>${inp("pf-q-"+k,p.q,80,"any")}</td><td>${inp("pf-a-"+k,p.a,90,"any")}</td><td>${inp("pf-t-"+k,p.t,64,1)}</td><td id="pf-v-${esc(k)}">-</td><td id="pf-p-${esc(k)}">-</td><td id="pf-w-${esc(k)}">-</td><td id="pf-g-${esc(k)}">-</td><td id="pf-e-${esc(k)}">-</td></tr>`}).join("");
+  setTimeout(()=>{try{pfUpd()}catch(e){}},0);
+  return `<section class="card c12"><details ${has?"open":""}><summary style="cursor:pointer;font-weight:700;font-size:16px">내 포트폴리오 <span class="sub" style="margin:0;font-weight:400">수량·매수가를 입력하면 평가손익·비중·기대수익 계산 · 입력값은 이 브라우저에만 저장(서버로 전송 안 됨)</span></summary>
+  <div class="scroll"><table><tr><th>종목</th><th>현재가</th><th>수량(주)</th><th>평균 매수가</th><th>목표 비중(%)</th><th>평가금액</th><th>손익</th><th>현재 비중</th><th>목표 대비</th><th>시나리오 기대수익</th></tr>${tr}</table></div>
+  <div id="pf-sum" style="margin-top:10px"></div>
+  <div class="sub" style="margin:8px 0 0">시나리오 기대수익은 각 종목의 ‘시나리오 계산기’에 넣은 값(기본은 애널리스트 목표가)으로 계산하며, 확률과 목표가는 가정이므로 예측이 아닙니다. 평균 매수가는 종목 통화 기준이고 환율·세금·수수료는 반영하지 않습니다. 다른 기기나 브라우저에서는 값이 따로 저장됩니다.</div></details></section>`;
+}
+
 // ===== 추세: 날짜별 스냅샷(data/history.json) 누적 =====
 let hiSel="pt_mean";function setHi(k){hiSel=k;renderStock()}
 function hiCard(S,cur,up,dn,ac,mut){
@@ -740,8 +904,9 @@ function renderStock(){
   const instCard=`<section class="card c12"><h2>주요 기관 보유자 <span class="sub" style="margin:0">상위 5곳 · 13F 분기 보고 기준</span></h2>${instTable(S.inst)}<div class="sub" style="margin:8px 0 0">기관 전체 보유 비중 ${I.inst_pct!=null?"<b style='color:var(--tx)'>"+I.inst_pct.toFixed(1)+"%</b>":"-"}. 13F는 분기 종료 후 최대 45일 안에 제출되므로 실제와 최대 1~4개월 지연되며, 공매도·파생 포지션은 반영되지 않습니다. ‘직전 보고 대비’는 해당 기관이 직전 분기 보고보다 주식 수를 얼마나 늘리고(▲) 줄였는지(▼)입니다. 인덱스펀드(Vanguard·BlackRock 등)는 자동 매매라 변동 자체에 큰 의미를 두기 어렵습니다. 야후 파이낸스 값이라 누락·오류가 있을 수 있습니다.</div></section>`;
   const ph=(t,s)=>`<section class="card c12 ph"><h2>${t}</h2><p class="sub" style="margin:0">${s}</p></section>`;
   const w=(STK.meta&&STK.meta.warnings||[]).filter(x=>String(x).startsWith(curSym+":")||String(x).startsWith(curSym+" "));
-  const techCard=techRel(S,tile,up,dn,ac,mut),msC=msCard(S,order,up,dn,ac,mut),cmpCard=compCard(order),finC=finCard(S,tile,cur),evC=evCard(S),scC=scCard(S),hiC=hiCard(S,cur,up,dn,ac,mut);
-  el.innerHTML=tabs+head+chart+techCard+hiC+msC+evC+scC+cmpCard+finC+insCard+instCard
+  const techCard=techRel(S,tile,up,dn,ac,mut),msC=msCard(S,order,up,dn,ac,mut),cmpCard=compCard(order),finC=finCard(S,tile,cur),evC=evCard(S),scC=scCard(S),hiC=hiCard(S,cur,up,dn,ac,mut),volC=volCard(S,tile,up,dn,ac,mut);
+  let top="";try{top=chgCard(order)+pfCard(order)}catch(e){top=""}
+  el.innerHTML=top+tabs+head+chart+techCard+volC+hiC+msC+evC+scC+cmpCard+finC+insCard+instCard
     +`<section class="card c6"><h2>수익</h2><p class="sub">분기 매출·순이익·EPS</p>${earn}</section>`
     +`<div class="c6" style="display:flex;flex-direction:column;gap:14px;min-width:0"><section class="card"><h2>애널리스트 목표주가</h2><p class="sub">월가 평균 목표가와 현재가 비교</p>${an}</section>${riskCard}</div>`
     +newsCard+secCard+conCard
