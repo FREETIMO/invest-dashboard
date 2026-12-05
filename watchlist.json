@@ -35,6 +35,11 @@
       "gov_q": [
         "Anthropic"
       ]
+    },
+    {
+      "sym": "QQQ",
+      "name": "Invesco QQQ Trust",
+      "q": "\"QQQ ETF\" OR \"Invesco QQQ\""
     }
   ]
 }
