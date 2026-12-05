@@ -678,6 +678,51 @@ def get_gov(w, years=3):
 
 
 # ---------- 메인 ----------
+SNAP_KEYS = ("px", "pt_mean", "pt_low", "pt_high", "rec_buy", "rec_hold", "rec_sell", "rec_n",
+             "rev_0q", "rev_0y", "rev_1y", "short", "inst_pct", "ins_pct", "mcap", "cash", "debt")
+
+
+def make_snap(s):
+    """오늘 값 한 줄(야후가 과거 이력을 주지 않는 값들만). None은 생략."""
+    A, I, F = s.get("analyst") or {}, s.get("info") or {}, s.get("fin") or {}
+    pt, rec = A.get("pt") or {}, A.get("rec") or {}
+    rv = {r.get("p"): r.get("avg") for r in (s.get("rev_est") or [])}
+    buy = (rec.get("strongBuy") or 0) + (rec.get("buy") or 0) if rec else None
+    sell = (rec.get("sell") or 0) + (rec.get("strongSell") or 0) if rec else None
+    n = sum(rec.get(k) or 0 for k in ("strongBuy", "buy", "hold", "sell", "strongSell")) if rec else None
+    px = (s.get("px") or {}).get("v") or []
+    o = {"px": px[-1] if px else None, "pt_mean": pt.get("mean"), "pt_low": pt.get("low"), "pt_high": pt.get("high"),
+         "rec_buy": buy, "rec_hold": rec.get("hold") if rec else None, "rec_sell": sell, "rec_n": n,
+         "rev_0q": rv.get("0q"), "rev_0y": rv.get("0y"), "rev_1y": rv.get("+1y"),
+         "short": I.get("short"), "inst_pct": I.get("inst_pct"), "ins_pct": I.get("ins_pct"), "mcap": I.get("mcap"),
+         "cash": F.get("cash"), "debt": F.get("debt")}
+    return {k: v for k, v in o.items() if v is not None}
+
+
+def save_history(fresh, today, path="data/history.json"):
+    """날짜별 스냅샷 누적(같은 날짜는 덮어씀). fresh = {종목: 종목 데이터} (이번에 새로 수집된 것만)."""
+    hp = pathlib.Path(path)
+    hist = {"v": 1, "days": []}
+    if hp.exists():
+        try:
+            h = json.loads(hp.read_text(encoding="utf-8"))
+            if isinstance(h.get("days"), list):
+                hist = h
+        except Exception:
+            pass
+    snap = {sym: make_snap(s) for sym, s in fresh.items()}
+    snap = {k: v for k, v in snap.items() if v}
+    day_ = next((x for x in hist["days"] if x.get("d") == today), None)
+    if day_ is None:
+        day_ = {"d": today, "s": {}}
+        hist["days"].append(day_)
+    day_["s"].update(snap)                                   # 실패한 종목은 그날 값이 비어 있음
+    hist["days"].sort(key=lambda x: x["d"])
+    hp.parent.mkdir(exist_ok=True)
+    hp.write_text(json.dumps(hist, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    return len(hist["days"])
+
+
 def main():
     import yfinance as yf
     warn = []
@@ -692,7 +737,7 @@ def main():
         except Exception:
             pass
 
-    stocks, order = {}, []
+    stocks, order, fresh = {}, [], {}
     for w in wl:
         sym = w["sym"].strip()
         order.append(sym)
@@ -769,6 +814,7 @@ def main():
         s["risk"] = build_risk(s)
 
         stocks[sym] = s
+        fresh[sym] = s
         time.sleep(2)
 
     # 비교 기준 지수·ETF(상대강도 차트용): S&P 500, 우주 ETF
@@ -788,6 +834,13 @@ def main():
     out = {"meta": {"updated": now, "warnings": warn}, "order": order, "stocks": stocks, "bench": bench}
     pathlib.Path("data").mkdir(exist_ok=True)
     p.write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    try:
+        nd = save_history(fresh, datetime.datetime.now(KST).strftime("%Y-%m-%d"))
+        print("history days:", nd)
+    except Exception as e:
+        warn.append(f"스냅샷 누적 실패: {e}")
+        out["meta"]["warnings"] = warn
+        p.write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     print("saved", now, list(stocks), warn)
 
 
