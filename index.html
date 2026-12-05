@@ -107,6 +107,36 @@ const $=id=>document.getElementById(id);
 const C=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 function line(vals,w,h,col,min,max){min=min??Math.min(...vals);max=max??Math.max(...vals);const p=vals.map((v,i)=>[i/(vals.length-1)*w,h-(v-min)/(max-min||1)*h]);return p.map(a=>a.join(",")).join(" ")}
 function spark(v,col){return `<svg viewBox="0 0 200 50" preserveAspectRatio="none"><polyline fill="none" stroke="${col}" stroke-width="2" points="${line(v,200,46,col)}"/></svg>`}
+/* ===== 작은 차트 공통 호버(날짜·값) ===== */
+const HV=[];
+function hv(d,v,xf,yf,f,H,mut,ac){
+  if(!d||!v||d.length!==v.length||!v.length)return["",""];
+  const i=HV.push({d,v,xs:v.map((_,k)=>xf(k)),ys:v.map(a=>yf(a)),f})-1;
+  return[` data-hv="${i}"`,`<line class="hvl" y1="0" y2="${H}" stroke="${mut}" stroke-dasharray="2" stroke-width=".8" pointer-events="none" visibility="hidden"/><circle class="hvd" r="3" fill="${ac}" stroke="var(--card)" stroke-width="1" pointer-events="none" visibility="hidden"/>`];
+}
+(function(){
+  const tip=document.createElement("div");
+  tip.style.cssText="position:fixed;pointer-events:none;z-index:60;background:var(--card);color:var(--tx);border:1px solid var(--bd);border-radius:8px;padding:4px 9px;font-size:12px;display:none;box-shadow:0 2px 10px rgba(0,0,0,.25);white-space:nowrap";
+  document.body.appendChild(tip);
+  let cur=null;
+  const off=()=>{if(cur){cur.querySelectorAll(".hvl,.hvd").forEach(e=>e.setAttribute("visibility","hidden"));cur=null}tip.style.display="none"};
+  document.addEventListener("pointermove",e=>{
+    const sv=e.target.closest&&e.target.closest("svg[data-hv]");
+    if(!sv){off();return}
+    const c=HV[+sv.dataset.hv];if(!c){off();return}
+    if(cur&&cur!==sv)off();cur=sv;
+    const r=sv.getBoundingClientRect(),px=(e.clientX-r.left)/r.width*sv.viewBox.baseVal.width;
+    let lo=0,hi=c.xs.length-1;while(lo<hi){const m=(lo+hi)>>1;if(c.xs[m]<px)lo=m+1;else hi=m}
+    if(lo>0&&Math.abs(c.xs[lo-1]-px)<=Math.abs(c.xs[lo]-px))lo--;
+    const L=sv.querySelector(".hvl"),D=sv.querySelector(".hvd");
+    if(L){L.setAttribute("x1",c.xs[lo]);L.setAttribute("x2",c.xs[lo]);L.setAttribute("visibility","visible")}
+    if(D&&sv.getAttribute("preserveAspectRatio")!=="none"){D.setAttribute("cx",c.xs[lo]);D.setAttribute("cy",c.ys[lo]);D.setAttribute("visibility","visible")}
+    tip.innerHTML=`<b>${c.d[lo]}</b> · ${c.f(c.v[lo])}`;tip.style.display="block";
+    const tw=tip.offsetWidth;let tx=e.clientX+12;if(tx+tw>innerWidth-8)tx=e.clientX-tw-12;
+    tip.style.left=tx+"px";tip.style.top=Math.max(4,e.clientY-36)+"px";
+  });
+  document.addEventListener("scroll",off,true);
+})();
 function fxShort(f,ac,up,dn,mut){
   const s=f[2],d=f[3]||[],n=s.length,W=200,H=60,P=6;
   let hi=0,lo=0;s.forEach((v,i)=>{if(v>s[hi])hi=i;if(v<s[lo])lo=i});
@@ -129,10 +159,10 @@ function fxRow(label,dates,vals,up,dn,ac,mut){
   const fm=v=>v.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});
   const dt=k=>dates[k].slice(2).replace(/-/g,".");
   const pts=vals.map((v,k)=>x(k).toFixed(1)+","+y(v).toFixed(1)).join(" ");
-  const d=(vals[n-1]/vals[0]-1)*100;
+  const d=(vals[n-1]/vals[0]-1)*100,hh=hv(dates,vals,x,y,fm,H,mut,ac);
   const hl=(k,c)=>`<line x1="0" x2="${W}" y1="${y(vals[k])}" y2="${y(vals[k])}" stroke="${c}" stroke-dasharray="2 3" stroke-width=".7" opacity=".7"/>`;
   return `<div style="margin-top:10px;padding-top:8px;border-top:1px solid var(--bd)"><div style="font-size:12px"><b>${label}</b> <span class="sub" style="margin:0">${dt(0)} ~ ${dt(n-1)} · 시작 대비</span> <b class="${d>=0?'up':'dn'}">${d>=0?'▲':'▼'} ${Math.abs(d).toFixed(1)}%</b></div>
-    <svg viewBox="0 0 ${W} ${H}">${hl(hi,up)}${hl(lo,dn)}<polyline fill="none" stroke="${ac}" stroke-width="1.4" points="${pts}"/><circle cx="${x(hi)}" cy="${y(vals[hi])}" r="2.4" fill="${up}"/><circle cx="${x(lo)}" cy="${y(vals[lo])}" r="2.4" fill="${dn}"/></svg>
+    <svg viewBox="0 0 ${W} ${H}"${hh[0]}>${hl(hi,up)}${hl(lo,dn)}<polyline fill="none" stroke="${ac}" stroke-width="1.4" points="${pts}"/><circle cx="${x(hi)}" cy="${y(vals[hi])}" r="2.4" fill="${up}"/><circle cx="${x(lo)}" cy="${y(vals[lo])}" r="2.4" fill="${dn}"/>${hh[1]}</svg>
     <div style="font-size:12px;display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap"><span class="up">▲ 고점 ${fm(vals[hi])} (${dt(hi)})</span><span class="dn">▼ 저점 ${fm(vals[lo])} (${dt(lo)})</span></div></div>`;
 }
 function fxCard(f,idx,ac,up,dn,mut){
@@ -151,11 +181,11 @@ function rateRow(h,mult,nd,unit,zero,up,dn,ac,mut,lab){
   const fd=a=>(a>=0?"+":"-")+(unit==="%"?Math.abs(a).toFixed(nd)+"%p":Math.abs(a).toFixed(0)+unit);
   const dt=k=>d[k].slice(2).replace(/-/g,".");
   const pts=v.map((a,k)=>x(k).toFixed(1)+","+y(a).toFixed(1)).join(" ");
-  const ch=v[n-1]-v[0];
+  const ch=v[n-1]-v[0],hh=hv(d,v,x,y,fv,H,mut,ac);
   const hl=(k,c)=>`<line x1="0" x2="${W}" y1="${y(v[k])}" y2="${y(v[k])}" stroke="${c}" stroke-dasharray="2 3" stroke-width=".7" opacity=".7"/>`;
   const z=zero?`<line x1="0" x2="${W}" y1="${y(0)}" y2="${y(0)}" stroke="${mut}" stroke-width=".9"/><text x="2" y="${y(0)-2}" font-size="6" fill="${mut}">0</text>`:"";
   return `<div style="margin-top:8px;padding-top:6px;border-top:1px solid var(--bd)"><div style="font-size:12px"><b>${lab||((t1-t0)/864e5>=330?"1년":"가용 구간")}</b> <span class="sub" style="margin:0">${dt(0)} ~ ${dt(n-1)} · 시작 대비</span> <b class="${ch>=0?'up':'dn'}">${fd(ch)}</b></div>
-    <svg viewBox="0 0 ${W} ${H}">${z}${hl(hi,up)}${hl(lo,dn)}<polyline fill="none" stroke="${ac}" stroke-width="1.4" points="${pts}"/><circle cx="${x(hi)}" cy="${y(v[hi])}" r="2.4" fill="${up}"/><circle cx="${x(lo)}" cy="${y(v[lo])}" r="2.4" fill="${dn}"/></svg>
+    <svg viewBox="0 0 ${W} ${H}"${hh[0]}>${z}${hl(hi,up)}${hl(lo,dn)}<polyline fill="none" stroke="${ac}" stroke-width="1.4" points="${pts}"/><circle cx="${x(hi)}" cy="${y(v[hi])}" r="2.4" fill="${up}"/><circle cx="${x(lo)}" cy="${y(v[lo])}" r="2.4" fill="${dn}"/>${hh[1]}</svg>
     <div style="font-size:12px;display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap"><span class="up">▲ 고점 ${fv(v[hi])} (${dt(hi)})</span><span class="dn">▼ 저점 ${fv(v[lo])} (${dt(lo)})</span></div>
     ${zero?`<div class="sub" style="margin:2px 0 0">${zero}</div>`:""}</div>`;
 }
@@ -190,21 +220,23 @@ function idxTable(){
   return `<h3 style="font-size:13px;margin:14px 0 4px">현재가 · 사상 최고점 대비</h3><table><tr><th>지수</th><th>현재가</th><th>사상 최고점 (종가)</th><th>최고점 대비</th></tr>${rows}</table><div class="sub" style="margin:6px 0 0">지수 자체의 종가 기준(야후 파이낸스, 가격지수라 배당 제외). 나스닥은 종합지수(^IXIC) 기준이며, 위 PER 표의 “나스닥 100”(QQQ)과는 다른 지수입니다. 기준일 ${d.d}. 장중 최고가가 아니라 종가 최고치라 다른 사이트와 조금 다를 수 있고, 하루 1~3회 갱신됩니다.</div>`}
 function chg(a,b){const d=(a-b)/b*100;return `<span class="${d>=0?'up':'dn'}">${d>=0?'▲':'▼'} ${Math.abs(d).toFixed(2)}%</span>`}
 function render(){
+  HV.length=0;
   const up=C("--up"),dn=C("--dn"),ac=C("--ac"),mut=C("--mut"),bd=C("--bd"),tx=C("--tx");
   // 0
   const H=DATA.heat;
+  const hhH=H&&H.dates?hv(H.dates,H.series,i=>i/(H.series.length-1)*400,v=>85-v*.8,v=>v.toFixed(0)+"점",90,mut,ac):["",""];
   $("heatbox").innerHTML=H?`<div class="mini" style="margin-bottom:10px"><div class="sub">종합 시장 열기 (50 = 각 지표의 평균 수준)</div>
     <div style="display:flex;align-items:baseline;gap:10px;flex-wrap:wrap"><span class="big">${H.latest.toFixed(0)}</span><b>${H.label}</b><span class="sub" style="margin:0">기준 ${H.asof}</span></div>
-    <svg viewBox="0 0 400 90" preserveAspectRatio="none" style="margin:6px 0"><line x1="0" x2="400" y1="45" y2="45" stroke="${mut}" stroke-dasharray="3"/><polyline fill="none" stroke="${ac}" stroke-width="2" points="${line(H.series,400,80,ac,0,100)}" transform="translate(0,5)"/></svg>
+    <svg viewBox="0 0 400 90" preserveAspectRatio="none" style="margin:6px 0"${hhH[0]}><line x1="0" x2="400" y1="45" y2="45" stroke="${mut}" stroke-dasharray="3"/><polyline fill="none" stroke="${ac}" stroke-width="2" points="${line(H.series,400,80,ac,0,100)}" transform="translate(0,5)"/>${hhH[1]}</svg>
     <div style="font-size:13px">${H.parts.map(p=>`${p.name} <b>${p.score==null?"-":p.score}</b>`).join(" · ")}</div>
     <div class="sub" style="margin:6px 0 0">네 지표가 각각 자기 평균에서 얼마나 벗어났는지(예탁금·신용융자는 최근 1년 평균, VIX·하이일드는 최근 5년 평균 기준, 데이터가 짧으면 가능한 기간)(표준편차 기준, ±2에서 자름)를 0~100으로 바꿔 똑같은 비중으로 평균 낸 값입니다. 예탁금·신용융자는 많을수록, VIX·하이일드 스프레드는 낮을수록 점수가 올라갑니다. 50보다 높으면 평균보다 뜨겁다는 뜻이고, 투자 판단용 신호가 아니라 참고 지표입니다.</div></div>`:"";
   // 1
   $("mk").innerHTML=(DATA.market||[]).map(m=>{
     const f=x=>x.toLocaleString(undefined,{minimumFractionDigits:m.nd,maximumFractionDigits:m.nd})+(m.unit?" "+m.unit:"");
-    const lo=m.min,hi=m.max,y=v=>46-(v-lo)/(hi-lo||1)*42,ay=y(m.avg),pts=line(m.series,200,42,ac,lo,hi).split(" "),lp=pts[pts.length-1].split(",");
+    const lo=m.min,hi=m.max,y=v=>46-(v-lo)/(hi-lo||1)*42,ay=y(m.avg),pts=line(m.series,200,42,ac,lo,hi).split(" "),lp=pts[pts.length-1].split(","),hh=hv(m.dates,m.series,i=>i/(m.series.length-1)*200,v=>y(v),f,50,mut,ac);
     return `<div class="mini"><div class="sub">${m.name}</div><div class="big">${f(m.cur)}</div>
     <div style="font-size:13px">${m.years}년 평균 ${f(m.avg)} · <b class="${m.dev>=0?'up':'dn'}">평균 대비 ${m.dev>=0?"+":""}${m.dev.toFixed(1)}%</b></div>
-    <svg viewBox="0 0 200 50" preserveAspectRatio="none" style="margin:6px 0"><line x1="0" x2="200" y1="${ay}" y2="${ay}" stroke="${mut}" stroke-dasharray="3" stroke-width="1"/><polyline fill="none" stroke="${ac}" stroke-width="2" points="${line(m.series,200,42,ac,lo,hi)}" transform="translate(0,4)"/></svg>
+    <svg viewBox="0 0 200 50" preserveAspectRatio="none" style="margin:6px 0"${hh[0]}><line x1="0" x2="200" y1="${ay}" y2="${ay}" stroke="${mut}" stroke-dasharray="3" stroke-width="1"/><polyline fill="none" stroke="${ac}" stroke-width="2" points="${line(m.series,200,42,ac,lo,hi)}" transform="translate(0,4)"/>${hh[1]}</svg>
     <div class="sub" style="margin:0">${m.years}년 최저 ${f(m.min)} · 최고 ${f(m.max)} · 기준 ${m.asof}</div>
     <div class="sub" style="margin:4px 0 0">${m.hint}</div></div>`}).join("");
   // 3
