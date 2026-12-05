@@ -151,18 +151,19 @@ function fxShort(f,ac,up,dn,mut){
     <svg viewBox="0 0 ${W} ${H}">${hl(hi,up)}${hl(lo,dn)}<polyline fill="none" stroke="${ac}" stroke-width="1.6" points="${pts}"/><circle cx="${x(hi)}" cy="${y(s[hi])}" r="2.6" fill="${up}"/><circle cx="${x(lo)}" cy="${y(s[lo])}" r="2.6" fill="${dn}"/></svg>
     <div style="font-size:12px;display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap"><span class="up">▲ 고점 ${fm(s[hi])}${d[hi]?` (${dt(hi)})`:""}</span><span class="dn">▼ 저점 ${fm(s[lo])}${d[lo]?` (${dt(lo)})`:""}</span></div></div>`;
 }
-function fxRow(label,dates,vals,up,dn,ac,mut){
+function fxRow(label,dates,vals,up,dn,ac,mut,fmt,avg){
   const n=vals.length,W=200,H=44,P=5;
   let hi=0,lo=0;vals.forEach((v,k)=>{if(v>vals[hi])hi=k;if(v<vals[lo])lo=k});
   const t0=Date.parse(dates[0]),t1=Date.parse(dates[n-1]);
-  const x=k=>(Date.parse(dates[k])-t0)/((t1-t0)||1)*W,y=v=>P+(vals[hi]-v)/((vals[hi]-vals[lo])||1)*(H-2*P);
-  const fm=v=>v.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});
+  const top=avg==null?vals[hi]:Math.max(vals[hi],avg),bot=avg==null?vals[lo]:Math.min(vals[lo],avg);
+  const x=k=>(Date.parse(dates[k])-t0)/((t1-t0)||1)*W,y=v=>P+(top-v)/((top-bot)||1)*(H-2*P);
+  const fm=fmt||(v=>v.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2}));
   const dt=k=>dates[k].slice(2).replace(/-/g,".");
   const pts=vals.map((v,k)=>x(k).toFixed(1)+","+y(v).toFixed(1)).join(" ");
   const d=(vals[n-1]/vals[0]-1)*100,hh=hv(dates,vals,x,y,fm,H,mut,ac);
   const hl=(k,c)=>`<line x1="0" x2="${W}" y1="${y(vals[k])}" y2="${y(vals[k])}" stroke="${c}" stroke-dasharray="2 3" stroke-width=".7" opacity=".7"/>`;
   return `<div style="margin-top:10px;padding-top:8px;border-top:1px solid var(--bd)"><div style="font-size:12px"><b>${label}</b> <span class="sub" style="margin:0">${dt(0)} ~ ${dt(n-1)} · 시작 대비</span> <b class="${d>=0?'up':'dn'}">${d>=0?'▲':'▼'} ${Math.abs(d).toFixed(1)}%</b></div>
-    <svg viewBox="0 0 ${W} ${H}"${hh[0]}>${hl(hi,up)}${hl(lo,dn)}<polyline fill="none" stroke="${ac}" stroke-width="1.4" points="${pts}"/><circle cx="${x(hi)}" cy="${y(vals[hi])}" r="2.4" fill="${up}"/><circle cx="${x(lo)}" cy="${y(vals[lo])}" r="2.4" fill="${dn}"/>${hh[1]}</svg>
+    <svg viewBox="0 0 ${W} ${H}"${hh[0]}>${avg==null?"":`<line x1="0" x2="${W}" y1="${y(avg)}" y2="${y(avg)}" stroke="${mut}" stroke-dasharray="3" stroke-width=".8"/>`}${hl(hi,up)}${hl(lo,dn)}<polyline fill="none" stroke="${ac}" stroke-width="1.4" points="${pts}"/><circle cx="${x(hi)}" cy="${y(vals[hi])}" r="2.4" fill="${up}"/><circle cx="${x(lo)}" cy="${y(vals[lo])}" r="2.4" fill="${dn}"/>${hh[1]}</svg>
     <div style="font-size:12px;display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap"><span class="up">▲ 고점 ${fm(vals[hi])} (${dt(hi)})</span><span class="dn">▼ 저점 ${fm(vals[lo])} (${dt(lo)})</span></div></div>`;
 }
 function fxCard(f,idx,ac,up,dn,mut){
@@ -233,11 +234,18 @@ function render(){
   // 1
   $("mk").innerHTML=(DATA.market||[]).map(m=>{
     const f=x=>x.toLocaleString(undefined,{minimumFractionDigits:m.nd,maximumFractionDigits:m.nd})+(m.unit?" "+m.unit:"");
-    const lo=m.min,hi=m.max,y=v=>46-(v-lo)/(hi-lo||1)*42,ay=y(m.avg),pts=line(m.series,200,42,ac,lo,hi).split(" "),lp=pts[pts.length-1].split(","),hh=hv(m.dates,m.series,i=>i/(m.series.length-1)*200,v=>y(v),f,50,mut,ac);
-    return `<div class="mini"><div class="sub">${m.name}</div><div class="big">${f(m.cur)}</div>
+    const h0=m.hist||(m.dates?{d:m.dates,v:m.series}:null);
+    if(!h0){ // 예전 형식 데이터(날짜 없음): 기존 방식
+      const lo=m.min,hi=m.max,y=v=>46-(v-lo)/(hi-lo||1)*42,ay=y(m.avg);
+      return `<div class="mini"><div class="sub">${m.name}</div><div class="big">${f(m.cur)}</div>
+      <div style="font-size:13px">${m.years}년 평균 ${f(m.avg)} · <b class="${m.dev>=0?'up':'dn'}">평균 대비 ${m.dev>=0?"+":""}${m.dev.toFixed(1)}%</b></div>
+      <svg viewBox="0 0 200 50" preserveAspectRatio="none" style="margin:6px 0"><line x1="0" x2="200" y1="${ay}" y2="${ay}" stroke="${mut}" stroke-dasharray="3" stroke-width="1"/><polyline fill="none" stroke="${ac}" stroke-width="2" points="${line(m.series,200,42,ac,lo,hi)}" transform="translate(0,4)"/></svg>
+      <div class="sub" style="margin:0">${m.years}년 최저 ${f(m.min)} · 최고 ${f(m.max)} · 기준 ${m.asof}</div><div class="sub" style="margin:4px 0 0">${m.hint}</div></div>`}
+    const cur=RS[m.name]||"1년",sl=rsSlice(h0,cur,RNG2);
+    return `<div class="mini"><div class="sub" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:4px"><span>${m.name}</span>${rsBtns(m.name,cur,RNG2)}</div><div class="big">${f(m.cur)}</div>
     <div style="font-size:13px">${m.years}년 평균 ${f(m.avg)} · <b class="${m.dev>=0?'up':'dn'}">평균 대비 ${m.dev>=0?"+":""}${m.dev.toFixed(1)}%</b></div>
-    <svg viewBox="0 0 200 50" preserveAspectRatio="none" style="margin:6px 0"${hh[0]}><line x1="0" x2="200" y1="${ay}" y2="${ay}" stroke="${mut}" stroke-dasharray="3" stroke-width="1"/><polyline fill="none" stroke="${ac}" stroke-width="2" points="${line(m.series,200,42,ac,lo,hi)}" transform="translate(0,4)"/>${hh[1]}</svg>
-    <div class="sub" style="margin:0">${m.years}년 최저 ${f(m.min)} · 최고 ${f(m.max)} · 기준 ${m.asof}</div>
+    ${fxRow(sl.lab,sl.h.d,sl.h.v,up,dn,ac,mut,f,m.avg)}
+    <div class="sub" style="margin:4px 0 0">점선 = ${m.years}년 평균 · ${m.years}년 최저 ${f(m.min)} · 최고 ${f(m.max)} · 기준 ${m.asof}</div>
     <div class="sub" style="margin:4px 0 0">${m.hint}</div></div>`}).join("");
   // 3
   const y10=(DATA.y10&&DATA.y10.length)?Number(DATA.y10[DATA.y10.length-1]):null;
