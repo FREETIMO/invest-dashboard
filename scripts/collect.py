@@ -54,7 +54,7 @@ def indicator(name, series, div, unit, nd, hint, win=None):
     return {"name": name, "unit": unit, "nd": nd, "hint": hint, "asof": ks[-1],
             "cur": round(cur, 3), "avg": round(avg, 3), "std": round(std, 4), "dev": round((cur / avg - 1) * 100, 1) if avg else None,
             "min": round(min(vals), 3), "max": round(max(vals), 3), "n": len(vals), "years": round(len(vals) / 250, 1),
-            "series": [round(v, 3) for v in vals]}
+            "series": [round(v, 3) for v in vals], "dates": ks}
 
 def align(series, dates):
     ks = sorted(series); out = []
