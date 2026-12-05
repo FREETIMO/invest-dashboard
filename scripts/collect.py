@@ -499,7 +499,17 @@ def main():
     # 시총/GDP (버핏 지표 변형, 분기 데이터)
     try: data["buffett"] = buffett(warn)
     except Exception as e: warn.append(f"시총/GDP 실패: {type(e).__name__} {str(e)[:120]}")
-    data["meta"] = {"updated": max(krw), "warnings": warn}
+    kst = datetime.timezone(datetime.timedelta(hours=9))
+    run = datetime.datetime.now(kst).strftime("%Y-%m-%d %H:%M KST")
+    data["meta"] = {"updated": max(krw), "run": run, "warnings": warn}
+    # 상태 파일: 핵심 항목이 비었는지 점검(워크플로의 마지막 점검 단계와 화면 경고 배너가 사용)
+    need = [("환율", "fx_hist", 1), ("미국 금리", "yh", 1), ("한국 10년물", "kr10", 1), ("일본 10년물", "jp10", 1),
+            ("시장 열기 지표", "market", 4), ("종합 열기 점수", "heat", 1), ("지수 PER", "pe", 4),
+            ("지수 현재가·최고점", "idx", 4), ("원자재", "cm", 1), ("경제 지표", "econ", 1), ("달러·비트코인", "xa", 1)]
+    def _n(v): return len(v) if isinstance(v, (list, dict)) else (1 if v else 0)
+    failed = [n for n, k, m in need if _n(data.get(k)) < m]
+    pathlib.Path("data").mkdir(exist_ok=True)
+    pathlib.Path("data/health_macro.json").write_text(json.dumps({"run": run, "ok": not failed, "failed": failed}, ensure_ascii=False), encoding="utf-8")
     pathlib.Path("data").mkdir(exist_ok=True)
     pathlib.Path("data/data.json").write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
     print("saved", data["meta"], [m["name"] for m in data.get("market", [])])
