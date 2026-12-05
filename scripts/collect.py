@@ -197,7 +197,7 @@ def jgb10(warn):
 COMMODITIES = [("금", "GC=F", "USD/온스"), ("은", "SI=F", "USD/온스"), ("WTI 원유", "CL=F", "USD/배럴"), ("구리", "HG=F", "USD/파운드")]
 XASSETS = [("달러 인덱스(DXY)", "DX-Y.NYB", "지수"), ("비트코인", "BTC-USD", "USD")]
 
-def commodities(warn, lst=None, keep=1300):
+def commodities(warn, lst=None):
     import time
     import yfinance as yf
     out = []
@@ -205,7 +205,7 @@ def commodities(warn, lst=None, keep=1300):
         series, err = None, ""
         for attempt in range(3):                       # 야후는 요청 제한이 잦아 재시도
             try:
-                h = yf.Ticker(sym).history(period="5y", auto_adjust=False)["Close"].dropna()
+                h = yf.Ticker(sym).history(period="max", auto_adjust=False)["Close"].dropna()
                 if len(h) > 200:
                     series = {d.strftime("%Y-%m-%d"): float(v) for d, v in h.items()}
                     break
@@ -219,9 +219,12 @@ def commodities(warn, lst=None, keep=1300):
                 warn.append("WTI: 야후 실패 -> FRED(EIA) 값 사용(약 1주 지연)")
             except Exception as e: err += f" / FRED {type(e).__name__}"
         if series is None: warn.append(f"원자재 실패 {err}"); continue
-        ks = sorted(series)[-keep:]
-        vals = [round(series[k], 2) for k in ks]
-        out.append({"name": name, "unit": unit, "sym": sym, "asof": ks[-1], "last": vals[-1], "prev": vals[-2], "d": ks, "v": vals})
+        ks = sorted(series)
+        rd = lambda v: round(v, 4 if abs(v) < 10 else 2)
+        last, prev = rd(series[ks[-1]]), rd(series[ks[-2]])
+        th = thin(series)                              # 전체 기간 보관(최근 1년 일별 · 이후 주별 · 5년 이전 월별)
+        out.append({"name": name, "unit": unit, "sym": sym, "asof": ks[-1], "last": last, "prev": prev,
+                    "d": list(th), "v": [rd(v) for v in th.values()]})
         time.sleep(1)
     return out
 
@@ -362,14 +365,21 @@ def main():
     # 환율 (Frankfurter, 일별)
     today = datetime.date.today()
     def frank(days): return json.loads(get(f"https://api.frankfurter.dev/v1/{today - datetime.timedelta(days=days)}..{today}?base=USD&symbols=KRW,JPY"))["rates"]
-    try: fx = frank(1830)   # 5년 + 여유. 6개월·1년·5년 차트용
+    try:
+        fx = frank(10000)   # 1999년~ 전체(ECB 기준). 6개월·1년·5년·전체 차트용
+        try: fx.update(frank(400))   # 최근 구간은 별도로 다시 받아 덮어씀(일별 정밀도)
+        except Exception as e: warn.append(f"환율 최근 구간 보강 실패: {type(e).__name__} {str(e)[:60]}")
     except Exception as e:
-        warn.append(f"환율 5년치 실패(최근 90일만 사용): {type(e).__name__} {str(e)[:80]}")
-        fx = frank(90)
+        warn.append(f"환율 전체 이력 실패(5년으로 대체): {type(e).__name__} {str(e)[:80]}")
+        try: fx = frank(1830)
+        except Exception as e2:
+            warn.append(f"환율 5년치 실패(최근 90일만 사용): {type(e2).__name__} {str(e2)[:80]}")
+            fx = frank(90)
     krw = {d: r["KRW"] for d, r in fx.items()}; jpy = {d: r["JPY"] for d, r in fx.items()}
     cross = {d: krw[d] / jpy[d] * 100 for d in krw}
     ds = sorted(krw)
     if len(ds) > 300:   # 날짜는 세 환율이 공유 -> 한 번만 저장
+        ds = sorted(thin({d: 0 for d in ds}))          # 날짜는 세 환율이 공유 -> 압축한 날짜만 저장
         data_hist = {"dates": ds, "v": [[round(krw[d], 2) for d in ds], [round(jpy[d], 2) for d in ds], [round(cross[d], 2) for d in ds]]}
     else: data_hist = None
     # 금리
@@ -457,7 +467,7 @@ def main():
     except Exception as e: warn.append(f"경기·물가 실패: {type(e).__name__} {str(e)[:120]}")
     # 달러 인덱스·비트코인
     try:
-        xa = commodities(warn, XASSETS, 1900)
+        xa = commodities(warn, XASSETS)
         if xa: data["xa"] = xa
     except Exception as e: warn.append(f"달러·비트코인 실패: {type(e).__name__} {str(e)[:120]}")
     # 원자재 (금·은·WTI·구리)
