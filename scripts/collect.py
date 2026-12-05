@@ -12,6 +12,22 @@ def fred(sid):
 
 def tail(d, n): return [d[k] for k in sorted(d)[-n:]]
 
+def vix_series(warn):
+    """VIX: FRED 장기 이력 + 야후 ^VIX 최근 값으로 최신화(FRED는 1일 이상 늦음). 야후 실패 시 FRED만 사용."""
+    ser = fred("VIXCLS")
+    try:
+        import yfinance as yf
+        from zoneinfo import ZoneInfo
+        h = yf.Ticker("^VIX").history(period="1mo", auto_adjust=False)["Close"].dropna()
+        now = datetime.datetime.now(ZoneInfo("America/New_York"))
+        for d, v in h.items():
+            k = d.strftime("%Y-%m-%d")
+            if k == now.strftime("%Y-%m-%d") and (now.hour, now.minute) < (16, 30): continue   # 장중 미완성 값 제외
+            ser[k] = float(v)
+    except Exception as e:
+        warn.append(f"VIX 야후 보강 실패(FRED 값 사용, 1~2일 지연 가능): {type(e).__name__} {str(e)[:60]}")
+    return ser
+
 # ---- 한국 금융투자협회 통계 (공공데이터포털, 무료 키 필요) ----
 KEY = os.environ.get("DATA_GO_KR_KEY", "")
 BASE = "https://apis.data.go.kr/1160100/service/GetKofiaStatisticsInfoService/"
@@ -432,7 +448,7 @@ def main():
         st = indicator(name, series, div, unit, nd, hint, win)
         mk.insert(min(pos, len(mk)), st); src.insert(min(pos, len(src)), (st, series, div, sign))
     try:
-        vix, hy = fred("VIXCLS"), fred("BAMLH0A0HYM2")
+        vix, hy = vix_series(warn), fred("BAMLH0A0HYM2")
         add(9, "VIX (공포지수)", vix, 1, "", 1, "S&P500 옵션이 예상하는 변동성. 낮을수록 시장이 안심, 높을수록 불안", -1, WIN_US)
         add(9, "하이일드 스프레드", hy, 1, "%p", 2, "위험한 회사채와 국채의 금리 차. 좁을수록 위험을 선호, 넓을수록 회피", -1, WIN_US)
     except Exception as e: warn.append(f"FRED 시장지표 실패: {e}")
