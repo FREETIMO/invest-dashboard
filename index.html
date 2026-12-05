@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>나만의 투자 대시보드</title>
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" href="apple-touch-icon.png">
 <style>
 :root{--bg:#f4f5f7;--card:#fff;--tx:#14181f;--mut:#6b7482;--bd:#dde1e8;--up:#d6303a;--dn:#2a62d9;--ac:#b8860b;--board:#e9dfc8;--note:#fffdf4;--str:#c0262d}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0e1116;--card:#171b22;--tx:#e8ebf0;--mut:#8a94a3;--bd:#262c36;--up:#ff5a62;--dn:#5b8cff;--ac:#e0b04a;--board:#2a2620;--note:#efe6cf;--str:#e0454d}}
@@ -15,9 +17,13 @@ body{margin:0;background:var(--bg);color:var(--tx);font-family:-apple-system,"Ap
 nav{position:sticky;top:env(safe-area-inset-top,0px);z-index:10;background:var(--bg);border-bottom:1px solid var(--bd)}
 .navin{max-width:1320px;margin:auto;padding:12px 16px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
 .navin .l{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
-.seg{display:inline-flex;background:var(--card);border:1px solid var(--bd);border-radius:99px;padding:3px}
-.seg button{border:0;background:none;color:var(--mut);font:inherit;font-size:14px;font-weight:600;padding:6px 18px;border-radius:99px;cursor:pointer}
-.seg button.on{background:var(--ac);color:#111}
+.seg{position:relative;display:inline-flex;background:var(--card);border:1px solid var(--bd);border-radius:99px;padding:3px}
+.seg button{position:relative;z-index:1;border:0;background:none;color:var(--mut);font:inherit;font-size:14px;font-weight:600;padding:6px 18px;border-radius:99px;cursor:pointer;transition:color .25s ease}
+.seg button.on{color:#111}
+.seg .pill{position:absolute;z-index:0;top:3px;bottom:3px;left:0;width:0;border-radius:99px;background:var(--ac);transition:transform .32s cubic-bezier(.4,0,.2,1),width .32s cubic-bezier(.4,0,.2,1);pointer-events:none}
+.seg .pill.noanim{transition:none}
+@media (prefers-reduced-motion:reduce){.seg .pill,.seg button{transition:none}}
+.logo{width:30px;height:30px;border-radius:8px;object-fit:cover;vertical-align:middle;margin-right:8px}
 main[hidden]{display:none}
 h1{font-size:22px;margin:0}
 .badge{font-size:12px;color:var(--ac);border:1px solid var(--ac);border-radius:99px;padding:2px 10px}
@@ -69,8 +75,8 @@ main#v-stock{align-items:start}
 </head>
 <body>
 <nav><div class="navin">
-  <div class="l"><h1>📊 나만의 투자 대시보드</h1>
-    <div class="seg" role="tablist"><button id="tb-macro" class="on" role="tab" onclick="setView('macro')">🌐 매크로</button><button id="tb-stock" role="tab" onclick="setView('stock')">🔎 주식</button></div></div>
+  <div class="l"><h1><img class="logo" src="apple-touch-icon.png" alt="" onerror="this.replaceWith(document.createTextNode('📊 '))">나만의 투자 대시보드</h1>
+    <div class="seg" role="tablist"><span class="pill" id="pill"></span><button id="tb-macro" class="on" role="tab" onclick="setView('macro')">🌐 매크로</button><button id="tb-stock" role="tab" onclick="setView('stock')">🔎 주식</button></div></div>
   <span class="badge" id="badge">샘플 데이터</span>
 </div></nav>
 <main id="v-macro">
@@ -944,10 +950,17 @@ function revChart(E,cur){
   }).join("");
   return `<div class="sub" style="margin:2px 0 0">분기 매출 추이 <span style="margin-left:4px">▲▼ 전분기 대비 · 막대에 마우스를 올리면 전년 동기 대비</span></div><svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block;margin:4px 0 10px"><line x1="${pl}" x2="${W-pr}" y1="${pt+ph}" y2="${pt+ph}" stroke="${bd}"/>${g}</svg>`;
 }
+function movePill(anim){const b=document.querySelector(".seg button.on"),p=document.getElementById("pill");if(!b||!p)return;
+  if(!anim){p.classList.add("noanim")}p.style.width=b.offsetWidth+"px";p.style.transform="translateX("+b.offsetLeft+"px)";
+  if(!anim){void p.offsetWidth;p.classList.remove("noanim")}}
+window.addEventListener("resize",()=>movePill(false));
+if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>movePill(false));
 function setView(v){
   if(v!=="stock")v="macro";
   $("v-macro").hidden=v!=="macro";$("v-stock").hidden=v!=="stock";
+  const first=!window.__pillInit;window.__pillInit=1;
   $("tb-macro").classList.toggle("on",v==="macro");$("tb-stock").classList.toggle("on",v==="stock");
+  movePill(!first);
   try{history.replaceState(null,"","#"+v)}catch(e){}
   try{localStorage.setItem("view",v)}catch(e){}
   if(v==="stock"){if(stkState==="ok")renderStock();else loadStocks()}
