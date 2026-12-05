@@ -283,7 +283,7 @@ function render(){
   if(stkState==="ok")renderStock();
 }
 /* ===== 주식 탭 (data/stocks.json, 탭을 처음 열 때 불러옴) ===== */
-let STK=null,stkState="idle",curSym=null,curRange="1Y",STKV=null,newsTag="전체",secTag="전체",conTag="전체";
+let HIST=null,STK=null,stkState="idle",curSym=null,curRange="1Y",STKV=null,newsTag="전체",secTag="전체",conTag="전체";
 const RANGES=[["1M",1],["6M",6],["1Y",12],["5Y",60],["전체",0]];
 const esc=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const fmN=(a,nd=2)=>a==null?"-":Number(a).toLocaleString(undefined,{minimumFractionDigits:nd,maximumFractionDigits:nd});
@@ -296,6 +296,7 @@ function cutIdx(d,months){if(!months)return 0;const e=new Date(d[d.length-1]);e.
 async function loadStocks(){
   if(stkState!=="idle")return;stkState="loading";renderStock();
   try{const r=await fetch("data/stocks.json",{cache:"no-store"});if(!r.ok)throw new Error("HTTP "+r.status);
+    try{const hr=await fetch("data/history.json",{cache:"no-store"});if(hr.ok){const hj=await hr.json();if(hj&&Array.isArray(hj.days))HIST=hj}}catch(e){}
     STK=await r.json();stkState="ok";const o=(STK.order||Object.keys(STK.stocks)).filter(k=>STK.stocks[k]);
     if(!curSym||!STK.stocks[curSym])curSym=o[0]||null;
   }catch(e){stkState="data/stocks.json을 불러오지 못했습니다 ("+e.message+")"}
@@ -486,6 +487,33 @@ function msCard(S,order,up,dn,ac,mut){
     <div class="sub" style="margin:10px 0 0">상관은 "같이 움직인 정도"일 뿐 원인이 아니며, 기간이 바뀌면 달라집니다(그래서 60일과 1년을 같이 표시). 전체 시장(S&P 500·QQQ)과 상관이 높은 건 시장 전체의 영향이고, 시장과 별개로 금리·달러에 민감한지는 두 값의 차이로 가늠하세요. 매크로 값은 일 1~3회 수집한 종가류라 시차가 조금 있을 수 있고, 비트코인은 주말에도 거래되어 평일 종가 기준으로 맞췄습니다.</div></section>`;
 }
 
+
+// ===== 추세: 날짜별 스냅샷(data/history.json) 누적 =====
+let hiSel="pt_mean";function setHi(k){hiSel=k;renderStock()}
+function hiCard(S,cur,up,dn,ac,mut){
+  const head=`<h2>추세 <span class="sub" style="margin:0">매일 쌓은 값의 변화 · 목표가·추정치·의견·공매도</span></h2>`;
+  const days=((HIST&&HIST.days)||[]).filter(x=>x.s&&x.s[S.sym]);
+  if(days.length<2)return `<section class="card c12">${head}<div class="sub" style="margin-top:8px">${HIST?`이 종목의 스냅샷이 ${days.length}일치 쌓였습니다. 하루에 한 번(데이터 갱신 때) 쌓이므로 <b style="color:var(--tx)">2일치부터</b> 변화가 표시됩니다.`:"아직 누적 파일(data/history.json)이 없습니다. 수집기를 새 버전으로 한 번 실행하면 그날부터 쌓입니다."}</div></section>`
+  const M=[["pt_mean","평균 목표가","px"],["pt_low","최저 목표가","px"],["pt_high","최고 목표가","px"],["rec_buy","매수 의견 수","cnt"],["rec_sell","매도 의견 수","cnt"],["rev_0y","올해 매출 예상","mon"],["rev_1y","내년 매출 예상","mon"],["rev_0q","이번 분기 매출 예상","mon"],["short","공매도 비율","pct"],["inst_pct","기관 보유 비중","pct"],["ins_pct","내부자 보유 비중","pct"],["cash","현금·단기투자","mon"],["mcap","시가총액","mon"]];
+  const sy=(!cur||cur==="USD")?"$":cur+" ",F={px:x=>sy+fmN(x),cnt:x=>fmN(x,0)+"명",mon:x=>mny(x,cur),pct:x=>fmN(x,1)+"%"};
+  const ser=k=>days.map(x=>[x.d,x.s[S.sym][k]]).filter(a=>a[1]!=null);
+  const dsub=(d,n)=>new Date(Date.parse(d)-n*864e5).toISOString().slice(0,10);
+  const dch=(a,b,t)=>{if(b==null||a==null)return`<span style="color:var(--mut)">-</span>`;let g,tx;if(t==="pct"||t==="cnt"){g=a-b;tx=(g>=0?"+":"")+fmN(g,t==="cnt"?0:1)+(t==="pct"?"%p":"명")}else{if(!b)return`<span style="color:var(--mut)">-</span>`;g=(a/b-1)*100;tx=(g>=0?"+":"")+g.toFixed(1)+"%"}
+    return g===0?`<span style="color:var(--mut)">변화 없음</span>`:`<b class="${g>0?'up':'dn'}">${tx}</b>`};
+  const ago=(sr,n)=>{const t=dsub(sr[sr.length-1][0],n);let r=null;for(const a of sr)if(a[0]<=t)r=a;return r?r[1]:null};
+  const rows=M.map(m=>{const sr=ser(m[0]);if(sr.length<2)return"";const L=sr[sr.length-1][1];
+    return `<tr style="cursor:pointer;${m[0]===hiSel?'background:var(--bd2,rgba(128,128,128,.12));':''}" onclick="setHi('${m[0]}')"><td><b>${m[1]}</b></td><td>${F[m[2]](L)}</td><td>${dch(L,ago(sr,7),m[2])}</td><td>${dch(L,ago(sr,30),m[2])}</td><td>${dch(L,sr[0][1],m[2])} <span class="sub" style="margin:0">(${sd(sr[0][0])}~)</span></td></tr>`}).join("");
+  const sel=M.find(m=>m[0]===hiSel&&ser(m[0]).length>=2)||M.find(m=>ser(m[0]).length>=2);
+  let ch="";
+  if(sel){const sr=ser(sel[0]),W=Math.max(300,Math.min(1210,($("v-stock").clientWidth||640)-68)),H=150,PL=6,PR=64,PT=14,PB=20;
+    const vs=sr.map(a=>a[1]),mn=Math.min(...vs),mx=Math.max(...vs),pad=(mx-mn)*.15||Math.abs(mx)*.05||1,lo=mn-pad,hi_=mx+pad;
+    const t0=Date.parse(sr[0][0]),t1=Date.parse(sr[sr.length-1][0]),X=k=>PL+(sr.length===1?0:(Date.parse(sr[k][0])-t0)/((t1-t0)||1))*(W-PL-PR),Y=a=>PT+(1-(a-lo)/(hi_-lo))*(H-PT-PB);
+    const hh=hv(sr.map(a=>a[0]),vs,X,Y,F[sel[2]],H,mut,ac),bd=C("--bd");
+    ch=`<div class="sub" style="margin:14px 0 2px"><b style="color:var(--tx)">${esc(S.sym)} · ${sel[1]}</b> 추이 · 마우스를 올리면 값이 보입니다</div><svg viewBox="0 0 ${W} ${H}"${hh[0]} style="cursor:crosshair;touch-action:pan-y"><line x1="${PL}" x2="${W-PR}" y1="${Y(mn)}" y2="${Y(mn)}" stroke="${bd}" stroke-width=".8"/><line x1="${PL}" x2="${W-PR}" y1="${Y(mx)}" y2="${Y(mx)}" stroke="${bd}" stroke-width=".8"/><text x="${W-PR+5}" y="${Y(mx)+4}" font-size="11" fill="${mut}">${F[sel[2]](mx)}</text><text x="${W-PR+5}" y="${Y(mn)+4}" font-size="11" fill="${mut}">${F[sel[2]](mn)}</text><polyline fill="none" stroke="${ac}" stroke-width="1.8" stroke-linejoin="round" points="${vs.map((a,k)=>X(k).toFixed(1)+","+Y(a).toFixed(1)).join(" ")}"/>${vs.length<40?vs.map((a,k)=>`<circle cx="${X(k).toFixed(1)}" cy="${Y(a).toFixed(1)}" r="2.5" fill="${ac}" pointer-events="none"/>`).join(""):""}<text x="${PL}" y="${H-5}" font-size="11" fill="${mut}">${sd(sr[0][0])}</text><text x="${W-PR}" y="${H-5}" font-size="11" text-anchor="end" fill="${mut}">${sd(sr[sr.length-1][0])}</text>${hh[1]}</svg>`}
+  return `<section class="card c12">${head}<div class="sub" style="margin:2px 0 0">수집을 시작한 날부터 매일 쌓은 값입니다(${days.length}일치, ${sd(days[0].d)} ~ ${sd(days[days.length-1].d)}). 야후가 과거 이력을 주지 않는 값이라 이 표가 유일한 기록입니다. 행을 누르면 아래 차트가 바뀝니다.</div>
+  <div class="scroll"><table><tr><th>지표</th><th>현재</th><th>7일 전 대비</th><th>30일 전 대비</th><th>처음 대비</th></tr>${rows}</table></div>${ch}
+  <div class="sub" style="margin:10px 0 0">목표가·매출 예상이 오르는 추세(상향)이거나 매수 의견이 늘면 시장의 기대가 높아진다는 신호로 볼 수 있지만, 이미 주가에 반영됐을 수 있습니다. 하루 이상 비어 있는 날은 수집 실패일 수 있고, 오래된 기록이 부족한 구간은 "-"로 표시됩니다.</div></section>`;
+}
 
 // ===== 이벤트 스터디: 공시·실적 전후 주가 반응 =====
 function evRets(S){
@@ -712,8 +740,8 @@ function renderStock(){
   const instCard=`<section class="card c12"><h2>주요 기관 보유자 <span class="sub" style="margin:0">상위 5곳 · 13F 분기 보고 기준</span></h2>${instTable(S.inst)}<div class="sub" style="margin:8px 0 0">기관 전체 보유 비중 ${I.inst_pct!=null?"<b style='color:var(--tx)'>"+I.inst_pct.toFixed(1)+"%</b>":"-"}. 13F는 분기 종료 후 최대 45일 안에 제출되므로 실제와 최대 1~4개월 지연되며, 공매도·파생 포지션은 반영되지 않습니다. ‘직전 보고 대비’는 해당 기관이 직전 분기 보고보다 주식 수를 얼마나 늘리고(▲) 줄였는지(▼)입니다. 인덱스펀드(Vanguard·BlackRock 등)는 자동 매매라 변동 자체에 큰 의미를 두기 어렵습니다. 야후 파이낸스 값이라 누락·오류가 있을 수 있습니다.</div></section>`;
   const ph=(t,s)=>`<section class="card c12 ph"><h2>${t}</h2><p class="sub" style="margin:0">${s}</p></section>`;
   const w=(STK.meta&&STK.meta.warnings||[]).filter(x=>String(x).startsWith(curSym+":")||String(x).startsWith(curSym+" "));
-  const techCard=techRel(S,tile,up,dn,ac,mut),msC=msCard(S,order,up,dn,ac,mut),cmpCard=compCard(order),finC=finCard(S,tile,cur),evC=evCard(S),scC=scCard(S);
-  el.innerHTML=tabs+head+chart+techCard+msC+evC+scC+cmpCard+finC+insCard+instCard
+  const techCard=techRel(S,tile,up,dn,ac,mut),msC=msCard(S,order,up,dn,ac,mut),cmpCard=compCard(order),finC=finCard(S,tile,cur),evC=evCard(S),scC=scCard(S),hiC=hiCard(S,cur,up,dn,ac,mut);
+  el.innerHTML=tabs+head+chart+techCard+hiC+msC+evC+scC+cmpCard+finC+insCard+instCard
     +`<section class="card c6"><h2>수익</h2><p class="sub">분기 매출·순이익·EPS</p>${earn}</section>`
     +`<div class="c6" style="display:flex;flex-direction:column;gap:14px;min-width:0"><section class="card"><h2>애널리스트 목표주가</h2><p class="sub">월가 평균 목표가와 현재가 비교</p>${an}</section>${riskCard}</div>`
     +newsCard+secCard+conCard
