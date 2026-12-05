@@ -147,7 +147,7 @@ function fxCard(f,idx,ac,up,dn,mut){
   }).join("");
   return `<div class="mini"><div class="sub">${f[0]}</div><div class="big">${f[1].toLocaleString()}</div>${rows}</div>`;
 }
-function rateRow(h,mult,nd,unit,zero,up,dn,ac,mut){
+function rateRow(h,mult,nd,unit,zero,up,dn,ac,mut,lab){
   const d=h.d,v=h.v.map(a=>a*mult),n=v.length,W=200,H=50,P=5;
   let hi=0,lo=0;v.forEach((a,k)=>{if(a>v[hi])hi=k;if(a<v[lo])lo=k});
   const top=zero?Math.max(v[hi],0):v[hi],bot=zero?Math.min(v[lo],0):v[lo];
@@ -160,15 +160,27 @@ function rateRow(h,mult,nd,unit,zero,up,dn,ac,mut){
   const ch=v[n-1]-v[0];
   const hl=(k,c)=>`<line x1="0" x2="${W}" y1="${y(v[k])}" y2="${y(v[k])}" stroke="${c}" stroke-dasharray="2 3" stroke-width=".7" opacity=".7"/>`;
   const z=zero?`<line x1="0" x2="${W}" y1="${y(0)}" y2="${y(0)}" stroke="${mut}" stroke-width=".9"/><text x="2" y="${y(0)-2}" font-size="6" fill="${mut}">0</text>`:"";
-  return `<div style="margin-top:8px;padding-top:6px;border-top:1px solid var(--bd)"><div style="font-size:12px"><b>${(t1-t0)/864e5>=330?"1년":"가용 구간"}</b> <span class="sub" style="margin:0">${dt(0)} ~ ${dt(n-1)} · 시작 대비</span> <b class="${ch>=0?'up':'dn'}">${fd(ch)}</b></div>
+  return `<div style="margin-top:8px;padding-top:6px;border-top:1px solid var(--bd)"><div style="font-size:12px"><b>${lab||((t1-t0)/864e5>=330?"1년":"가용 구간")}</b> <span class="sub" style="margin:0">${dt(0)} ~ ${dt(n-1)} · 시작 대비</span> <b class="${ch>=0?'up':'dn'}">${fd(ch)}</b></div>
     <svg viewBox="0 0 ${W} ${H}">${z}${hl(hi,up)}${hl(lo,dn)}<polyline fill="none" stroke="${ac}" stroke-width="1.4" points="${pts}"/><circle cx="${x(hi)}" cy="${y(v[hi])}" r="2.4" fill="${up}"/><circle cx="${x(lo)}" cy="${y(v[lo])}" r="2.4" fill="${dn}"/></svg>
     <div style="font-size:12px;display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap"><span class="up">▲ 고점 ${fv(v[hi])} (${dt(hi)})</span><span class="dn">▼ 저점 ${fv(v[lo])} (${dt(lo)})</span></div>
     ${zero?`<div class="sub" style="margin:2px 0 0">${zero}</div>`:""}</div>`;
 }
+const RS={},RNG=[["1년",365],["3년",1095],["5년",1826],["전체",0]];
+function rsSet(k,r){RS[k]=r;render()}
+function rsSlice(h,r){
+  const d=h.d,n=d.length,days=(RNG.find(x=>x[0]===r)||RNG[0])[1];
+  if(!days)return{h,lab:"전체"};
+  const cut=new Date(Date.parse(d[n-1])-days*864e5).toISOString().slice(0,10);
+  let st=d.findIndex(x=>x>=cut);if(st<0)st=0;
+  const short=Date.parse(d[0])>Date.parse(cut)+25*864e5;
+  return{h:{d:d.slice(st),v:h.v.slice(st)},lab:short?r+" (가용 구간)":r};
+}
 function rateCard(it,up,dn,ac,mut){
   const ok=it.h&&it.h.d&&it.h.d.length>=10;
-  const body=ok?rateRow(it.h,it.mult,it.nd,it.unit,it.zero,up,dn,ac,mut):(it.fb?spark(it.fb,ac)+(it.zero?`<div class="sub" style="margin:2px 0 0">${it.zero}</div>`:""):"");
-  return `<div class="mini"><div class="sub">${it.t}</div><div class="big">${it.big}</div>${it.note?`<div class="sub" style="margin:0">${it.note}</div>`:""}${body}</div>`;
+  const cur=RS[it.t]||"1년",sl=ok?rsSlice(it.h,cur):null;
+  const btn=ok?`<span class="tabs" style="margin:0 0 0 8px;display:inline-flex;gap:4px">${RNG.map(r=>`<button class="${r[0]===cur?'on':''}" style="padding:1px 9px;font-size:11px" onclick='rsSet(${JSON.stringify(it.t)},"${r[0]}")'>${r[0]}</button>`).join("")}</span>`:"";
+  const body=ok?rateRow(sl.h,it.mult,it.nd,it.unit,it.zero,up,dn,ac,mut,sl.lab):(it.fb?spark(it.fb,ac)+(it.zero?`<div class="sub" style="margin:2px 0 0">${it.zero}</div>`:""):"");
+  return `<div class="mini"><div class="sub" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:4px"><span>${it.t}</span>${btn}</div><div class="big">${it.big}</div>${it.note?`<div class="sub" style="margin:0">${it.note}</div>`:""}${body}</div>`;
 }
 function cmCard(c,up,dn,ac,mut){
   const D=c.d,V=c.v,fm=v=>v.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});
