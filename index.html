@@ -423,6 +423,68 @@ function techRel(S,tile,up,dn,ac,mut){
     <div class="scroll"><table><tr><th>수익률</th>${PER.map(p=>`<th>${p[0]}</th>`).join("")}</tr>${rows}</table></div>
     <div class="sub" style="margin:8px 0 0">종목이 오른 게 시장·우주 테마 전체가 오른 것인지, 이 종목만 강한 것인지 구분하는 용도입니다(− 행이 플러스면 비교 대상보다 더 올랐다는 뜻). RSI 70↑ 과매수·30↓ 과매도는 참고용 신호일 뿐 매매 신호가 아니며, 이동평균 추세는 후행 지표입니다. 상장 후 기간이 짧은 종목은 200일선 등 일부 값이 비어 있습니다. 상대강도 비교 대상은 SPY(S&P 500 ETF)와 UFO(우주 ETF)입니다.</div></section>`;
 }
+
+// ===== 매크로 민감도: 종목 일간 등락과 매크로 요인 등락의 상관 =====
+let msSel=null;function setMs(k){msSel=k;renderStock()}
+function msAt(d,v,T){const o=[];let j=-1;for(const t of T){while(j+1<d.length&&d[j+1]<=t)j++;o.push(j>=0?v[j]:null)}return o}
+function msRet(a,t){const r=[];for(let i=1;i<a.length;i++){const x=a[i-1],y=a[i];r.push(x==null||y==null?null:t==="pct"?(x?y/x-1:null):y-x)}return r}
+function msCorr(x,y,min){let sx=0,sy=0,sxx=0,syy=0,sxy=0,m=0;for(let i=0;i<x.length;i++){const a=x[i],b=y[i];if(a==null||b==null)continue;m++;sx+=a;sy+=b;sxx+=a*a;syy+=b*b;sxy+=a*b}
+  if(m<(min||20))return null;const vx=sxx-sx*sx/m,vy=syy-sy*sy/m;return(vx>0&&vy>0)?(sxy-sx*sy/m)/Math.sqrt(vx*vy):null}
+function msFactors(curSym){
+  const F=[],D=(typeof DATA!=="undefined"&&DATA)||{};
+  const add=(k,n,desc,d,v,t)=>{if(d&&v&&d.length>20&&d.length===v.length)F.push({k,n,desc,d,v,t})};
+  const fh=D.fx_hist;if(fh&&fh.dates&&fh.v&&fh.v[0])add("krw","원/달러 환율","올라갈수록 달러 강세·원화 약세",fh.dates,fh.v[0],"pct");
+  (D.xa||[]).forEach(x=>{if(/달러/.test(x.name))add("dxy","달러 인덱스(DXY)","달러 강세",x.d,x.v,"pct");else if(/비트코인/.test(x.name))add("btc","비트코인","위험자산 선호",x.d,x.v,"pct")});
+  const CM={"금":["gold","금","안전자산 선호"],"은":["silver","은","안전자산·산업 수요"],"WTI 원유":["wti","WTI 원유","에너지·경기"],"구리":["cu","구리","경기 선행"]};
+  (D.cm||[]).forEach(x=>{const m=CM[x.name];if(m)add(m[0],m[1],m[2],x.d,x.v,"pct")});
+  const yh=D.yh||{};if(yh.us10&&yh.us10.d)add("us10","미국 10년 금리","금리 변화(%p)",yh.us10.d,yh.us10.v,"diff");
+  (D.econ||[]).forEach(it=>{if(!it.h)return;if(/실질금리/.test(it.t))add("real","10년 실질금리(TIPS)","실질금리 변화(%p)",it.h.d,it.h.v,"diff");else if(/BEI|기대인플레/.test(it.t))add("bei","10년 기대인플레(BEI)","기대인플레 변화(%p)",it.h.d,it.h.v,"diff")});
+  (D.market||[]).forEach(m=>{const h=m.hist||(m.dates?{d:m.dates,v:m.series}:null);if(!h)return;if(/VIX/.test(m.name))add("vix","VIX(공포지수)","변동성 변화(%)",h.d,h.v,"pct");else if(/하이일드/.test(m.name))add("hy","하이일드 스프레드","신용 위험 변화(%p)",h.d,h.v,"diff")});
+  const B=(STK&&STK.bench)||{};
+  if(B.SPY)add("spy","S&P 500 (SPY)","미국 증시 전체",B.SPY.d,B.SPY.v,"pct");
+  if(B.UFO)add("ufo","우주 ETF (UFO)","우주 테마 전체",B.UFO.d,B.UFO.v,"pct");
+  const Q=STK&&STK.stocks&&STK.stocks.QQQ;if(Q&&Q.px&&curSym!=="QQQ")add("qqq","나스닥 100 (QQQ)","성장주·기술주 전체",Q.px.d,Q.px.v,"pct");
+  return F;
+}
+function msCard(S,order,up,dn,ac,mut){
+  const D=S.px.d,V=S.px.v,n=D.length,cut=new Date(Date.parse(D[n-1])-370*864e5).toISOString().slice(0,10);
+  let i0=D.findIndex(x=>x>=cut);if(i0<0)i0=0;const T=D.slice(i0),P=V.slice(i0);
+  const head=`<h2>매크로 민감도 <span class="sub" style="margin:0">매크로 요인·시장과 같이 움직이는 정도 · 종목 간 상관</span></h2>`;
+  if(T.length<45)return `<section class="card c12">${head}<div class="sub" style="margin-top:8px">상장 후 거래일이 충분하지 않아 계산할 수 없습니다. (최소 약 45거래일 필요, 현재 ${T.length}일)</div></section>`;
+  const sr=msRet(P,"pct"),F=msFactors(S.sym);
+  const rows=F.map(f=>{const fr=msRet(msAt(f.d,f.v,T),f.t);return{...f,fr,c1:msCorr(sr,fr,40),c60:msCorr(sr.slice(-60),fr.slice(-60),30)}}).filter(r=>r.c1!=null);
+  let body;
+  if(!rows.length)body=`<div class="sub" style="margin-top:8px">비교할 매크로 데이터가 아직 없습니다. 매크로 탭 데이터가 수집된 뒤 표시됩니다.</div>`;
+  else{
+    const sorted=rows.slice().sort((a,b)=>Math.abs(b.c1)-Math.abs(a.c1)),sel=rows.find(r=>r.k===msSel)||sorted[0];
+    const pos=rows.filter(r=>r.c1>0).sort((a,b)=>b.c1-a.c1)[0],neg=rows.filter(r=>r.c1<0).sort((a,b)=>a.c1-b.c1)[0];
+    const cc=x=>x==null?"-":`<b class="${x>=0?'up':'dn'}">${x>=0?"+":""}${x.toFixed(2)}</b>`;
+    const bar=x=>{if(x==null)return"";const w=Math.min(100,Math.abs(x)*100)/2;return `<div style="position:relative;height:10px;min-width:120px"><i style="position:absolute;left:50%;top:0;bottom:0;width:1px;background:var(--bd)"></i><i style="position:absolute;top:1px;height:8px;border-radius:3px;${x>=0?`left:50%;`:`right:50%;`}width:${w}%;background:${x>=0?up:dn};opacity:.75"></i></div>`};
+    const tr=sorted.map(r=>`<tr style="cursor:pointer;${r.k===sel.k?'background:var(--bd2,rgba(128,128,128,.12));':''}" onclick="setMs('${r.k}')"><td><b>${esc(r.n)}</b><div class="sub" style="margin:0">${esc(r.desc)}</div></td><td>${cc(r.c60)}</td><td>${cc(r.c1)}</td><td>${bar(r.c1)}</td></tr>`).join("");
+    // 롤링 상관 차트
+    const W=Math.max(300,Math.min(1210,($("v-stock").clientWidth||640)-68)),H=150,PL=6,PR=40,PT=10,PB=20,rd=[],rv=[];
+    for(let j=59;j<sr.length;j++){const c=msCorr(sr.slice(j-59,j+1),sel.fr.slice(j-59,j+1),30);if(c!=null){rd.push(T[j+1]);rv.push(c)}}
+    let rc="";
+    if(rd.length>5){const t0=Date.parse(rd[0]),t1=Date.parse(rd[rd.length-1]),X=k=>PL+(Date.parse(rd[k])-t0)/((t1-t0)||1)*(W-PL-PR),Y=a=>PT+(1-a)/2*(H-PT-PB),bd=C("--bd");
+      const hh=hv(rd,rv,X,Y,x=>(x>=0?"+":"")+x.toFixed(2),H,mut,ac);
+      const gl=[1,0.5,0,-0.5,-1].map(a=>`<line x1="${PL}" x2="${W-PR}" y1="${Y(a)}" y2="${Y(a)}" stroke="${a===0?mut:bd}" stroke-width="${a===0?1:.8}" ${a===0?'stroke-dasharray="4 3"':''}/><text x="${W-PR+5}" y="${Y(a)+4}" font-size="11" fill="${mut}">${a>0?"+":""}${a}</text>`).join("");
+      rc=`<div class="sub" style="margin:14px 0 2px"><b style="color:var(--tx)">${esc(S.sym)} ↔ ${esc(sel.n)}</b> · 최근 60거래일 롤링 상관 (위쪽 +1 = 같은 방향, 아래쪽 −1 = 반대 방향) · 마우스를 올리면 값이 보입니다</div>
+        <svg viewBox="0 0 ${W} ${H}"${hh[0]} style="cursor:crosshair;touch-action:pan-y">${gl}<polyline fill="none" stroke="${ac}" stroke-width="1.8" points="${rv.map((a,k)=>X(k).toFixed(1)+","+Y(a).toFixed(1)).join(" ")}"/><text x="${PL}" y="${H-5}" font-size="11" fill="${mut}">${sd(rd[0])}</text><text x="${W-PR}" y="${H-5}" font-size="11" text-anchor="end" fill="${mut}">${sd(rd[rd.length-1])}</text>${hh[1]}</svg>`}
+    body=`<div class="sub" style="margin:6px 0 0">${pos?`가장 같은 방향으로 움직이는 요인: <b style="color:var(--tx)">${esc(pos.n)}</b> (${cc(pos.c1)})`:""}${pos&&neg?" · ":""}${neg?`가장 반대로 움직이는 요인: <b style="color:var(--tx)">${esc(neg.n)}</b> (${cc(neg.c1)})`:""}</div>
+      <div class="scroll"><table><tr><th>요인 <span class="sub" style="margin:0;font-weight:400">(행을 누르면 아래 차트가 바뀜)</span></th><th>최근 60일</th><th>최근 1년</th><th>1년 상관 (0 = 무관)</th></tr>${tr}</table></div>${rc}`;
+  }
+  // 종목 간 상관 행렬
+  let mx="";
+  {const B=(STK&&STK.bench)||{},TT=B.SPY?(()=>{const dd=B.SPY.d,e=dd[dd.length-1],c2=new Date(Date.parse(e)-370*864e5).toISOString().slice(0,10);return dd.filter(x=>x>=c2)})():T;
+   const sy=order.filter(k=>STK.stocks[k]&&STK.stocks[k].px&&STK.stocks[k].px.v.length>45);
+   if(sy.length>=2&&TT.length>45){
+     const R={};sy.forEach(k=>{const st=STK.stocks[k];R[k]=msRet(msAt(st.px.d,st.px.v,TT).map((x,i)=>(st.px.d[0]>TT[i])?null:x),"pct")});
+     const cell=(a,b)=>{if(a===b)return `<td style="text-align:center;color:var(--mut)">—</td>`;const c=msCorr(R[a],R[b],40);if(c==null)return `<td style="text-align:center;color:var(--mut)">-</td>`;const al=Math.min(.75,Math.abs(c)*.8);return `<td style="text-align:center;background:${c>=0?`rgba(214,56,56,${al})`:`rgba(37,99,235,${al})`}"><b>${c.toFixed(2)}</b></td>`};
+     mx=`<div class="sub" style="margin:16px 0 2px"><b style="color:var(--tx)">관심종목끼리의 상관</b> · 최근 1년 일간 등락 · 1에 가까울수록 같이 움직여 분산 효과가 작음</div><div class="scroll"><table><tr><th></th>${sy.map(k=>`<th style="text-align:center">${esc(k)}</th>`).join("")}</tr>${sy.map(a=>`<tr style="${a===S.sym?'font-weight:700':''}"><td>${esc(a)}</td>${sy.map(b=>cell(a,b)).join("")}</tr>`).join("")}</table></div>`}}
+  return `<section class="card c12">${head}<div class="sub" style="margin:2px 0 0">최근 1년(${T.length}거래일) 일간 등락률을 요인의 일간 변화와 비교한 <b style="color:var(--tx)">상관계수</b>입니다. 주가·가격류는 등락률(%), 금리·스프레드는 변화폭(%p) 기준입니다.</div>${body}${mx}
+    <div class="sub" style="margin:10px 0 0">상관은 "같이 움직인 정도"일 뿐 원인이 아니며, 기간이 바뀌면 달라집니다(그래서 60일과 1년을 같이 표시). 전체 시장(S&P 500·QQQ)과 상관이 높은 건 시장 전체의 영향이고, 시장과 별개로 금리·달러에 민감한지는 두 값의 차이로 가늠하세요. 매크로 값은 일 1~3회 수집한 종가류라 시차가 조금 있을 수 있고, 비트코인은 주말에도 거래되어 평일 종가 기준으로 맞췄습니다.</div></section>`;
+}
+
 // 현금·희석 카드
 function finCard(S,tile,cur){
   const F=S.fin||{},H=(F.hist||[]).slice(),FL=S.filings;
@@ -555,8 +617,8 @@ function renderStock(){
   const instCard=`<section class="card c12"><h2>주요 기관 보유자 <span class="sub" style="margin:0">상위 5곳 · 13F 분기 보고 기준</span></h2>${instTable(S.inst)}<div class="sub" style="margin:8px 0 0">기관 전체 보유 비중 ${I.inst_pct!=null?"<b style='color:var(--tx)'>"+I.inst_pct.toFixed(1)+"%</b>":"-"}. 13F는 분기 종료 후 최대 45일 안에 제출되므로 실제와 최대 1~4개월 지연되며, 공매도·파생 포지션은 반영되지 않습니다. ‘직전 보고 대비’는 해당 기관이 직전 분기 보고보다 주식 수를 얼마나 늘리고(▲) 줄였는지(▼)입니다. 인덱스펀드(Vanguard·BlackRock 등)는 자동 매매라 변동 자체에 큰 의미를 두기 어렵습니다. 야후 파이낸스 값이라 누락·오류가 있을 수 있습니다.</div></section>`;
   const ph=(t,s)=>`<section class="card c12 ph"><h2>${t}</h2><p class="sub" style="margin:0">${s}</p></section>`;
   const w=(STK.meta&&STK.meta.warnings||[]).filter(x=>String(x).startsWith(curSym+":")||String(x).startsWith(curSym+" "));
-  const techCard=techRel(S,tile,up,dn,ac,mut),cmpCard=compCard(order),finC=finCard(S,tile,cur);
-  el.innerHTML=tabs+head+chart+techCard+cmpCard+finC+insCard+instCard
+  const techCard=techRel(S,tile,up,dn,ac,mut),msC=msCard(S,order,up,dn,ac,mut),cmpCard=compCard(order),finC=finCard(S,tile,cur);
+  el.innerHTML=tabs+head+chart+techCard+msC+cmpCard+finC+insCard+instCard
     +`<section class="card c6"><h2>수익</h2><p class="sub">분기 매출·순이익·EPS</p>${earn}</section>`
     +`<div class="c6" style="display:flex;flex-direction:column;gap:14px;min-width:0"><section class="card"><h2>애널리스트 목표주가</h2><p class="sub">월가 평균 목표가와 현재가 비교</p>${an}</section>${riskCard}</div>`
     +newsCard+secCard+conCard
