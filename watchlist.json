@@ -28,6 +28,13 @@
       "gov_q": [
         "Rocket Lab USA"
       ]
+    },
+    {
+      "sym": "ANT",
+      "name": "Anthropic",
+      "gov_q": [
+        "Anthropic"
+      ]
     }
   ]
 }
