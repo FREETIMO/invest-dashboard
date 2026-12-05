@@ -132,6 +132,26 @@ def buffett(warn):
 # ---- 한국 국고채 10년 (한국은행 ECOS 시장금리(일별), 무료 인증키 필요) ----
 ECOS = os.environ.get("ECOS_KEY", "")
 
+def ecos_fetch(table, cyc, code, days, page=1000):
+    """ECOS 시계열을 페이지로 나눠 가져옴(긴 기간). 첫 페이지 오류는 예외, 이후 페이지 오류는 거기까지만 사용."""
+    base = "https://ecos.bok.or.kr/api/"
+    end = datetime.date.today(); start = end - datetime.timedelta(days=days)
+    out, i = {}, 1
+    for _ in range(40):
+        js = json.loads(get(f"{base}StatisticSearch/{ECOS}/json/kr/{i}/{i + page - 1}/{table}/{cyc}/{start:%Y%m%d}/{end:%Y%m%d}/{code}"))
+        if "StatisticSearch" not in js:
+            if i == 1: raise ValueError(js.get("RESULT", {}).get("MESSAGE", "시계열 응답 오류"))
+            break
+        rows = js["StatisticSearch"]["row"]
+        for r in rows:
+            t, v = r.get("TIME", ""), r.get("DATA_VALUE")
+            if len(t) == 8 and v not in (None, ""): out[f"{t[:4]}-{t[4:6]}-{t[6:]}"] = float(v)
+        if len(rows) < page: break
+        i += page
+    if not out: raise ValueError("관측값 없음")
+    return out
+
+
 def ecos_kr10(days=400):
     base = "https://ecos.bok.or.kr/api/"
     # 통계표 817Y002 = 시장금리(일별). 항목코드를 이름("국고채(10년)")으로 찾아서 코드가 바뀌어도 대응
@@ -140,15 +160,7 @@ def ecos_kr10(days=400):
     cand = [r for r in js["StatisticItemList"]["row"] if "국고채" in r["ITEM_NAME"] and "10년" in r["ITEM_NAME"]]
     if not cand: raise ValueError("국고채(10년) 항목을 찾지 못함")
     code = cand[0]["ITEM_CODE"]
-    end = datetime.date.today(); start = end - datetime.timedelta(days=days)
-    js = json.loads(get(f"{base}StatisticSearch/{ECOS}/json/kr/1/500/817Y002/D/{start:%Y%m%d}/{end:%Y%m%d}/{code}"))
-    if "StatisticSearch" not in js: raise ValueError(js.get("RESULT", {}).get("MESSAGE", "시계열 응답 오류"))
-    out = {}
-    for r in js["StatisticSearch"]["row"]:
-        t, v = r.get("TIME", ""), r.get("DATA_VALUE")
-        if len(t) == 8 and v not in (None, ""): out[f"{t[:4]}-{t[4:6]}-{t[6:]}"] = float(v)
-    if not out: raise ValueError("관측값 없음")
-    return out
+    return ecos_fetch("817Y002", "D", code, days)
 
 
 # ---- 일본 국채 10년 (일본 재무성 공개 CSV, 일별, 키 불필요) ----
@@ -265,25 +277,32 @@ def monthly_yoy(d):
     return {k: (v / d[f"{int(k[:4]) - 1}{k[4:]}"] - 1) * 100 for k, v in d.items() if f"{int(k[:4]) - 1}{k[4:]}" in d}
 
 def last_n(d, n): return {k: d[k] for k in sorted(d)[-n:]}
+def thin(d):
+    """긴 시계열 압축: 최근 1년은 일별, 1~5년 전은 주별, 5년 이전은 월별(각 구간의 마지막 관측값)."""
+    ks = sorted(d)
+    if not ks: return {}
+    last = datetime.date.fromisoformat(ks[-1])
+    c1, c5 = (last - datetime.timedelta(days=365)).isoformat(), (last - datetime.timedelta(days=1826)).isoformat()
+    keep = {}
+    for k in ks:
+        if k >= c1: g = k
+        elif k >= c5:
+            y, w, _ = datetime.date.fromisoformat(k).isocalendar(); g = f"w{y}-{w:02d}"
+        else: g = "m" + k[:7]
+        keep[g] = k
+    return {k: d[k] for k in sorted(keep.values())}
+
 def pk(d, nd=2):
     ks = sorted(d); return {"d": ks, "v": [round(d[k], nd) for k in ks]}
 
-def bok_rate():
+def bok_rate(days=9500):
     base = "https://ecos.bok.or.kr/api/"
     js = json.loads(get(f"{base}StatisticItemList/{ECOS}/json/kr/1/100/722Y001/"))
     if "StatisticItemList" not in js: raise ValueError(js.get("RESULT", {}).get("MESSAGE", "항목 목록 응답 오류"))
     cand = [r for r in js["StatisticItemList"]["row"] if "기준금리" in r["ITEM_NAME"]]
     if not cand: raise ValueError("기준금리 항목을 찾지 못함")
     code = cand[0]["ITEM_CODE"]
-    end = datetime.date.today(); start = end - datetime.timedelta(days=400)
-    js = json.loads(get(f"{base}StatisticSearch/{ECOS}/json/kr/1/500/722Y001/D/{start:%Y%m%d}/{end:%Y%m%d}/{code}"))
-    if "StatisticSearch" not in js: raise ValueError(js.get("RESULT", {}).get("MESSAGE", "시계열 응답 오류"))
-    out = {}
-    for r in js["StatisticSearch"]["row"]:
-        t, v = r.get("TIME", ""), r.get("DATA_VALUE")
-        if len(t) == 8 and v not in (None, ""): out[f"{t[:4]}-{t[4:6]}-{t[6:]}"] = float(v)
-    if not out: raise ValueError("관측값 없음")
-    return out
+    return ecos_fetch("722Y001", "D", code, days)
 
 def econ(warn):
     items = []
@@ -296,40 +315,43 @@ def econ(warn):
         try:
             lv = fred(sid); y = monthly_yoy(lv); ks = sorted(y); k = ks[-1]
             mom = (lv[k] / lv[sorted(lv)[-2]] - 1) * 100
-            add(t, f"{y[k]:.1f}%", f"기준 {ym(k)} · 전월 대비 {mom:+.2f}% · 발표 시차 약 2~4주", last_n(y, 13), 1, "%")
+            add(t, f"{y[k]:.1f}%", f"기준 {ym(k)} · 전월 대비 {mom:+.2f}% · 발표 시차 약 2~4주", thin(y), 1, "%")
         except Exception as e: warn.append(f"{t} 실패: {type(e).__name__} {str(e)[:80]}")
     try:
         u = fred("UNRATE"); k = sorted(u)[-1]
-        add("미국 실업률", f"{u[k]:.1f}%", f"기준 {ym(k)} · 오를수록 경기 둔화 신호", last_n(u, 13), 1, "%")
+        add("미국 실업률", f"{u[k]:.1f}%", f"기준 {ym(k)} · 오를수록 경기 둔화 신호", thin(u), 1, "%")
     except Exception as e: warn.append(f"실업률 실패: {type(e).__name__} {str(e)[:80]}")
     try:
         pl = fred("PAYEMS"); ks = sorted(pl)
         df = {ks[i]: pl[ks[i]] - pl[ks[i - 1]] for i in range(1, len(ks))}
         k = sorted(df)[-1]
-        add("미국 비농업 고용 (전월 대비 증감)", f"{df[k]:+,.0f}천명", f"기준 {ym(k)} · 속보치 이후 수정될 수 있음", last_n(df, 13), 0, "천명", "점선 = 0 · 마이너스 = 고용 감소")
+        add("미국 비농업 고용 (전월 대비 증감)", f"{df[k]:+,.0f}천명", f"기준 {ym(k)} · 속보치 이후 수정될 수 있음", thin(df), 0, "천명", "점선 = 0 · 마이너스 = 고용 감소")
     except Exception as e: warn.append(f"비농업 고용 실패: {type(e).__name__} {str(e)[:80]}")
     try:
         rr = fred("DFII10"); k = sorted(rr)[-1]
-        add("미국 10년 실질금리 (TIPS)", f"{rr[k]:.2f}%", f"기준 {k} · 물가를 뺀 실제 금리. 높을수록 성장주·금·비트코인에 불리", last_n(rr, 250), 2, "%")
+        add("미국 10년 실질금리 (TIPS)", f"{rr[k]:.2f}%", f"기준 {k} · 물가를 뺀 실제 금리. 높을수록 성장주·금·비트코인에 불리", thin(rr), 2, "%")
     except Exception as e: warn.append(f"실질금리 실패: {type(e).__name__} {str(e)[:80]}")
     try:
         be = fred("T10YIE"); k = sorted(be)[-1]
-        add("미국 10년 기대인플레이션 (BEI)", f"{be[k]:.2f}%", f"기준 {k} · 채권시장이 예상하는 향후 10년 평균 물가", last_n(be, 250), 2, "%")
+        add("미국 10년 기대인플레이션 (BEI)", f"{be[k]:.2f}%", f"기준 {k} · 채권시장이 예상하는 향후 10년 평균 물가", thin(be), 2, "%")
     except Exception as e: warn.append(f"기대인플레이션 실패: {type(e).__name__} {str(e)[:80]}")
     try:
         m2 = fred("M2SL"); y = monthly_yoy(m2); k = sorted(y)[-1]
-        add("미국 M2 통화량 (전년 대비)", f"{y[k]:+.1f}%", f"기준 {ym(k)} · 시중 통화량 증가율. 오를수록 유동성 확대 · 발표 시차 약 1개월", last_n(y, 13), 1, "%", "점선 = 0 · 마이너스 = 통화량 감소", )
+        add("미국 M2 통화량 (전년 대비)", f"{y[k]:+.1f}%", f"기준 {ym(k)} · 시중 통화량 증가율. 오를수록 유동성 확대 · 발표 시차 약 1개월", thin(y), 1, "%", "점선 = 0 · 마이너스 = 통화량 감소", )
     except Exception as e: warn.append(f"M2 실패: {type(e).__name__} {str(e)[:80]}")
     us_hi = None
     try:
         hi, lo = fred("DFEDTARU"), fred("DFEDTARL"); k = sorted(hi)[-1]; us_hi = hi[k]
-        add("미국 기준금리 (연준 목표 상단)", f"{hi[k]:.2f}%", f"목표 범위 {lo[sorted(lo)[-1]]:.2f}~{hi[k]:.2f}% · 기준 {k}", last_n(hi, 365), 2, "%")
+        add("미국 기준금리 (연준 목표 상단)", f"{hi[k]:.2f}%", f"목표 범위 {lo[sorted(lo)[-1]]:.2f}~{hi[k]:.2f}% · 기준 {k}", thin(hi), 2, "%")
     except Exception as e: warn.append(f"연준 기준금리 실패: {type(e).__name__} {str(e)[:80]}")
     if ECOS:
         try:
-            b = bok_rate(); k = max(b)
+            try: b = bok_rate()
+            except Exception as e:
+                warn.append(f"한국 기준금리 장기 이력 실패(최근 1년만 사용): {type(e).__name__} {str(e)[:80]}"); b = bok_rate(400)
+            k = max(b)
             gap = f" · 미국 상단 대비 {b[k] - us_hi:+.2f}%p" if us_hi is not None else ""
-            add("한국은행 기준금리", f"{b[k]:.2f}%", f"기준 {k}{gap}", last_n(b, 365), 2, "%")
+            add("한국은행 기준금리", f"{b[k]:.2f}%", f"기준 {k}{gap}", thin(b), 2, "%")
         except Exception as e: warn.append(f"한국 기준금리 실패: {type(e).__name__} {str(e)[:100]}")
     else: warn.append("ECOS_KEY 없음: 한국 기준금리 제외")
     return items
@@ -366,7 +388,9 @@ def main():
     kr = None
     if ECOS:
         try:
-            kr = ecos_kr10()
+            try: kr = ecos_kr10(9500)
+            except Exception as e:
+                warn.append(f"한국 10년물 장기 이력 실패(최근 1년만 사용): {type(e).__name__} {str(e)[:80]}"); kr = ecos_kr10(400)
             data["kr10"] = {"v": tail(kr, 60), "asof": max(kr)}
         except Exception as e: warn.append(f"한국 10년물 실패: {type(e).__name__} {str(e)[:120]}")
     else: warn.append("ECOS_KEY 없음: 한국 10년물 제외")
@@ -383,12 +407,12 @@ def main():
         def pack(d):
             ks = sorted(d); return {"d": ks, "v": [round(d[k], 3) for k in ks]}
         spd = {k: y10[k] - m3[k] for k in y10 if k in m3}   # 10년물 - 3개월물
-        yh = {"us10": pack(lastyear(y10)), "us3m": pack(lastyear(m3)), "spread": pack(lastyear(spd))}
+        yh = {"us10": pack(thin(y10)), "us3m": pack(thin(m3)), "spread": pack(thin(spd))}
         if kr:
-            k1 = lastyear(kr); kd = sorted(k1); us = align(y10, kd)
+            k1 = thin(kr); kd = sorted(k1); us = align(y10, kd)
             yh["kr10"] = pack(k1)
             yh["gap"] = pack({d: k1[d] - u for d, u in zip(kd, us) if u is not None})
-        if jp: yh["jp10"] = pack(lastyear(jp))
+        if jp: yh["jp10"] = pack(thin(jp))
         data["yh"] = yh
     except Exception as e: warn.append(f"금리 1년 시리즈 실패: {type(e).__name__} {str(e)[:100]}")
     # 시장 열기 지표 + 종합 점수
