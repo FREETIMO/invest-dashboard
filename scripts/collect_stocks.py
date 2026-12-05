@@ -50,6 +50,7 @@ def get_price(t):
     return {
         "px": {"d": [day(i) for i in h.index], "v": [round(float(x), 2) for x in h["Close"]]},
         "vol": vol[-1],
+        "vh": vol,                                        # 일별 거래량(가격과 같은 날짜 순서): 거래량 급증 표시용
         "avgvol": int(sum(vol[-20:]) / len(vol[-20:])),
         "asof": day(h.index[-1]),
     }
@@ -294,6 +295,27 @@ def get_fin(t):
     debt = _row(bs, "Total Debt")
     if debt is not None:
         out["debt"] = float(debt.iloc[0])                        # 리스 부채 포함(야후 기준)
+    # 분기별 이력(최대 8분기): 현금·부채·잉여현금흐름·발행주식수
+    try:
+        def cell(df, names, col):
+            if df is None or getattr(df, "empty", True) or col not in df.columns: return None
+            for nm in names:
+                if nm in df.index:
+                    v = num(df.loc[nm, col])
+                    if v is not None: return v
+            return None
+        cols = sorted(set(list(bs.columns if bs is not None else []) + list(cf.columns if cf is not None else [])))[-8:]
+        hist = []
+        for c in cols:
+            h = {"q": day(c),
+                 "cash": cell(bs, ["Cash Cash Equivalents And Short Term Investments", "Cash And Cash Equivalents"], c),
+                 "debt": cell(bs, ["Total Debt"], c),
+                 "fcf": cell(cf, ["Free Cash Flow"], c),
+                 "sh": cell(bs, ["Ordinary Shares Number", "Share Issued"], c)}
+            if any(h[k] is not None for k in ("cash", "debt", "fcf", "sh")): hist.append(h)
+        if hist: out["hist"] = hist
+    except Exception:
+        pass
     if fcf is not None:
         f = [float(x) for x in fcf.iloc[:4]]
         out["fcf_q"] = round(sum(f) / len(f))                    # 분기 평균 FCF (음수 = 현금 소진)
@@ -749,8 +771,21 @@ def main():
         stocks[sym] = s
         time.sleep(2)
 
+    # 비교 기준 지수·ETF(상대강도 차트용): S&P 500, 우주 ETF
+    old_b = {}
+    try: old_b = json.loads(p.read_text(encoding="utf-8")).get("bench", {}) if p.exists() else {}
+    except Exception: pass
+    bench = {}
+    for key, sym_, nm in (("SPY", "SPY", "S&P 500 (SPY)"), ("UFO", "UFO", "우주 ETF (UFO)")):
+        b = retry(lambda: get_price(yf.Ticker(sym_)), f"비교 {sym_}", warn, tries=2)
+        if b is not None:
+            bench[key] = {"name": nm, "d": b["px"]["d"], "v": b["px"]["v"]}
+        elif key in old_b:
+            bench[key] = old_b[key]; warn.append(f"비교 {sym_}: 실패 -> 이전 값 유지")
+        time.sleep(2)
+
     now = datetime.datetime.now(KST).strftime("%Y-%m-%d %H:%M KST")
-    out = {"meta": {"updated": now, "warnings": warn}, "order": order, "stocks": stocks}
+    out = {"meta": {"updated": now, "warnings": warn}, "order": order, "stocks": stocks, "bench": bench}
     pathlib.Path("data").mkdir(exist_ok=True)
     p.write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     print("saved", now, list(stocks), warn)
