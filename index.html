@@ -138,14 +138,8 @@ function fxRow(label,dates,vals,up,dn,ac,mut){
 function fxCard(f,idx,ac,up,dn,mut){
   const Hh=DATA.fx_hist;
   if(!Hh||!Hh.dates||!Hh.v||!Hh.v[idx]) return fxShort(f,ac,up,dn,mut);
-  const D=Hh.dates,V=Hh.v[idx],end=new Date(D[D.length-1]);
-  const rows=[["6개월",m=>end.setMonth(end.getMonth()-m),6],["1년",null,12],["5년",null,60]].map(r=>{
-    const c=new Date(D[D.length-1]);c.setMonth(c.getMonth()-r[2]);const cs=c.toISOString().slice(0,10);
-    let st=D.findIndex(x=>x>=cs);if(st<0)st=0;
-    const short=D[0]>cs&&(Date.parse(D[0])-Date.parse(cs))>20*864e5;
-    return fxRow(r[0]+(short?" (가용 구간)":""),D.slice(st),V.slice(st),up,dn,ac,mut);
-  }).join("");
-  return `<div class="mini"><div class="sub">${f[0]}</div><div class="big">${f[1].toLocaleString()}</div>${rows}</div>`;
+  const cur=RS[f[0]]||"1년",sl=rsSlice({d:Hh.dates,v:Hh.v[idx]},cur,RNG2);
+  return `<div class="mini"><div class="sub" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:4px"><span>${f[0]}</span>${rsBtns(f[0],cur,RNG2)}</div><div class="big">${f[1].toLocaleString()}</div>${fxRow(sl.lab,sl.h.d,sl.h.v,up,dn,ac,mut)}</div>`;
 }
 function rateRow(h,mult,nd,unit,zero,up,dn,ac,mut,lab){
   const d=h.d,v=h.v.map(a=>a*mult),n=v.length,W=200,H=50,P=5;
@@ -165,10 +159,11 @@ function rateRow(h,mult,nd,unit,zero,up,dn,ac,mut,lab){
     <div style="font-size:12px;display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap"><span class="up">▲ 고점 ${fv(v[hi])} (${dt(hi)})</span><span class="dn">▼ 저점 ${fv(v[lo])} (${dt(lo)})</span></div>
     ${zero?`<div class="sub" style="margin:2px 0 0">${zero}</div>`:""}</div>`;
 }
-const RS={},RNG=[["1년",365],["3년",1095],["5년",1826],["전체",0]];
+const RS={},RNG=[["1년",365],["3년",1095],["5년",1826],["전체",0]],RNG2=[["6개월",183],["1년",365],["5년",1826],["전체",0]];
 function rsSet(k,r){RS[k]=r;render()}
-function rsSlice(h,r){
-  const d=h.d,n=d.length,days=(RNG.find(x=>x[0]===r)||RNG[0])[1];
+function rsBtns(key,cur,rng){return `<span class="tabs" style="margin:0 0 0 8px;display:inline-flex;gap:4px">${rng.map(r=>`<button class="${r[0]===cur?'on':''}" style="padding:1px 9px;font-size:11px" onclick='rsSet(${JSON.stringify(key)},"${r[0]}")'>${r[0]}</button>`).join("")}</span>`}
+function rsSlice(h,r,rng){
+  rng=rng||RNG;const d=h.d,n=d.length,days=(rng.find(x=>x[0]===r)||rng.find(x=>x[0]==="1년"))[1];
   if(!days)return{h,lab:"전체"};
   const cut=new Date(Date.parse(d[n-1])-days*864e5).toISOString().slice(0,10);
   let st=d.findIndex(x=>x>=cut);if(st<0)st=0;
@@ -178,19 +173,14 @@ function rsSlice(h,r){
 function rateCard(it,up,dn,ac,mut){
   const ok=it.h&&it.h.d&&it.h.d.length>=10;
   const cur=RS[it.t]||"1년",sl=ok?rsSlice(it.h,cur):null;
-  const btn=ok?`<span class="tabs" style="margin:0 0 0 8px;display:inline-flex;gap:4px">${RNG.map(r=>`<button class="${r[0]===cur?'on':''}" style="padding:1px 9px;font-size:11px" onclick='rsSet(${JSON.stringify(it.t)},"${r[0]}")'>${r[0]}</button>`).join("")}</span>`:"";
+  const btn=ok?rsBtns(it.t,cur,RNG):"";
   const body=ok?rateRow(sl.h,it.mult,it.nd,it.unit,it.zero,up,dn,ac,mut,sl.lab):(it.fb?spark(it.fb,ac)+(it.zero?`<div class="sub" style="margin:2px 0 0">${it.zero}</div>`:""):"");
   return `<div class="mini"><div class="sub" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:4px"><span>${it.t}</span>${btn}</div><div class="big">${it.big}</div>${it.note?`<div class="sub" style="margin:0">${it.note}</div>`:""}${body}</div>`;
 }
 function cmCard(c,up,dn,ac,mut){
-  const D=c.d,V=c.v,fm=v=>v.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});
-  const rows=[["6개월",6],["1년",12],["5년",60]].map(r=>{
-    const e=new Date(D[D.length-1]);e.setMonth(e.getMonth()-r[1]);const cs=e.toISOString().slice(0,10);
-    let st=D.findIndex(x=>x>=cs);if(st<0)st=0;
-    const short=D[0]>cs&&(Date.parse(D[0])-Date.parse(cs))>20*864e5;
-    return fxRow(r[0]+(short?" (가용 구간)":""),D.slice(st),V.slice(st),up,dn,ac,mut);
-  }).join("");
-  return `<div class="mini"><div class="sub">${c.name} (${c.unit})${({"구리":" (경기선행)","비트코인":" (위험선호)"})[c.name]||""}</div><div class="big">${fm(c.last)}</div>${chg(c.last,c.prev)} <span class="sub" style="margin:0">전일 대비 · 기준 ${c.asof}</span>${rows}</div>`;
+  const fm=v=>v.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:c.last<10?4:2});
+  const cur=RS[c.name]||"1년",sl=rsSlice({d:c.d,v:c.v},cur,RNG2);
+  return `<div class="mini"><div class="sub" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:4px"><span>${c.name} (${c.unit})${({"구리":" (경기선행)","비트코인":" (위험선호)"})[c.name]||""}</span>${rsBtns(c.name,cur,RNG2)}</div><div class="big">${fm(c.last)}</div>${chg(c.last,c.prev)} <span class="sub" style="margin:0">전일 대비 · 기준 ${c.asof}</span>${fxRow(sl.lab,sl.h.d,sl.h.v,up,dn,ac,mut)}</div>`;
 }
 function idxTable(){
   const X=DATA.idx;if(!X)return`<div class="sub" style="margin:10px 0 0">지수 현재가·최고점 대비는 다음 갱신 후 표시됩니다.</div>`;
