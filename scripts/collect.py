@@ -308,6 +308,18 @@ def econ(warn):
         k = sorted(df)[-1]
         add("미국 비농업 고용 (전월 대비 증감)", f"{df[k]:+,.0f}천명", f"기준 {ym(k)} · 속보치 이후 수정될 수 있음", last_n(df, 13), 0, "천명", "점선 = 0 · 마이너스 = 고용 감소")
     except Exception as e: warn.append(f"비농업 고용 실패: {type(e).__name__} {str(e)[:80]}")
+    try:
+        rr = fred("DFII10"); k = sorted(rr)[-1]
+        add("미국 10년 실질금리 (TIPS)", f"{rr[k]:.2f}%", f"기준 {k} · 물가를 뺀 실제 금리. 높을수록 성장주·금·비트코인에 불리", last_n(rr, 250), 2, "%")
+    except Exception as e: warn.append(f"실질금리 실패: {type(e).__name__} {str(e)[:80]}")
+    try:
+        be = fred("T10YIE"); k = sorted(be)[-1]
+        add("미국 10년 기대인플레이션 (BEI)", f"{be[k]:.2f}%", f"기준 {k} · 채권시장이 예상하는 향후 10년 평균 물가", last_n(be, 250), 2, "%")
+    except Exception as e: warn.append(f"기대인플레이션 실패: {type(e).__name__} {str(e)[:80]}")
+    try:
+        m2 = fred("M2SL"); y = monthly_yoy(m2); k = sorted(y)[-1]
+        add("미국 M2 통화량 (전년 대비)", f"{y[k]:+.1f}%", f"기준 {ym(k)} · 시중 통화량 증가율. 오를수록 유동성 확대 · 발표 시차 약 1개월", last_n(y, 13), 1, "%", "점선 = 0 · 마이너스 = 통화량 감소", )
+    except Exception as e: warn.append(f"M2 실패: {type(e).__name__} {str(e)[:80]}")
     us_hi = None
     try:
         hi, lo = fred("DFEDTARU"), fred("DFEDTARL"); k = sorted(hi)[-1]; us_hi = hi[k]
