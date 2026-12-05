@@ -51,10 +51,11 @@ def indicator(name, series, div, unit, nd, hint, win=None):
     vals = [series[k] / div for k in ks]
     cur, avg = vals[-1], sum(vals) / len(vals)
     std = (sum((v - avg) ** 2 for v in vals) / len(vals)) ** .5
+    th = thin(series)                                  # 차트용 전체 이력(최근 1년 일별 · 이후 주별 · 5년 이전 월별)
     return {"name": name, "unit": unit, "nd": nd, "hint": hint, "asof": ks[-1],
             "cur": round(cur, 3), "avg": round(avg, 3), "std": round(std, 4), "dev": round((cur / avg - 1) * 100, 1) if avg else None,
             "min": round(min(vals), 3), "max": round(max(vals), 3), "n": len(vals), "years": round(len(vals) / 250, 1),
-            "series": [round(v, 3) for v in vals], "dates": ks}
+            "hist": {"d": list(th), "v": [round(v / div, 3) for v in th.values()]}}
 
 def align(series, dates):
     ks = sorted(series); out = []
@@ -438,7 +439,11 @@ def main():
     if KEY:
         for pos, name, title, hint in ((0, "deposit", "투자자예탁금", "증시 대기 자금. 많을수록 주식을 살 수 있는 현금이 많다는 뜻"),
                                        (1, "credit", "신용융자 잔고", "빚내서 주식을 산 금액. 많을수록 빚투가 많다는 뜻")):
-            try: add(pos, title, kofia(name), UNIT, "조원", 1, hint, +1, WIN_KR)
+            try:
+                try: ser = kofia(name, 3700)               # 약 10년 이력(차트 전체 버튼용)
+                except Exception as e:
+                    warn.append(f"{title} 장기 이력 실패(최근 약 2년만 사용): {type(e).__name__} {str(e)[:60]}"); ser = kofia(name)
+                add(pos, title, ser, UNIT, "조원", 1, hint, +1, WIN_KR)
             except Exception as e: warn.append(f"{title} 실패: {e}")
     else: warn.append("DATA_GO_KR_KEY 없음: 한국 지표 제외")
     if mk: data["market"] = mk
