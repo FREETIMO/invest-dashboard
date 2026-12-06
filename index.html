@@ -26,6 +26,19 @@ nav{position:sticky;top:env(safe-area-inset-top,0px);z-index:10;background:var(-
 .alert{max-width:1320px;margin:10px auto 0;padding:0 16px}
 .alert>div{border:1px solid #d99a00;background:rgba(217,154,0,.12);border-radius:10px;padding:8px 12px;font-size:13px;line-height:1.6}
 .alert>div.red{border-color:#d9363e;background:rgba(217,54,62,.12)}
+.postit{position:fixed;right:16px;top:76px;z-index:9;width:232px;padding:14px 16px 12px;background:#fff59a;color:#3d3500;border-radius:3px 3px 14px 3px;box-shadow:0 8px 18px rgba(0,0,0,.28),inset 0 -14px 18px -14px rgba(160,130,0,.35);transform:rotate(1.8deg);transform-origin:top right;font-size:14px;line-height:1.6;font-weight:600;letter-spacing:-.2px;transition:opacity .3s ease,transform .3s ease}
+.postit::before{content:"";position:absolute;top:-9px;left:50%;width:56px;height:18px;margin-left:-28px;background:rgba(255,255,255,.55);box-shadow:0 1px 3px rgba(0,0,0,.18);transform:rotate(-3deg)}
+.postit .q{display:block;min-height:3.2em;transition:opacity .35s ease}
+.postit .q.fade{opacity:0}
+.postit .ft{display:flex;justify-content:space-between;align-items:center;margin-top:8px;font-size:11px;font-weight:400;opacity:.7}
+.postit button{border:0;background:none;color:inherit;font:inherit;cursor:pointer;padding:0 2px}
+.postit button:hover{opacity:.6}
+.postit.min{width:auto;padding:5px 12px;border-radius:3px 3px 10px 3px;cursor:pointer}
+.postit.min .q,.postit.min .ft{display:none}
+.postit .mn{display:none;font-size:13px}
+.postit.min .mn{display:inline}
+@media (max-width:760px){.postit{width:170px;font-size:12.5px;padding:12px 12px 10px;top:70px;right:8px}}
+@media print{.postit{display:none}}
 .logo{width:30px;height:30px;border-radius:8px;object-fit:cover;vertical-align:middle;margin-right:8px}
 main[hidden]{display:none}
 h1{font-size:22px;margin:0}
@@ -82,6 +95,7 @@ main#v-stock{align-items:start}
     <div class="seg" role="tablist"><span class="pill" id="pill"></span><button id="tb-macro" class="on" role="tab" onclick="setView('macro')">🌐 매크로</button><button id="tb-stock" role="tab" onclick="setView('stock')">🔎 주식</button></div></div>
   <span class="badge" id="badge">샘플 데이터</span>
 </div></nav>
+<aside class="postit" id="postit" hidden aria-label="투자 명언"><span class="mn">📌 명언</span><span class="q" id="pq"></span><div class="ft"><span id="pc"></span><span><button type="button" id="pn" title="다음 문장">↻ 다음</button> <button type="button" id="pm" title="접기">▁ 접기</button></span></div></aside>
 <div id="alert" class="alert" hidden></div>
 <main id="v-macro">
   <section class="card c12" id="phase"></section>
@@ -1017,6 +1031,29 @@ async function checkHealth(){
     const el=$("alert");if(msgs.length){el.innerHTML=`<div class="${red?"red":""}">⚠ ${msgs.join("<br>⚠ ")}</div>`;el.hidden=false}else el.hidden=true;
   }catch(e){}
 }
+// ===== 투자 명언 포스트잇: 문장은 quotes.json 에서 불러옴 (파일만 고치면 추가·수정 가능) =====
+(async function(){
+  const box=document.getElementById("postit");if(!box)return;
+  let Q=[];
+  try{const r=await fetch("quotes.json",{cache:"no-store"});if(r.ok){const j=await r.json();Q=(Array.isArray(j)?j:(j&&j.quotes)||[]).map(x=>typeof x==="string"?x:(x&&x.text)||"").map(x=>String(x).trim()).filter(Boolean)}}catch(e){}
+  if(!Q.length)return;                       // 파일이 없거나 비어 있으면 포스트잇을 숨김
+  const q=document.getElementById("pq"),c=document.getElementById("pc");
+  let i=Math.floor(Math.random()*Q.length),t=null;
+  const show=(anim)=>{const set=()=>{q.textContent="“"+Q[i]+"”";c.textContent=(i+1)+" / "+Q.length;q.classList.remove("fade")};
+    if(anim){q.classList.add("fade");setTimeout(set,300)}else set()};
+  const next=()=>{if(Q.length>1){let k;do{k=Math.floor(Math.random()*Q.length)}while(k===i);i=k}show(true)};
+  const auto=()=>{clearInterval(t);t=setInterval(()=>{if(!box.matches(":hover")&&!box.classList.contains("min")&&!document.hidden)next()},45000)};
+  const setMin=m=>{box.classList.toggle("min",m);try{localStorage.setItem("postit_min",m?"1":"0")}catch(e){}};
+  let m=false;try{m=localStorage.getItem("postit_min")==="1"}catch(e){}
+  setMin(m);
+  document.getElementById("pn").onclick=e=>{e.stopPropagation();next();auto()};
+  document.getElementById("pm").onclick=e=>{e.stopPropagation();setMin(true)};
+  box.addEventListener("click",()=>{if(box.classList.contains("min"))setMin(false)});
+  const place=()=>{const n=document.querySelector("nav");box.style.top=(n?n.offsetHeight+12:76)+"px"};
+  place();addEventListener("resize",place);
+  show(false);box.hidden=false;auto();
+})();
+
 let rzT;addEventListener("resize",()=>{clearTimeout(rzT);rzT=setTimeout(()=>{if(stkState==="ok"&&!$("v-stock").hidden)renderStock()},150)});
 matchMedia("(prefers-color-scheme: dark)").addEventListener("change",render);
 </script>
