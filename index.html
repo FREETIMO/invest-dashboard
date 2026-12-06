@@ -330,9 +330,9 @@ function phaseCard(up,dn,ac,mut){
     let l=0,z=null,pers=false;
     if(di){z=di.sd!=null?di.d3/di.sd:di.d3/P.sd0;pers=di.d3>0&&di.d1>0;if(pers&&z>=PH.dir.warn)l=2;else if(pers&&z>=PH.dir.note)l=1;else if(!pers&&z>=PH.dir.warn)l=1}
     if(now>=P.floor)l=Math.max(l,1);
-    const sg=v=>(v>=0?"+":"")+v.toFixed(nd),arrow=!di?"":pers?"▲ 상승 지속":(di.d3<0&&di.d1<0)?"▼ 하락":"↔ 혼조";
+    const sg=v=>(v>=0?"+":"")+v.toFixed(nd),arrow=!di?"":pers?"▲":(di.d3<0&&di.d1<0)?"▼":"↔";
     const txt=now.toFixed(nd)+unit+(di?` (3개월 ${sg(di.d3)}${unit} ${arrow})`:"");
-    const rule=(di?`3개월·1개월 변화가 모두 상승이고 3개월 상승폭이 평소 3개월 변동폭의 ${PH.dir.warn}배↑ = 경고, ${PH.dir.note}배↑ = 주의 · 지금은 ${z<0?"−":""}${Math.abs(z).toFixed(1)}배${di.sd!=null?` (평소 변동폭 σ ${di.sd.toFixed(nd)}${unit})`:" (이력이 짧아 임시 기준 사용)"}`:"방향을 계산할 이력이 부족해 수준만 봅니다")+` · 수준이 ${P.floor}${unit}↑이면 방향과 관계없이 최소 주의`;
+    const rule=(di?`3개월·1개월 변화가 모두 상승(▲)이고 3개월 상승폭이 평소 3개월 변동폭의 ${PH.dir.warn}배↑ = 경고, ${PH.dir.note}배↑ = 주의 (▼ 하락, ↔ 혼조) · 지금은 ${z<0?"−":""}${Math.abs(z).toFixed(1)}배${di.sd!=null?` (평소 변동폭 σ ${di.sd.toFixed(nd)}${unit})`:" (이력이 짧아 임시 기준 사용)"}`:"방향을 계산할 이력이 부족해 수준만 봅니다")+` · 수준이 ${P.floor}${unit}↑이면 방향과 관계없이 최소 주의`;
     add(g,name,now,txt,l,rule,desc)};
   const hyM=mI(/하이일드/),hy=mv(hyM),hyH=hyM&&(hyM.hist||(hyM.dates?{d:hyM.dates,v:hyM.series}:null));
   if(hy!=null)dirRow("경기","하이일드 스프레드",hy,hyH?dirInfo(hyH.d,hyH.v):null,PH.hy,"%p",2,"신용시장이 위험을 얼마나 두려워하는지 — 오르는 방향이 이어지는지 봅니다");
@@ -356,10 +356,10 @@ function phaseCard(up,dn,ac,mut){
   const chips=G.map(g=>{const x=sc(g);if(!x)return"";const [t,l]=lab[g](x.s);return `<div class="tile" style="border-left:4px solid ${wc(l)}"><div class="sub" style="margin:0">${g}</div><div class="big" style="font-size:18px">${t}</div><div class="sub" style="margin:0">경고 ${x.w} · 주의 ${x.y} · 양호 ${x.n-x.w-x.y} (총 ${x.n}개)</div></div>`}).join("");
   const worst=S.filter(x=>x.lvl===2).map(x=>x.n+" "+x.txt),watch=S.filter(x=>x.lvl===1).map(x=>x.n+" "+x.txt);
   const one=G.map(g=>{const x=sc(g);return x?g+" "+lab[g](x.s)[0]:""}).filter(Boolean).join(" · ");
-  const tr=S.map(x=>`<tr><td style="text-align:left"><span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${wc(x.lvl)};margin-right:6px"></span>${x.g}</td><td style="text-align:left"><b>${esc(x.n)}</b><div class="sub" style="margin:0">${esc(x.desc)}</div></td><td><b>${esc(x.txt)}</b></td><td><b style="color:${wc(x.lvl)}">${["양호","주의","경고"][x.lvl]}</b></td><td class="sub" style="margin:0;text-align:left">${esc(x.rule)}</td></tr>`).join("");
+  const tr=S.map(x=>`<tr><td style="text-align:left;white-space:nowrap"><span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${wc(x.lvl)};margin-right:6px"></span>${x.g}</td><td style="text-align:left;min-width:150px"><b>${esc(x.n)}</b><div class="sub" style="margin:0">${esc(x.desc)}</div></td><td style="white-space:nowrap"><b>${esc(x.txt)}</b></td><td style="white-space:nowrap"><b style="color:${wc(x.lvl)}">${["양호","주의","경고"][x.lvl]}</b></td><td class="sub" style="margin:0;text-align:left;min-width:260px">${esc(x.rule)}</td></tr>`).join("");
   return `<section class="card c12">${head}<div style="font-size:15px;margin:8px 0 10px"><b>${esc(one)}</b></div><div class="stats" style="margin-top:0">${chips}</div>
   ${worst.length?`<div class="sub" style="margin:10px 0 0"><b style="color:#d9363e">경고</b>: ${worst.map(esc).join(" · ")}</div>`:""}${watch.length?`<div class="sub" style="margin:4px 0 0"><b style="color:#d99a00">주의</b>: ${watch.map(esc).join(" · ")}</div>`:""}
-  <div class="scroll"><table><tr><th style="text-align:left">구분</th><th style="text-align:left">지표</th><th>현재</th><th>상태</th><th style="text-align:left">기준</th></tr>${tr}</table></div>
+  <div class="scroll"><table><tr><th style="text-align:left;white-space:nowrap">구분</th><th style="text-align:left;min-width:150px">지표</th><th style="white-space:nowrap">현재</th><th style="white-space:nowrap">상태</th><th style="text-align:left;min-width:260px">기준</th></tr>${tr}</table></div>
   <div class="sub" style="margin:10px 0 0">이 요약은 제가 정한 임계값에 현재 값이 해당하는지를 세는 규칙이며(코드 상단 <code>PH</code> 설정에서 숫자만 바꿔 조정 가능), 경제 전문가의 판단이나 예측이 아닙니다. 지표마다 발표 시차가 있고(고용·물가는 한 달 전 값), 전례 없는 충격은 규칙이 잡지 못합니다. 하이일드 스프레드와 실질금리는 수준이 아니라 3개월 변화의 방향으로 판정하는데, 오르는 방향이 이어질 때 주가가 약해지는 경향이 있다는 것일 뿐 매매 시점을 알려 주는 신호가 아닙니다. 투자 판단에는 참고용으로만 쓰세요.</div></section>`;
 }
 
