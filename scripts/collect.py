@@ -70,7 +70,7 @@ def indicator(name, series, div, unit, nd, hint, win=None):
     th = thin(series)                                  # 차트용 전체 이력(최근 1년 일별 · 이후 주별 · 5년 이전 월별)
     return {"name": name, "unit": unit, "nd": nd, "hint": hint, "asof": ks[-1],
             "cur": round(cur, 3), "avg": round(avg, 3), "std": round(std, 4), "dev": round((cur / avg - 1) * 100, 1) if avg else None,
-            "min": round(min(vals), 3), "max": round(max(vals), 3), "n": len(vals), "years": round(len(vals) / 250, 1),
+            "win": win or WIN, "min": round(min(vals), 3), "max": round(max(vals), 3), "n": len(vals), "years": round(len(vals) / 250, 1),
             "hist": {"d": list(th), "v": [round(v / div, 3) for v in th.values()]}}
 
 def align(series, dates):
@@ -82,6 +82,48 @@ def align(series, dates):
 
 def hlabel(v):
     return "냉각" if v < 25 else "다소 냉각" if v < 40 else "평균 수준" if v <= 60 else "다소 과열" if v <= 75 else "과열"
+
+HEAT_DAYS = 1830   # 종합 열기 차트 이력 길이(약 5년)
+HEAT_MINOBS = 120  # 지표 하나를 점수에 쓰려면 그 시점까지 최소 이 정도(약 6개월) 관측값이 있어야 함
+HEAT_MININD = 2    # 한 시점에 쓸 수 있는 지표가 이 개수 미만이면 그 날은 비움
+
+def heat_history(src):
+    """종합 열기 점수의 장기 이력. 각 시점마다 '그 시점까지의 직전 win개 관측'(예탁금·신용융자 1년, VIX·하이일드 5년)의
+    평균·표준편차로 점수를 매긴다(미래 정보를 쓰지 않음). 데이터가 없는 구간은 그 지표를 빼고 남은 지표로 평균.
+    반환: ({"d","v","n"(그날 쓰인 지표 수)}, [{"name","from"(그 지표가 처음 점수에 쓰인 날)}])"""
+    base = []
+    for st, ser, div, sign in src:
+        ks = sorted(ser); vals = [ser[k] / div for k in ks]
+        S, Q = [0.0], [0.0]
+        for v in vals: S.append(S[-1] + v); Q.append(Q[-1] + v * v)
+        base.append((st, ks, vals, S, Q, sign, st.get("win") or WIN))
+    last = max(b[1][-1] for b in base)
+    c0 = (datetime.date.fromisoformat(last) - datetime.timedelta(days=HEAT_DAYS)).isoformat()
+    dates = [d for d in sorted(base[0][1]) if d >= c0]
+    for b in base[1:]:
+        dates = sorted(set(dates) | {d for d in b[1] if d >= c0})
+    def sc(b, d):
+        st, ks, vals, S, Q, sign, win = b
+        i = bisect.bisect_right(ks, d)
+        if i < HEAT_MINOBS: return None
+        if (datetime.date.fromisoformat(d) - datetime.date.fromisoformat(ks[i - 1])).days > 10: return None  # 자료가 끊긴 지표
+        j = max(0, i - win); n = i - j
+        avg = (S[i] - S[j]) / n; sd = max(0.0, (Q[i] - Q[j]) / n - avg * avg) ** .5
+        if not sd: return None
+        return 50 + 25 * max(-2, min(2, sign * (vals[i - 1] - avg) / sd))
+    out, first = {}, [None] * len(base)
+    for d in dates:
+        v = []
+        for k, b in enumerate(base):
+            x = sc(b, d)
+            if x is not None:
+                v.append(x)
+                if first[k] is None: first[k] = d
+        if len(v) >= HEAT_MININD: out[d] = (sum(v) / len(v), len(v))
+    if not out: return None, []
+    th = thin({d: x[0] for d, x in out.items()})
+    return ({"d": list(th), "v": [round(x, 1) for x in th.values()], "n": [out[d][1] for d in th]},
+            [{"name": b[0]["name"], "from": first[k]} for k, b in enumerate(base)])
 
 def composite(src, show=90):
     # src: [(지표 통계 dict, 원본 시계열 dict, 나누는 값, 방향(+1: 많을수록 뜨거움 / -1: 낮을수록 뜨거움))]
@@ -98,7 +140,9 @@ def composite(src, show=90):
     keep = [i for i, v in enumerate(total) if v is not None]
     if not keep: return None
     last = keep[-1]
+    hist, cov = heat_history(src)
     return {"asof": dates[last], "latest": round(total[last], 1), "label": hlabel(total[last]),
+            "hist": hist, "cov": cov,
             "dates": [dates[i] for i in keep], "series": [round(total[i], 1) for i in keep],
             "parts": [{"name": st["name"], "score": round(c[last]) if c[last] is not None else None}
                       for (st, _, _, _), c in zip(src, cols)]}
