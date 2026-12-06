@@ -344,12 +344,13 @@ function phaseCard(up,dn,ac,mut){
   <div class="sub" style="margin:10px 0 0">이 요약은 제가 정한 임계값에 현재 값이 해당하는지를 세는 규칙이며(코드 상단 <code>PH</code> 설정에서 숫자만 바꿔 조정 가능), 경제 전문가의 판단이나 예측이 아닙니다. 지표마다 발표 시차가 있고(고용·물가는 한 달 전 값), 전례 없는 충격은 규칙이 잡지 못합니다. 투자 판단에는 참고용으로만 쓰세요.</div></section>`;
 }
 
-const RNG3=[["6개월",183],["1년",365],["3년",1095],["5년",1826]];
+const RNG3=[["6개월",183],["1년",365],["3년",1095],["5년",1826]],HPC=["#8e63d2","#2a9d8f","#e08a2b","#7f8c2e"],HPON={};
+function hpT(n,on){HPON[n]=on;render()}
 // 종합 시장 열기: 50 이상은 빨강, 50 미만은 파랑으로 선을 나눠 그림. 6개월·1년·3년·5년 버튼(장기 이력이 있을 때)
 function heatBox(H,up,dn,mut,ac){
   const hist=H.hist&&H.hist.d&&H.hist.d.length>=10?H.hist:null,cur=RS.heat||"1년";
-  let d=null,v=H.series,n=null,lab="";
-  if(hist){const sl=rsSlice({d:hist.d,v:hist.v},cur,RNG3);d=sl.h.d;v=sl.h.v;n=hist.n?hist.n.slice(hist.d.length-d.length):null;lab=sl.lab}
+  let d=null,v=H.series,n=null,lab="",PS=null;
+  if(hist){const sl=rsSlice({d:hist.d,v:hist.v},cur,RNG3);d=sl.h.d;v=sl.h.v;n=hist.n?hist.n.slice(hist.d.length-d.length):null;lab=sl.lab;if(hist.p)PS=hist.p.map(q=>({name:q.name,v:q.v.slice(hist.d.length-d.length)}))}
   else if(H.dates){d=H.dates}
   const N=v.length,W=400,t0=d?Date.parse(d[0]):0,t1=d?Date.parse(d[N-1]):0;
   const x=i=>N<2?0:d?(Date.parse(d[i])-t0)/((t1-t0)||1)*W:i/(N-1)*W,y=a=>85-a*.8,side=a=>a>=50?1:-1,col=a=>side(a)>0?up:dn;
@@ -361,6 +362,8 @@ function heatBox(H,up,dn,mut,ac){
   segs.push([cc,cs]);
   const P=c=>c.map(q=>q[0].toFixed(1)+","+q[1].toFixed(1)).join(" ");
   const body=segs.map(([c,q])=>`<polygon points="${P(q)} ${q[q.length-1][0].toFixed(1)},${y(50)} ${q[0][0].toFixed(1)},${y(50)}" fill="${c}" opacity=".13"/><polyline fill="none" stroke="${c}" stroke-width="2" stroke-linejoin="round" points="${P(q)}"/>`).join("");
+  let extra="";
+  if(PS)PS.forEach((q,qi)=>{if(!HPON[q.name])return;const c=HPC[qi%HPC.length];let seg=[];const fl=()=>{if(seg.length>1)extra+=`<polyline fill="none" stroke="${c}" stroke-width="1.3" stroke-linejoin="round" opacity=".9" points="${seg.join(" ")}"/>`;seg=[]};q.v.forEach((a,i)=>{if(a==null)fl();else seg.push(x(i).toFixed(1)+","+y(a).toFixed(1))});fl()});
   const hh=d?hv(d,v,x,y,a=>a.toFixed(0)+"점",90,mut,ac):["",""];
   const fm=s=>s.slice(2).replace(/-/g,".");
   let note="";
@@ -370,10 +373,11 @@ function heatBox(H,up,dn,mut,ac){
   }
   return `<div class="mini" style="margin-bottom:10px"><div class="sub" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:4px"><span>종합 시장 열기 (50 = 각 지표의 평균 수준)</span>${hist?rsBtns("heat",cur,RNG3):""}</div>
     <div style="display:flex;align-items:baseline;gap:10px;flex-wrap:wrap"><span class="big">${H.latest.toFixed(0)}</span><b>${H.label}</b><span class="sub" style="margin:0">기준 ${H.asof}</span></div>
-    <svg viewBox="0 0 400 90" preserveAspectRatio="none" style="margin:6px 0"${hh[0]}><line x1="0" x2="400" y1="${y(50)}" y2="${y(50)}" stroke="${mut}" stroke-dasharray="3"/>${body}${hh[1]}</svg>
+    <svg viewBox="0 0 400 90" preserveAspectRatio="none" style="margin:6px 0"${hh[0]}><line x1="0" x2="400" y1="${y(50)}" y2="${y(50)}" stroke="${mut}" stroke-dasharray="3"/>${body}<g pointer-events="none">${extra}</g>${hh[1]}</svg>
     <div class="sub" style="margin:0;display:flex;justify-content:space-between;flex-wrap:wrap;gap:4px"><span>${d?`${fm(d[0])} ~ ${fm(d[N-1])}${lab&&lab!==cur?" · "+lab:""}`:"최근 90영업일"}</span><span><b class="up">━ 50 이상(평균보다 뜨거움)</b> · <b class="dn">━ 50 미만(평균보다 차가움)</b></span></div>
     ${note}
-    <div style="font-size:13px;margin-top:6px">${H.parts.map(p=>`${p.name} <b>${p.score==null?"-":p.score}</b>`).join(" · ")}</div>
+    <div style="font-size:13px;margin-top:6px;display:flex;flex-wrap:wrap;gap:6px 16px">${H.parts.map((p,i)=>{const sc=p.score==null?"-":p.score===0?`0 <span style="color:${dn};font-size:11px" title="평균보다 표준편차 2배 이상 낮아 점수가 0에서 멈춘 상태">▼하한</span>`:p.score===100?`100 <span style="color:${up};font-size:11px" title="평균보다 표준편차 2배 이상 높아 점수가 100에서 멈춘 상태">▲상한</span>`:p.score,dt=p.asof?` <span class="sub" style="margin:0;font-size:11px">${fm(p.asof)}</span>`:"";return PS?`<label style="cursor:pointer;display:inline-flex;align-items:center;gap:5px"><input type="checkbox" ${HPON[p.name]?"checked":""} onchange='hpT(${JSON.stringify(p.name)},this.checked)'><i style="display:inline-block;width:14px;height:3px;background:${HPC[i%HPC.length]};border-radius:2px"></i>${p.name} <b>${sc}</b>${dt}</label>`:`<span>${p.name} <b>${sc}</b>${dt}</span>`}).join("")}</div>
+    <div class="sub" style="margin:4px 0 0">${PS?"체크하면 그 지표의 점수 추이가 차트에 겹쳐 그려집니다. ":""}날짜는 각 지표의 최신 기준일입니다(한국 지표는 발표가 2~3일 늦음). <b>▼하한·▲상한</b>은 평균에서 표준편차 2배 이상 벗어나 점수가 0·100에서 멈춘 상태로, 그보다 더 벗어나도 구분하지 못합니다.</div>
     <div class="sub" style="margin:6px 0 0">네 지표를 각각 자기 평균과 비교해(표준편차 기준, ±2에서 자름) 0~100으로 바꾸고 똑같은 비중으로 평균 낸 값입니다. 비교 기준은 각 시점마다 그때까지의 최근 평균으로, 예탁금·신용융자는 직전 1년, VIX·하이일드는 직전 5년입니다(데이터가 짧으면 가능한 기간). 예탁금·신용융자는 많을수록, VIX·하이일드 스프레드는 낮을수록 점수가 올라갑니다. 50보다 높으면 평균보다 뜨겁다는 뜻이고, 투자 판단용 신호가 아니라 참고 지표입니다.</div></div>`;
 }
 function render(){
