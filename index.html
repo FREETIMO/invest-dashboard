@@ -46,13 +46,20 @@ main#v-memo{display:block}
 .gtool{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
 .gtool input{padding:7px 12px;border:1px solid var(--bd);border-radius:99px;background:var(--card);color:var(--tx);font:inherit;font-size:14px;min-width:220px}
 .ggrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px}
-.gitem{background:var(--card);border:1px solid var(--bd);border-radius:12px;overflow:hidden;cursor:pointer;display:flex;flex-direction:column;transition:transform .15s ease,box-shadow .15s ease}
-.gitem:hover{transform:translateY(-2px);box-shadow:0 6px 16px rgba(0,0,0,.18)}
-.gitem .ph{aspect-ratio:4/5;background:rgba(128,128,128,.12);overflow:hidden}
-.gitem img{width:100%;height:100%;object-fit:cover;display:block}
-.gitem .tx{padding:8px 10px 10px;font-size:13px;line-height:1.5}
-.gitem .dt{font-size:12px;color:var(--mut);margin-bottom:2px}
-.gitem .mm{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.gmon{display:flex;align-items:baseline;gap:8px;margin:22px 0 10px;padding-bottom:6px;border-bottom:1px solid var(--bd)}
+.gmon:first-of-type{margin-top:4px}
+.gmon h3{margin:0;font-size:17px}.gmon span{font-size:12px;color:var(--mut)}
+.gchips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:4px}
+.gchips a{font-size:12px;padding:3px 11px;border:1px solid var(--bd);border-radius:99px;color:var(--mut);text-decoration:none;background:var(--card)}
+.gchips a:hover{color:var(--tx);border-color:var(--mut)}
+.ggrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:18px 14px}
+.gitem{cursor:pointer;display:flex;flex-direction:column;gap:7px}
+.gitem .gph{aspect-ratio:4/5;background:rgba(128,128,128,.1);overflow:hidden;border-radius:6px}
+.gitem img{width:100%;height:100%;object-fit:cover;display:block;transition:opacity .15s ease}
+.gitem:hover img{opacity:.85}
+.gitem .tx{font-size:13px;line-height:1.5;padding:0 2px}
+.gitem .dt{font-size:12px;font-weight:700;color:var(--tx);margin-bottom:1px}
+.gitem .mm{color:var(--mut);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 #lb{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.82);display:flex;align-items:center;justify-content:center;padding:20px}
 #lb[hidden]{display:none}
 #lb .bx{max-width:min(920px,100%);max-height:100%;display:flex;flex-direction:column;gap:10px;align-items:center}
@@ -1010,7 +1017,10 @@ function renderGallery(){
   GALV=(GAL||[]).filter(x=>!q||((x.memo||"")+" "+(x.date||"")).toLowerCase().includes(q));
   const tool=`<div class="gtool"><input id="gq" type="search" placeholder="메모·날짜 검색" value="${esc(GALQ)}" oninput="GALQ=this.value;renderGallery();const i=$('gq');i.focus();i.setSelectionRange(i.value.length,i.value.length)"><span class="sub" style="margin:0">${GAL&&GAL.length?`총 ${GAL.length}장${q?` · 검색 결과 ${GALV.length}장`:""} · 사진을 누르면 크게 보입니다`:""}</span></div>`;
   if(!GAL||!GAL.length){el.innerHTML=`<section class="card" style="grid-column:1/-1"><h2>기록</h2><p class="sub">아직 등록된 사진이 없습니다. 저장소 루트의 <code>gallery.json</code>에 <code>{"date":"2026-12-05","memo":"메모","img":"gallery/파일이름.webp"}</code> 형태로 한 건씩 추가하고, 사진 파일은 <code>gallery/</code> 폴더에 올리면 여기에 나타납니다. 사진 줄이기·목록 만들기는 <a href="gallery-tool.html" style="color:var(--ac)">사진 준비 도구</a>를 쓰세요.</p></section>`;return}
-  el.innerHTML=tool+(GALV.length?`<div class="ggrid">${GALV.map((x,i)=>`<div class="gitem" onclick="lbOpen(${i})"><div class="ph"><img loading="lazy" decoding="async" src="${esc(x.img)}" alt=""></div><div class="tx"><div class="dt">${esc(x.date||"")}</div><div class="mm">${esc(x.memo||"")}</div></div></div>`).join("")}</div>`:`<div class="sub">검색 결과가 없습니다.</div>`);
+  const mo=d=>{const m=/^(\d{4})-(\d{2})/.exec(d||"");return m?m[1]+"-"+m[2]:"날짜 없음"},lab=k=>k==="날짜 없음"?k:k.slice(0,4)+"년 "+(+k.slice(5))+"월";
+  const G=[];GALV.forEach((x,i)=>{const k=mo(x.date);let g=G[G.length-1];if(!g||g.k!==k){g={k,a:[]};G.push(g)}g.a.push([x,i])});
+  const chips=G.length>1?`<div class="gchips">${G.map(g=>`<a href="#gm-${g.k}" onclick="document.getElementById('gm-${g.k}').scrollIntoView({behavior:'smooth',block:'start'});return false">${lab(g.k)} ${g.a.length}</a>`).join("")}</div>`:"";
+  el.innerHTML=tool+chips+(G.length?G.map(g=>`<div class="gmon" id="gm-${g.k}"><h3>${lab(g.k)}</h3><span>${g.a.length}장</span></div><div class="ggrid">${g.a.map(([x,i])=>`<div class="gitem" onclick="lbOpen(${i})"><div class="gph"><img loading="lazy" decoding="async" src="${esc(x.img)}" alt=""></div><div class="tx"><div class="dt">${esc(x.date||"")}</div><div class="mm">${esc(x.memo||"")}</div></div></div>`).join("")}</div>`).join(""):`<div class="sub">검색 결과가 없습니다.</div>`);
 }
 function lbShow(){const x=GALV[lbI];if(!x)return;$("lbi").src=x.img;$("lbc").innerHTML=`<b>${esc(x.date||"")} · ${lbI+1} / ${GALV.length}</b>${esc(x.memo||"")}`;$("lb").hidden=false}
 function lbOpen(i){lbI=i;lbShow()}
