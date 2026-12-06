@@ -1015,6 +1015,7 @@ function movePill(anim){const b=document.querySelector(".seg button.on"),p=docum
 window.addEventListener("resize",()=>movePill(false));
 if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>movePill(false));
 // ===== 기록(사진·메모) 갤러리: gallery.json 에 {date, memo, img} 를 적으면 표시 =====
+let GIXOFF={};function gixT(n,on){GIXOFF[n]=!on;renderGallery()}
 let GAL=null,GALQ="",GALV=[],lbI=0,GALC=0,GALM="",GALS="";
 const okStar=x=>x&&[1,2,3].includes(+x.star),moodSide=x=>x?(["열기","과열"].includes(x.mood)?"h":["위축","폭락"].includes(x.mood)?"c":null):null,okMood=x=>!!moodSide(x);const moodLab=x=>({h:"열기",c:"위축"})[moodSide(x)]||"";
 async function loadGallery(){
@@ -1046,25 +1047,39 @@ function galChart(){
   const ix={};M.forEach((o,i)=>ix[o.k]=i);
   it.forEach(x=>{const o=M[ix[key(x.date)]],n=+x.star,side=moodSide(x);o[side][n]+=n;o[side+"n"][n]++});
   const tot=o=>o.h[1]+o.h[2]+o.h[3],totc=o=>o.c[1]+o.c[2]+o.c[3];
+  const IXC=[["S&P 500","#8e63d2"],["나스닥 종합","#2a9d8f"],["코스피","#e08a2b"]],IM=(typeof DATA!=="undefined"&&DATA&&DATA.idx_m)||{};
+  const pvK=k=>{let yy=+k.slice(0,4),mm=+k.slice(5)-1;if(mm<1){mm=12;yy--}return yy+"-"+String(mm).padStart(2,"0")};
+  const IXS=IXC.filter(c=>IM[c[0]]&&IM[c[0]].m&&IM[c[0]].v).map(c=>{const o=IM[c[0]],d={};o.m.forEach((k,i)=>d[k]=o.v[i]);let b=null;for(const q of M){if(d[q.k]!=null){b=d[q.k];break}}return{n:c[0],col:c[1],d,b,off:!!GIXOFF[c[0]]}}).filter(q=>q.b),VIS=IXS.filter(q=>!q.off);
+  const rb=(q,k)=>q.d[k]==null?null:100*q.d[k]/q.b;
   const up=C("--up"),dn=C("--dn"),mut=C("--mut"),bd=C("--bd"),tx=C("--tx");
   const mh=Math.max(3,...M.map(tot)),mc=Math.max(3,...M.map(totc)),nice=v=>[3,5,8,10,15,20,30,40,50].find(t=>t>=v)||Math.ceil(v/10)*10,U=nice(mh),D=nice(mc);
-  const W=Math.max(320,Math.min(1290,($("v-memo").clientWidth||900)-32)),H=250,PL=34,PR=12,PT=14,PB=34,iw=W-PL-PR,ih=H-PT-PB,Y0=PT+ih*U/(U+D),sc=ih/(U+D),band=iw/M.length,bw=Math.min(44,band*.62);
+  const W=Math.max(320,Math.min(1290,($("v-memo").clientWidth||900)-32)),H=250,PL=34,PR=IXS.length&&VIS.length?50:12,PT=14,PB=34,iw=W-PL-PR,ih=H-PT-PB,Y0=PT+ih*U/(U+D),sc=ih/(U+D),band=iw/M.length,bw=Math.min(44,band*.62);
   const X=i=>PL+band*(i+.5),op=[0,.42,.7,1];
   let g="";
   const ticks=[...new Set([U,...(U>=6?[Math.round(U/2)]:[]),0,...(D>=6?[-Math.round(D/2)]:[]),-D])];
   ticks.forEach(t=>{const yy=Y0-t*sc;g+=`<line x1="${PL}" x2="${W-PR}" y1="${yy}" y2="${yy}" stroke="${t===0?mut:bd}" stroke-width="${t===0?1.2:.7}"/><text x="${PL-5}" y="${yy+4}" font-size="10.5" text-anchor="end" fill="${mut}">${t>0?"+"+t:t}</text>`});
   const lblEvery=M.length>16?2:1;
   M.forEach((o,i)=>{
-    const tip=`<b>${o.k.slice(0,4)}년 ${+o.k.slice(5)}월</b><br>열기 ${tot(o)}점`+(tot(o)?` (${[3,2,1].filter(n=>o.hn[n]).map(n=>["","일반","인플루언서","연예인"][n]+" "+o.hn[n]+"건").join(", ")})`:"")+`<br>위축 ${totc(o)}점`+(totc(o)?` (${[3,2,1].filter(n=>o.cn[n]).map(n=>["","일반","인플루언서","연예인"][n]+" "+o.cn[n]+"건").join(", ")})`:"")+`<br>순 분위기 ${tot(o)-totc(o)>0?"+":""}${tot(o)-totc(o)}`;
+    const tip=`<b>${o.k.slice(0,4)}년 ${+o.k.slice(5)}월</b><br>열기 ${tot(o)}점`+(tot(o)?` (${[3,2,1].filter(n=>o.hn[n]).map(n=>["","일반","인플루언서","연예인"][n]+" "+o.hn[n]+"건").join(", ")})`:"")+`<br>위축 ${totc(o)}점`+(totc(o)?` (${[3,2,1].filter(n=>o.cn[n]).map(n=>["","일반","인플루언서","연예인"][n]+" "+o.cn[n]+"건").join(", ")})`:"")+`<br>순 분위기 ${tot(o)-totc(o)>0?"+":""}${tot(o)-totc(o)}`+VIS.map(q=>{const v=rb(q,o.k),pv=q.d[pvK(o.k)];if(v==null)return"";const mc=pv?(q.d[o.k]/pv-1)*100:null;return `<br><span style="color:${q.col}">●</span> ${q.n} ${mc==null?"":(mc>=0?"+":"")+mc.toFixed(1)+"% (월간) · "}첫 달 대비 ${v-100>=0?"+":""}${(v-100).toFixed(0)}%`}).join("");
     let yu=Y0,yd=Y0;
     [1,2,3].forEach(n=>{const v=o.h[n];if(v){const hh=v*sc;g+=`<rect x="${X(i)-bw/2}" y="${yu-hh}" width="${bw}" height="${hh}" fill="${up}" opacity="${op[n]}" stroke="var(--card)" stroke-width="1"/>`;yu-=hh}});
     [1,2,3].forEach(n=>{const v=o.c[n];if(v){const hh=v*sc;g+=`<rect x="${X(i)-bw/2}" y="${yd}" width="${bw}" height="${hh}" fill="${dn}" opacity="${op[n]}" stroke="var(--card)" stroke-width="1"/>`;yd+=hh}});
     g+=`<rect x="${X(i)-band/2}" y="${PT}" width="${band}" height="${ih}" fill="transparent" data-tip="${esc(tip)}" data-k="${o.k}" style="cursor:pointer"/>`;
     if(i%lblEvery===0){const yr=o.k.slice(2,4)+"."+o.k.slice(5);g+=`<text x="${X(i)}" y="${H-PB+16}" font-size="11" text-anchor="middle" fill="${mut}">${yr}</text>`}
   });
+  if(VIS.length){
+    const vals=[];VIS.forEach(q=>M.forEach(o=>{const v=rb(q,o.k);if(v!=null)vals.push(v)}));
+    if(vals.length){let lo=Math.min(...vals),hi=Math.max(...vals);const pd=(hi-lo)*.08||5;lo-=pd;hi+=pd;const step=[5,10,20,25,50,100,200].find(t=>(hi-lo)/t<=4.5)||500,RY=v=>PT+ih*(1-(v-lo)/(hi-lo));
+      for(let v=Math.ceil(lo/step)*step;v<=hi;v+=step)g+=`<text x="${W-PR+5}" y="${RY(v)+4}" font-size="10" fill="${mut}">${v}</text><line x1="${W-PR}" x2="${W-PR+3}" y1="${RY(v)}" y2="${RY(v)}" stroke="${mut}" stroke-width=".7"/>`;
+      g+=`<text x="${W-PR+5}" y="${PT-3}" font-size="9.5" fill="${mut}">지수(첫 달=100)</text>`;
+      VIS.forEach(q=>{let seg=[],path="";M.forEach((o,i)=>{const v=rb(q,o.k);if(v==null){if(seg.length>1)path+=`<polyline fill="none" stroke="${q.col}" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round" opacity=".9" points="${seg.join(" ")}"/>`;seg=[];return}seg.push(X(i).toFixed(1)+","+RY(v).toFixed(1))});
+        if(seg.length>1)path+=`<polyline fill="none" stroke="${q.col}" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round" opacity=".9" points="${seg.join(" ")}"/>`;
+        M.forEach((o,i)=>{const v=rb(q,o.k);if(v!=null)path+=`<circle cx="${X(i).toFixed(1)}" cy="${RY(v).toFixed(1)}" r="2.3" fill="${q.col}" stroke="var(--card)" stroke-width=".8"/>`});
+        g+=`<g pointer-events="none">${path}</g>`})}
+  }
   const net=M.map((o,i)=>[X(i),Y0-(tot(o)-totc(o))*sc]);
   g+=`<polyline fill="none" stroke="${tx}" stroke-width="1.6" stroke-linejoin="round" stroke-dasharray="1 0" points="${net.map(p=>p[0].toFixed(1)+","+p[1].toFixed(1)).join(" ")}" pointer-events="none"/>`+net.map(p=>`<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="3.2" fill="${tx}" stroke="var(--card)" stroke-width="1.2" pointer-events="none"/>`).join("");
-  const lg=`<div class="sub" style="margin:6px 0 0;display:flex;gap:14px;flex-wrap:wrap;align-items:center"><span><i style="display:inline-block;width:10px;height:10px;background:${up};border-radius:2px;margin-right:4px"></i>열기</span><span><i style="display:inline-block;width:10px;height:10px;background:${dn};border-radius:2px;margin-right:4px"></i>위축</span><span>막대 색이 진할수록 별이 많은 사진(★3 연예인이 가장 진함)</span><span><i style="display:inline-block;width:16px;height:2px;background:${tx};margin-right:4px;vertical-align:middle"></i>● 순 분위기(열기 − 위축)</span><span>막대를 누르면 그 달 사진으로 이동</span></div>`;
+  const lg=`<div class="sub" style="margin:6px 0 0;display:flex;gap:14px;flex-wrap:wrap;align-items:center"><span><i style="display:inline-block;width:10px;height:10px;background:${up};border-radius:2px;margin-right:4px"></i>열기</span><span><i style="display:inline-block;width:10px;height:10px;background:${dn};border-radius:2px;margin-right:4px"></i>위축</span><span>막대 색이 진할수록 별이 많은 사진(★3 연예인이 가장 진함)</span><span><i style="display:inline-block;width:16px;height:2px;background:${tx};margin-right:4px;vertical-align:middle"></i>● 순 분위기(열기 − 위축)</span><span>막대를 누르면 그 달 사진으로 이동</span></div>`+(IXS.length?`<div class="sub" style="margin:6px 0 0;display:flex;gap:14px;flex-wrap:wrap;align-items:center"><span>시장 지수(월말 종가, 오른쪽 축 · 첫 달 = 100):</span>${IXS.map(q=>`<label style="cursor:pointer;display:inline-flex;align-items:center;gap:5px"><input type="checkbox" ${q.off?"":"checked"} onchange="gixT('${q.n}',this.checked)"><i style="display:inline-block;width:16px;height:3px;background:${q.col};border-radius:2px"></i>${q.n}</label>`).join("")}<span>이번 달은 최근 종가 기준</span></div>`:`<div class="sub" style="margin:6px 0 0">시장 지수 선(S&amp;P 500·나스닥·코스피)은 데이터 갱신 후 표시됩니다.</div>`);
   return head+`<svg viewBox="0 0 ${W} ${H}" id="gsvg" role="img" aria-label="월별 분위기 점수 차트">${g}</svg>${lg}</section>`;
 }
 (function(){const tip=document.createElement("div");tip.id="gtip";tip.hidden=true;document.body.appendChild(tip);
@@ -1121,6 +1136,7 @@ function applyFx(r){
   $("badge").textContent=note;
   $("diag").innerHTML=diag;
   render();
+  if(GAL&&GAL.length)renderGallery();   // 기록 탭이 데이터보다 먼저 그려졌으면 지수 선을 반영해 다시 그림
   checkHealth();
 })();
 // 갱신 중단·수집 실패 경고 배너 (data/health_*.json)
