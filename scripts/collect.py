@@ -292,6 +292,29 @@ def idx_ath(warn):
     return out
 
 
+IDXM_SYMS = [("S&P 500", "^GSPC"), ("나스닥 종합", "^IXIC"), ("코스피", "^KS11")]
+
+def idx_monthly(warn):
+    """기록 탭 분위기 차트에 겹칠 월말 종가(2015년~). 야후 월봉이 아니라 일봉을 월말값으로 직접 묶는다."""
+    import time
+    import yfinance as yf
+    out = {}
+    for name, sym in IDXM_SYMS:
+        for attempt in range(3):
+            try:
+                h = yf.Ticker(sym).history(period="max", auto_adjust=False)["Close"].dropna()
+                h = h[h.index >= "2015-01-01"] if getattr(h.index, "tz", None) is None else h[h.index.strftime("%Y-%m-%d") >= "2015-01-01"]
+                if len(h) < 30: raise ValueError("데이터 부족")
+                g = h.groupby(h.index.strftime("%Y-%m")).last()
+                out[name] = {"sym": sym, "asof": h.index[-1].strftime("%Y-%m-%d"), "m": list(g.index), "v": [round(float(x), 2) for x in g.values]}
+                break
+            except Exception as e:
+                if attempt == 2: warn.append(f"월별 지수 {sym} 실패: {type(e).__name__} {str(e)[:80]}")
+                else: time.sleep(5 * (attempt + 1))
+        time.sleep(1)
+    return out
+
+
 # ---- 경기·물가·정책금리 (FRED 무료 + 한국은행 ECOS 기준금리) ----
 def monthly_yoy(d):
     return {k: (v / d[f"{int(k[:4]) - 1}{k[4:]}"] - 1) * 100 for k, v in d.items() if f"{int(k[:4]) - 1}{k[4:]}" in d}
@@ -481,6 +504,11 @@ def main():
         ia = idx_ath(warn)
         if ia: data["idx"] = ia
     except Exception as e: warn.append(f"지수 최고점 실패: {type(e).__name__} {str(e)[:120]}")
+    # 월별 지수 종가 (기록 탭 분위기 차트용; 일부만 성공해도 저장)
+    try:
+        im = idx_monthly(warn)
+        if im: data["idx_m"] = {**(data.get("idx_m") or {}), **im}
+    except Exception as e: warn.append(f"월별 지수 실패: {type(e).__name__} {str(e)[:120]}")
     # 경기·물가·정책금리
     try:
         ec = econ(warn)
