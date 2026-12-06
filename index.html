@@ -293,14 +293,25 @@ const PH={
   spread:{warn:0,note:0.5},           // 10Y−3M 금리차(%p): warn 미만 = 역전, note 미만 = 평탄
   unemp:{warn:0.5,note:0.3},          // 실업률 3개월 평균이 12개월 내 저점보다 이만큼(%p) 높으면
   payroll:{warn:0,note:75},           // 비농업 고용 3개월 평균 증감(천명)
-  hy:{warn:5,note:4},                 // 하이일드 스프레드(%p)
+  hy:{floor:5,sd0:0.5},               // 하이일드 스프레드: 방향 기준. floor = 이 수준 이상이면 방향과 무관하게 최소 주의, sd0 = 이력이 짧을 때 쓰는 임시 3개월 변동폭(%p)
   vix:{warn:30,note:20},              // VIX
   cpi:{warn:4,note:3},                // CPI 전년 대비(%)
   pce:{warn:3,note:2.5},              // 근원 PCE 전년 대비(%)
-  real:{warn:2,note:1},               // 10년 실질금리(%)
+  real:{floor:2,sd0:0.3},             // 10년 실질금리: 방향 기준(위와 동일)
+  dir:{warn:1,note:0.5},              // 3개월·1개월 변화가 모두 상승일 때, 3개월 상승폭이 '평소 3개월 변동폭(표준편차)'의 몇 배 이상이면 경고·주의
   m2:{warn:0,note:2},                 // M2 전년 대비(%): 낮을수록 위험
   fedMove:0.25                        // 정책금리 6개월 변화 기준(%p)
 };
+// 방향 기준 지표용: 최근 3개월·1개월 변화와 '평소 3개월 변동폭'(과거 모든 시점의 3개월 변화의 표준편차)
+function dirInfo(d,v){
+  const n=v?v.length:0;if(!d||n<20||d.length!==n)return null;
+  const T=s=>Date.parse(s),L=T(d[n-1]),D3=91*864e5,D1=30*864e5;
+  const at=t=>{let lo=0,hi=n-1,r=-1;while(lo<=hi){const m=(lo+hi)>>1;if(T(d[m])<=t){r=m;lo=m+1}else hi=m-1}return r};
+  const i3=at(L-D3),i1=at(L-D1);if(i3<0||i1<0)return null;
+  const now=v[n-1],ch=[];for(let i=0;i<n;i++){const j=at(T(d[i])-D3);if(j>=0)ch.push(v[i]-v[j])}
+  let sd=null;if(ch.length>=30){const m=ch.reduce((a,b)=>a+b,0)/ch.length;sd=Math.sqrt(ch.reduce((a,b)=>a+(b-m)*(b-m),0)/ch.length)||null}
+  return{d3:now-v[i3],d1:now-v[i1],sd};
+}
 function phaseCard(up,dn,ac,mut){
   const D=DATA||{},E=D.econ||[],M=D.market||[],S=[];
   const eI=re=>E.find(x=>re.test(x.t)&&x.h&&x.h.v&&x.h.v.length),last=a=>a[a.length-1];
@@ -315,14 +326,22 @@ function phaseCard(up,dn,ac,mut){
   const pr=eI(/비농업/);
   if(pr&&pr.h.v.length>=3){const v=pr.h.v.slice(-3),a=v.reduce((x,y)=>x+y,0)/3;
     add("경기","고용 증가 (3개월 평균)",a,(a>=0?"+":"")+fmN(a,0)+"천명",a<PH.payroll.warn?2:a<PH.payroll.note?1:0,`${PH.payroll.warn}천명 미만 = 감소(경고), ${PH.payroll.note}천명 미만 = 둔화(주의)`,"일자리 증가세가 꺾이는지 확인")}
-  const hy=mv(mI(/하이일드/));
-  if(hy!=null)add("경기","하이일드 스프레드",hy,hy.toFixed(2)+"%p",hy>=PH.hy.warn?2:hy>=PH.hy.note?1:0,`${PH.hy.warn}%p↑ = 경고, ${PH.hy.note}%p↑ = 주의`,"신용시장이 위험을 얼마나 두려워하는지");
+  const dirRow=(g,name,now,di,P,unit,nd,desc)=>{
+    let l=0,z=null,pers=false;
+    if(di){z=di.sd!=null?di.d3/di.sd:di.d3/P.sd0;pers=di.d3>0&&di.d1>0;if(pers&&z>=PH.dir.warn)l=2;else if(pers&&z>=PH.dir.note)l=1;else if(!pers&&z>=PH.dir.warn)l=1}
+    if(now>=P.floor)l=Math.max(l,1);
+    const sg=v=>(v>=0?"+":"")+v.toFixed(nd),arrow=!di?"":pers?"▲ 상승 지속":(di.d3<0&&di.d1<0)?"▼ 하락":"↔ 혼조";
+    const txt=now.toFixed(nd)+unit+(di?` (3개월 ${sg(di.d3)}${unit} ${arrow})`:"");
+    const rule=(di?`3개월·1개월 변화가 모두 상승이고 3개월 상승폭이 평소 3개월 변동폭의 ${PH.dir.warn}배↑ = 경고, ${PH.dir.note}배↑ = 주의 · 지금은 ${z<0?"−":""}${Math.abs(z).toFixed(1)}배${di.sd!=null?` (평소 변동폭 σ ${di.sd.toFixed(nd)}${unit})`:" (이력이 짧아 임시 기준 사용)"}`:"방향을 계산할 이력이 부족해 수준만 봅니다")+` · 수준이 ${P.floor}${unit}↑이면 방향과 관계없이 최소 주의`;
+    add(g,name,now,txt,l,rule,desc)};
+  const hyM=mI(/하이일드/),hy=mv(hyM),hyH=hyM&&(hyM.hist||(hyM.dates?{d:hyM.dates,v:hyM.series}:null));
+  if(hy!=null)dirRow("경기","하이일드 스프레드",hy,hyH?dirInfo(hyH.d,hyH.v):null,PH.hy,"%p",2,"신용시장이 위험을 얼마나 두려워하는지 — 오르는 방향이 이어지는지 봅니다");
   const vx=mv(mI(/VIX/));
   if(vx!=null)add("경기","VIX (공포지수)",vx,vx.toFixed(1),vx>=PH.vix.warn?2:vx>=PH.vix.note?1:0,`${PH.vix.warn}↑ = 경고, ${PH.vix.note}↑ = 주의`,"주식시장의 불안 수준");
   // 물가·긴축
   const cp=eI(/CPI/);if(cp){const x=last(cp.h.v);add("물가·긴축","CPI (전년 대비)",x,x.toFixed(1)+"%",x>=PH.cpi.warn?2:x>=PH.cpi.note?1:0,`${PH.cpi.warn}%↑ = 경고, ${PH.cpi.note}%↑ = 주의`,"소비자 물가 상승률")}
   const pc=eI(/PCE/);if(pc){const x=last(pc.h.v);add("물가·긴축","근원 PCE (전년 대비)",x,x.toFixed(1)+"%",x>=PH.pce.warn?2:x>=PH.pce.note?1:0,`${PH.pce.warn}%↑ = 경고, ${PH.pce.note}%↑ = 주의`,"연준이 가장 중시하는 물가 지표(목표 2%)")}
-  const rr=eI(/실질금리/);if(rr){const x=last(rr.h.v);add("물가·긴축","10년 실질금리",x,x.toFixed(2)+"%",x>=PH.real.warn?2:x>=PH.real.note?1:0,`${PH.real.warn}%↑ = 경고(긴축적), ${PH.real.note}%↑ = 주의`,"높을수록 성장주·금·비트코인에 부담")}
+  const rr=eI(/실질금리/);if(rr){const x=last(rr.h.v);dirRow("물가·긴축","10년 실질금리",x,dirInfo(rr.h.d,rr.h.v),PH.real,"%",2,"높아지는 방향이 이어지면 성장주·금·비트코인에 부담")}
   let fm=null;const ff=eI(/연준 기준금리/);
   if(ff&&ff.h.v.length>=2){const v=ff.h.v,d=ff.h.d,t0=new Date(Date.parse(d[d.length-1])-182*864e5).toISOString().slice(0,10);let b=null;for(let i=0;i<d.length;i++)if(d[i]<=t0)b=v[i];if(b==null)b=v[0];fm=last(v)-b;
     add("물가·긴축","연준 정책금리 방향 (6개월)",fm,(fm>=0?"+":"")+fm.toFixed(2)+"%p",fm>=PH.fedMove?2:fm<=-PH.fedMove?0:1,`${PH.fedMove}%p 이상 인상 = 긴축 중(경고), 인하 = 완화(양호), 그 사이 = 동결(주의 아님)`,"금리를 올리는 중인지 내리는 중인지")}
@@ -341,7 +360,7 @@ function phaseCard(up,dn,ac,mut){
   return `<section class="card c12">${head}<div style="font-size:15px;margin:8px 0 10px"><b>${esc(one)}</b></div><div class="stats" style="margin-top:0">${chips}</div>
   ${worst.length?`<div class="sub" style="margin:10px 0 0"><b style="color:#d9363e">경고</b>: ${worst.map(esc).join(" · ")}</div>`:""}${watch.length?`<div class="sub" style="margin:4px 0 0"><b style="color:#d99a00">주의</b>: ${watch.map(esc).join(" · ")}</div>`:""}
   <div class="scroll"><table><tr><th style="text-align:left">구분</th><th style="text-align:left">지표</th><th>현재</th><th>상태</th><th style="text-align:left">기준</th></tr>${tr}</table></div>
-  <div class="sub" style="margin:10px 0 0">이 요약은 제가 정한 임계값에 현재 값이 해당하는지를 세는 규칙이며(코드 상단 <code>PH</code> 설정에서 숫자만 바꿔 조정 가능), 경제 전문가의 판단이나 예측이 아닙니다. 지표마다 발표 시차가 있고(고용·물가는 한 달 전 값), 전례 없는 충격은 규칙이 잡지 못합니다. 투자 판단에는 참고용으로만 쓰세요.</div></section>`;
+  <div class="sub" style="margin:10px 0 0">이 요약은 제가 정한 임계값에 현재 값이 해당하는지를 세는 규칙이며(코드 상단 <code>PH</code> 설정에서 숫자만 바꿔 조정 가능), 경제 전문가의 판단이나 예측이 아닙니다. 지표마다 발표 시차가 있고(고용·물가는 한 달 전 값), 전례 없는 충격은 규칙이 잡지 못합니다. 하이일드 스프레드와 실질금리는 수준이 아니라 3개월 변화의 방향으로 판정하는데, 오르는 방향이 이어질 때 주가가 약해지는 경향이 있다는 것일 뿐 매매 시점을 알려 주는 신호가 아닙니다. 투자 판단에는 참고용으로만 쓰세요.</div></section>`;
 }
 
 const RNG3=[["6개월",183],["1년",365],["3년",1095],["5년",1826]],HPC=["#8e63d2","#2a9d8f","#e08a2b","#7f8c2e"],HPON={};
