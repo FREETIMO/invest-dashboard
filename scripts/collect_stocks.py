@@ -3,7 +3,7 @@
 - 출력 : data/stocks.json
 - 종목/항목별로 실패를 격리합니다. 한 종목의 가격 수집이 통째로 실패하면 이전 값을 유지합니다.
 """
-import json, math, os, time, datetime, pathlib, re, html, urllib.request, urllib.parse
+import json, math, os, time, datetime, pathlib, re, html, urllib.request, urllib.error, urllib.parse
 import xml.etree.ElementTree as ET
 from email.utils import parsedate_to_datetime
 
@@ -453,6 +453,31 @@ def cik_for(sym, w):
     return _CIK.get(sym.upper())
 
 
+def get_rpo(cik):
+    """회계상 수주잔고(RPO): SEC XBRL 'RevenueRemainingPerformanceObligation'(10-Q·10-K 공시).
+    이미 계약했지만 아직 매출로 잡히지 않은 금액. 회사가 실적 발표에서 말하는 '백로그'와 정의가 달라 더 작을 수 있음.
+    반환: {"v","asof","form","filed",(+"prev","prev_asof")} / 공시 항목이 없으면 {"v": None}. 네트워크 오류는 예외."""
+    url = f"https://data.sec.gov/api/xbrl/companyconcept/CIK{int(cik):010d}/us-gaap/RevenueRemainingPerformanceObligation.json"
+    try:
+        js = json.loads(sec_get(url))
+    except urllib.error.HTTPError as e:
+        if e.code == 404: return {"v": None}
+        raise
+    rows = [r for r in ((js.get("units") or {}).get("USD") or [])
+            if r.get("val") is not None and r.get("end") and str(r.get("form", "")).startswith(("10-K", "10-Q"))]
+    if not rows: return {"v": None}
+    by = {}
+    for r in rows:                                               # 같은 기준일은 가장 늦게 제출된 값(정정 반영)
+        if r["end"] not in by or r.get("filed", "") >= by[r["end"]].get("filed", ""): by[r["end"]] = r
+    ends = sorted(by); last = by[ends[-1]]
+    out = {"v": last["val"], "asof": last["end"], "form": last.get("form"), "filed": last.get("filed")}
+    for k in reversed(ends[:-1]):                                # 직전 값: 약 한 분기(60일) 이상 앞선 기준일
+        if (datetime.date.fromisoformat(last["end"]) - datetime.date.fromisoformat(k)).days >= 60:
+            out["prev"], out["prev_asof"] = by[k]["val"], k
+            break
+    return out
+
+
 def filing_tags(form, items):
     t = []
     if any(i in ("1.01", "1.02", "2.01") for i in items): t.append("계약")
@@ -801,6 +826,17 @@ def main():
             ins = retry(lambda: get_insider(fl["cik"], d4, fl["f4"], warn), f"{sym} 내부자 거래", warn, tries=1) if d4 else summarize_insider([], 0)
             fl["ins"] = ins if ins is not None else ((old.get(sym) or {}).get("filings") or {}).get("ins")
             s["filings"] = fl
+        ck = ((s.get("filings") or {}).get("cik"))
+        if not ck:
+            try: ck = cik_for(sym, w)
+            except Exception: ck = None
+        if ck:
+            rp = retry(lambda: get_rpo(ck), f"{sym} 수주잔고(RPO)", warn, tries=2)
+            if rp is None:
+                s["rpo"] = (old.get(sym) or {}).get("rpo")
+                if s["rpo"] is not None: warn.append(f"{sym}: 수주잔고 실패 -> 이전 값 유지")
+            else:
+                s["rpo"] = rp
         gv = retry(lambda: get_gov({**w, "name": s["name"]}), f"{sym} 정부 계약", warn, tries=2)
         if gv is None:
             s["gov"] = (old.get(sym) or {}).get("gov")
