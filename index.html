@@ -1065,6 +1065,32 @@ function renderGallery(){
 }
 
 // ===== 월별 분위기 점수 차트: 열기는 0선 위, 위축은 0선 아래. 별(연예인3·인플루언서2·SNS1)이 점수 =====
+// 내 관심도(월별 열기+위축 점수)와 시장 종합 열기 점수(월평균)를 같은 시간축에 비교. 단위가 달라 높이는 직접 비교하지 않고 오르내림의 모양만 본다.
+function galCmp(M,tot,totc,W,PL,PR,band,X){
+  const H0=DATA&&DATA.heat,hh=H0&&(H0.hist&&H0.hist.d&&H0.hist.d.length?{d:H0.hist.d,v:H0.hist.v}:(H0.dates&&H0.series&&H0.dates.length===H0.series.length?{d:H0.dates,v:H0.series}:null));
+  const sec=b=>`<section class="card" id="gcmp" style="margin-bottom:14px"><h2 style="margin:0">내 관심도 vs 시장 열기 <span class="sub" style="margin:0">같은 시간축에 놓고 오르내림의 모양을 비교</span></h2>${b}</section>`;
+  if(!hh)return sec(`<div class="sub" style="margin-top:8px">시장 열기 이력은 데이터 갱신(update-data) 후 표시됩니다.</div>`);
+  const acc={};hh.d.forEach((d,i)=>{const k=d.slice(0,7);(acc[k]=acc[k]||[]).push(hh.v[i])});
+  const mv=M.map(o=>acc[o.k]?acc[o.k].reduce((a,b)=>a+b,0)/acc[o.k].length:null);
+  if(mv.every(v=>v==null))return sec(`<div class="sub" style="margin-top:8px">사진이 있는 기간의 시장 열기 이력이 아직 없습니다. 시장 열기 이력은 최근 약 5년 치까지 저장됩니다.</div>`);
+  const my=M.map(o=>tot(o)+totc(o)),mx=Math.max(1,...my),pc=my.map(v=>v/mx*100);
+  const H=190,PT=14,PB=30,ih=H-PT-PB,Y=v=>PT+ih*(1-v/100),ac=C("--ac"),tx=C("--tx"),mut=C("--mut"),bd=C("--bd");
+  const lab=v=>v<25?"냉각":v<40?"다소 냉각":v<=60?"평균 수준":v<=75?"다소 과열":"과열";
+  let g="";
+  [0,50,100].forEach(t=>{g+=`<line x1="${PL}" x2="${W-PR}" y1="${Y(t)}" y2="${Y(t)}" stroke="${t===50?mut:bd}" stroke-width="${t===50?1:.7}" ${t===50?'stroke-dasharray="3"':""}/><text x="${PL-5}" y="${Y(t)+4}" font-size="10.5" text-anchor="end" fill="${mut}">${t}</text>`});
+  const lblEvery=M.length>16?2:1;
+  const line=(vals,col,dash)=>{let seg=[],out="";const fl=()=>{if(seg.length>1)out+=`<polyline fill="none" stroke="${col}" stroke-width="2" ${dash?`stroke-dasharray="${dash}" `:""}stroke-linejoin="round" stroke-linecap="round" points="${seg.join(" ")}"/>`;seg=[]};
+    vals.forEach((v,i)=>{if(v==null){fl();return}seg.push(X(i).toFixed(1)+","+Y(v).toFixed(1))});fl();
+    vals.forEach((v,i)=>{if(v!=null)out+=`<circle cx="${X(i).toFixed(1)}" cy="${Y(v).toFixed(1)}" r="3" fill="${col}" stroke="var(--card)" stroke-width="1"/>`});return out};
+  g+=`<g pointer-events="none">${line(mv,tx,"5 3")}${line(pc,ac)}</g>`;
+  M.forEach((o,i)=>{
+    const tip=`<b>${o.k.slice(0,4)}년 ${+o.k.slice(5)}월</b><br><span style="color:${ac}">●</span> 내 관심도 ${my[i]}점 (내 최고 달 대비 ${Math.round(pc[i])}%)<br><span style="color:${tx}">●</span> 시장 열기 ${mv[i]==null?"데이터 없음":Math.round(mv[i])+"점 ("+lab(mv[i])+")"}`;
+    g+=`<rect x="${X(i)-band/2}" y="${PT}" width="${band}" height="${ih}" fill="transparent" data-tip="${esc(tip)}"/>`;
+    if(i%lblEvery===0)g+=`<text x="${X(i)}" y="${H-PB+16}" font-size="11" text-anchor="middle" fill="${mut}">${o.k.slice(2,4)+"."+o.k.slice(5)}</text>`});
+  return sec(`<svg viewBox="0 0 ${W} ${H}" id="gsvg2" role="img" aria-label="내 관심도와 시장 열기 비교 차트">${g}</svg>
+    <div class="sub" style="margin:6px 0 0;display:flex;gap:14px;flex-wrap:wrap;align-items:center"><span><i style="display:inline-block;width:16px;height:3px;background:${ac};margin-right:4px;vertical-align:middle"></i>내 관심도 (열기 + 위축, 내 최고 달 = 100)</span><span><i style="display:inline-block;width:16px;height:0;border-top:2px dashed ${tx};margin-right:4px;vertical-align:middle"></i>시장 열기 (종합 점수의 월평균, 50 = 평균 수준)</span></div>
+    <div class="sub" style="margin:6px 0 0">두 선은 단위가 달라 <b>높이를 직접 비교할 수 없고, 오르내림이 비슷한 방향인지만</b> 보세요. 내 선이 먼저 오르면 내 주변이 먼저 달아오른 것이고, 시장 선만 오르면 나는 못 느꼈는데 시장은 뜨거워진 것일 수 있습니다. 사진이 몇 달 치뿐이면 우연히 비슷해 보일 수 있고, 어느 쪽이 먼저인지(선행·후행)는 이 차트만으로 단정할 수 없습니다. 시장 열기는 투자자예탁금·신용융자·VIX·하이일드 스프레드를 합친 값이며 데이터가 있는 기간만 그려집니다.</div>`);
+}
 function galChart(){
   const it=(GAL||[]).filter(x=>okStar(x)&&okMood(x)&&/^\d{4}-\d{2}/.test(x.date||""));
   const INT=GMODE==="int",tgl=`<span style="display:inline-flex;gap:0;margin-left:10px;vertical-align:middle;border:1px solid var(--bd);border-radius:8px;overflow:hidden">${[["mood","분위기 (열기 − 위축)"],["int","관심도 (열기 + 위축)"]].map(([k,t])=>`<button type="button" onclick="gmT('${k}')" style="border:0;padding:4px 10px;font-size:12px;cursor:pointer;font-family:inherit;background:${GMODE===k?"var(--ac)":"transparent"};color:${GMODE===k?"#fff":"var(--tx)"}">${t}</button>`).join("")}</span>`;
@@ -1109,10 +1135,10 @@ function galChart(){
   const net=INT?[]:M.map((o,i)=>[X(i),Y0-(tot(o)-totc(o))*sc]);
   if(net.length)g+=`<polyline fill="none" stroke="${tx}" stroke-width="1.6" stroke-linejoin="round" stroke-dasharray="1 0" points="${net.map(p=>p[0].toFixed(1)+","+p[1].toFixed(1)).join(" ")}" pointer-events="none"/>`+net.map(p=>`<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="3.2" fill="${tx}" stroke="var(--card)" stroke-width="1.2" pointer-events="none"/>`).join("");
   const lg=`<div class="sub" style="margin:6px 0 0;display:flex;gap:14px;flex-wrap:wrap;align-items:center"><span><i style="display:inline-block;width:10px;height:10px;background:${up};border-radius:2px;margin-right:4px"></i>열기</span><span><i style="display:inline-block;width:10px;height:10px;background:${dn};border-radius:2px;margin-right:4px"></i>위축</span><span>막대 색이 진할수록 별이 많은 사진(★3 연예인이 가장 진함)</span>${INT?"<span>막대 위 숫자 = 그 달 관심도(열기 + 위축)</span>":`<span><i style="display:inline-block;width:16px;height:2px;background:${tx};margin-right:4px;vertical-align:middle"></i>● 순 분위기(열기 − 위축)</span>`}<span>막대를 누르면 그 달 사진으로 이동</span></div>`+(IXS.length?`<div class="sub" style="margin:6px 0 0;display:flex;gap:14px;flex-wrap:wrap;align-items:center"><span>시장 지수(월말 종가, 오른쪽 축 · 첫 달 = 100):</span>${IXS.map(q=>`<label style="cursor:pointer;display:inline-flex;align-items:center;gap:5px"><input type="checkbox" ${q.off?"":"checked"} onchange="gixT('${q.n}',this.checked)"><i style="display:inline-block;width:16px;height:3px;background:${q.col};border-radius:2px"></i>${q.n}</label>`).join("")}<span>이번 달은 최근 종가 기준</span></div>`:`<div class="sub" style="margin:6px 0 0">시장 지수 선(S&amp;P 500·나스닥·코스피)은 데이터 갱신 후 표시됩니다.</div>`);
-  return head+`<svg viewBox="0 0 ${W} ${H}" id="gsvg" role="img" aria-label="${INT?'월별 관심도 점수 차트':'월별 분위기 점수 차트'}">${g}</svg>${lg}<div style="margin:10px 0 0;padding:9px 12px;border:1px solid #d99a00;background:rgba(217,154,0,.1);border-radius:10px;font-size:12.5px;line-height:1.6"><b>⚠ 해석 주의</b> — 이 지표는 내 주변에서 <b>투자라는 행위 자체에 대한 선호·관심의 정도</b>를 기록한 것일 뿐입니다. <b>어떤 종목이 좋다·나쁘다를 말해 주지 않으며, 매수·매도 등 매매 신호로 쓰기에는 부적합</b>합니다. 내가 접하고 저장한 콘텐츠만 모은 소수의 표본이고 별 점수도 임의 가중치라서, 시장 전체의 분위기를 대표하지 않습니다. 시장이 오를 때 열기 기록이 늘고 빠질 때 위축 기록이 느는 식으로 가격을 뒤따라갈 수도 있습니다. 군중 속에서 내 판단이 휩쓸리는지 점검하는 참고 자료로만 쓰세요.${INT?` <b>관심도</b>는 열기와 위축을 합쳐 방향을 지우므로, 높다고 좋은 시기도 나쁜 시기도 아닙니다. 눈에 띄는 장면을 더 많이 저장하게 되는 내 습관 때문에 극단적인 시기에 부풀려질 수 있습니다.`:""}</div></section>`;
+  const CMP=galCmp(M,tot,totc,W,PL,PR,band,X);return head+`<svg viewBox="0 0 ${W} ${H}" id="gsvg" role="img" aria-label="${INT?'월별 관심도 점수 차트':'월별 분위기 점수 차트'}">${g}</svg>${lg}<div style="margin:10px 0 0;padding:9px 12px;border:1px solid #d99a00;background:rgba(217,154,0,.1);border-radius:10px;font-size:12.5px;line-height:1.6"><b>⚠ 해석 주의</b> — 이 지표는 내 주변에서 <b>투자라는 행위 자체에 대한 선호·관심의 정도</b>를 기록한 것일 뿐입니다. <b>어떤 종목이 좋다·나쁘다를 말해 주지 않으며, 매수·매도 등 매매 신호로 쓰기에는 부적합</b>합니다. 내가 접하고 저장한 콘텐츠만 모은 소수의 표본이고 별 점수도 임의 가중치라서, 시장 전체의 분위기를 대표하지 않습니다. 시장이 오를 때 열기 기록이 늘고 빠질 때 위축 기록이 느는 식으로 가격을 뒤따라갈 수도 있습니다. 군중 속에서 내 판단이 휩쓸리는지 점검하는 참고 자료로만 쓰세요.${INT?` <b>관심도</b>는 열기와 위축을 합쳐 방향을 지우므로, 높다고 좋은 시기도 나쁜 시기도 아닙니다. 눈에 띄는 장면을 더 많이 저장하게 되는 내 습관 때문에 극단적인 시기에 부풀려질 수 있습니다.`:""}</div></section>`+CMP;
 }
 (function(){const tip=document.createElement("div");tip.id="gtip";tip.hidden=true;document.body.appendChild(tip);
-  document.addEventListener("mousemove",e=>{const t=e.target&&e.target.closest&&e.target.closest("#gsvg [data-tip]");if(!t){tip.hidden=true;return}tip.innerHTML=t.getAttribute("data-tip");tip.hidden=false;const w=tip.offsetWidth,h=tip.offsetHeight;tip.style.left=Math.min(innerWidth-w-8,e.clientX+14)+"px";tip.style.top=Math.max(8,e.clientY-h-12)+"px"});
+  document.addEventListener("mousemove",e=>{const t=e.target&&e.target.closest&&e.target.closest("#gsvg [data-tip],#gsvg2 [data-tip]");if(!t){tip.hidden=true;return}tip.innerHTML=t.getAttribute("data-tip");tip.hidden=false;const w=tip.offsetWidth,h=tip.offsetHeight;tip.style.left=Math.min(innerWidth-w-8,e.clientX+14)+"px";tip.style.top=Math.max(8,e.clientY-h-12)+"px"});
   document.addEventListener("click",e=>{const t=e.target&&e.target.closest&&e.target.closest("#gsvg [data-k]");if(!t)return;const g=document.getElementById("gm-"+t.getAttribute("data-k"));if(g)g.scrollIntoView({behavior:"smooth",block:"start"})});
 })();
 function lbShow(){const x=GALV[lbI];if(!x)return;$("lbi").src=x.img;$("lbc").innerHTML=`<b>${esc(x.date||"")}${okStar(x)?" · "+"★".repeat(+x.star):""}${okMood(x)?" · "+moodLab(x):""} · ${lbI+1} / ${GALV.length}</b>${esc(x.memo||"")}`;$("lb").hidden=false}
