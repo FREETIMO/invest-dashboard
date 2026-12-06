@@ -951,6 +951,90 @@ function compCard(order,cur0){
   return `<section class="card c12"><h2>종목 비교 <span class="sub" style="margin:0">관심종목끼리 한눈에 · 행을 누르면 해당 종목으로 이동</span></h2><div class="scroll"><table><tr><th>종목</th><th>현재가</th><th>시가총액</th><th>PSR(연환산)</th><th>올해 예상 매출 성장</th><th>1년 수익률</th><th>52주 고점 대비</th><th>공매도(유통주식)</th><th>현금 런웨이</th><th>주식 수 증가</th></tr>${rows.map(r=>`<tr style="cursor:pointer;${r.k===curSym?'font-weight:700':''}" onclick="pickStock('${esc(r.k)}')"><td>${esc(r.k)} <span class="sub" style="margin:0">${esc(r.name||"")}</span></td><td>${((!r.c||r.c==="USD")?"$":r.c+" ")+fmN(r.last)}</td><td>${mny(r.mcap,r.c)}</td><td>${r.psr==null?"-":f1(r.psr)+"배"}</td><td>${pcell(r.g)}</td><td>${pcell(r.y1)}${r.full?"":"*"}</td><td>${pcell(r.hi)}</td><td>${r.sh==null?"-":r.sh.toFixed(1)+"%"}</td><td>${r.fcf==null?"-":r.fcf>=0?'<span class="up">흑자</span>':r.rq==null?"-":r.rq.toFixed(1)+"분기"}</td><td>${r.dil==null?"-":`<span class="${r.dil>5?'dn':''}">${r.dil>=0?"+":""}${r.dil.toFixed(1)}%</span>`}</td></tr>`).join("")}</table></div>
     <div class="sub" style="margin:8px 0 0">* 상장 1년 미만 종목은 상장 이후 수익률입니다. 비교 지표는 야후 파이낸스 값이라 종목별 수집 기준이 조금씩 다를 수 있습니다. PSR은 낮을수록 매출 대비 싸다는 뜻이지만 성장률·적자 규모와 함께 봐야 합니다.</div></section>`;
 }
+// ── 적립식 투자 시뮬레이터: 과거 종가로 "매달 같은 금액을 샀다면"을 계산 (배당·세금·수수료 제외, 소수점 매수 가정) ──
+const DCP=[["1년",12],["2년",24],["3년",36],["5년",60],["전체",0]],DCA={per:"3년",a:{},spy:true};let DCC=null;
+const dcaT=d=>Date.parse(d+"T00:00:00Z"),DCY=31557600000;
+function dcaStart(D,mo){if(!mo)return[0,false];const e=new Date(D[D.length-1]+"T00:00:00Z");e.setUTCMonth(e.getUTCMonth()-mo);const c=e.toISOString().slice(0,10);let i=0;while(i<D.length&&D[i]<c)i++;
+  const t=new Date(c+"T00:00:00Z");t.setUTCDate(t.getUTCDate()+10);return[Math.min(i,D.length-1),i===0&&D[0]>t.toISOString().slice(0,10)]}
+function dcaSim(D,V,i0,amt){const o={d:[],inv:[],val:[],cf:[],n:0,u:0,tot:0};let pm="";
+  for(let i=i0;i<D.length;i++){const m=D[i].slice(0,7);
+    if(m!==pm){pm=m;if(V[i]>0){o.u+=amt/V[i];o.tot+=amt;o.n++;o.cf.push([D[i],amt])}}
+    o.d.push(D[i]);o.inv.push(o.tot);o.val.push(o.u*V[i])}
+  return o}
+function dcaIrr(cf,end,val){if(!cf.length||!(val>0))return null;const T=dcaT(end);
+  const f=r=>cf.reduce((s,c)=>s+c[1]*Math.pow(1+r,(T-dcaT(c[0]))/DCY),0)-val;let lo=-0.99,hi=20;if(f(lo)>0||f(hi)<0)return null;
+  for(let k=0;k<90;k++){const m=(lo+hi)/2;if(f(m)<0)lo=m;else hi=m}return(lo+hi)/2}
+// 한 종목·한 시작점 계산: 적립식 / 일시금 / (선택) SPY 적립식
+function dcaCalc(D,V,i0,amt,SB){
+  const a=dcaSim(D,V,i0,amt);if(a.n<2)return null;const end=D[D.length-1],yrs=(dcaT(end)-dcaT(D[i0]))/DCY,ok=yrs>=0.5;
+  const mdd=(val,inv)=>{let m=0;for(let i=0;i<val.length;i++)if(inv[i]>0)m=Math.min(m,val[i]/inv[i]-1);return m};
+  const R={yrs,ok,end,start:D[i0],amt};
+  R.dca={n:a.n,inv:a.tot,val:a.val[a.val.length-1],avg:a.tot/a.u,d:a.d,vs:a.val,is:a.inv,mdd:mdd(a.val,a.inv)};R.dca.ret=R.dca.val/R.dca.inv-1;R.dca.irr=ok?dcaIrr(a.cf,end,R.dca.val):null;
+  const u0=a.tot/V[i0],lv=a.d.map((d,k)=>u0*V[i0+k]);
+  R.lump={inv:a.tot,val:lv[lv.length-1],d:a.d,vs:lv,mdd:mdd(lv,lv.map(()=>a.tot))};R.lump.ret=R.lump.val/R.lump.inv-1;R.lump.irr=ok&&R.lump.ret>-1?Math.pow(1+R.lump.ret,1/yrs)-1:null;
+  if(SB&&SB.d&&SB.d.length>40){let j=0;while(j<SB.d.length&&SB.d[j]<D[i0])j++;
+    const lim=new Date(D[i0]+"T00:00:00Z");lim.setUTCDate(lim.getUTCDate()+10);
+    if(j<SB.d.length&&SB.d[j]<=lim.toISOString().slice(0,10)){const b=dcaSim(SB.d,SB.v,j,amt);
+      if(b.n>=2){R.spy={n:b.n,inv:b.tot,val:b.val[b.val.length-1],d:b.d,vs:b.val,is:b.inv,mdd:mdd(b.val,b.inv)};R.spy.ret=R.spy.val/R.spy.inv-1;R.spy.irr=ok?dcaIrr(b.cf,SB.d[SB.d.length-1],R.spy.val):null}}}
+  return R}
+function dcaSet(k,v){DCA[k]=v;dcaDraw()}
+function dcaAmt(v){const x=parseFloat(v),S=STK&&STK.stocks[curSym];if(!S)return;const cu=(S.info||{}).cur,key=(!cu||cu==="USD")?"USD":cu;if(x>0)DCA.a[key]=x;dcaDraw()}
+function dcaDraw(){const b=$("dca-box"),S=STK&&STK.stocks&&STK.stocks[curSym];if(b&&S&&S.px)b.innerHTML=dcaHtml(S,(S.info||{}).cur)}
+function dcaHtml(S,cur){
+  const D=S.px.d,V=S.px.v,sy=(!cur||cur==="USD")?"$":cur+" ",key=(!cur||cur==="USD")?"USD":cur,amt=DCA.a[key]!=null?DCA.a[key]:(key==="KRW"?500000:500);
+  const pm=DCP.find(p=>p[0]===DCA.per)||DCP[2],[i0,short]=dcaStart(D,pm[1]),SPYo=STK&&STK.bench&&STK.bench.SPY,spyOK=!!SPYo&&curSym!=="SPY";
+  const ac=C("--ac"),mut=C("--mut"),bd=C("--bd"),up=C("--up"),dn=C("--dn"),OR="#e08a2b",PU="#8e63d2";
+  const inp=`<label class="sub" style="margin:0;display:inline-flex;align-items:center;gap:6px">매달 <b style="color:var(--tx)">${sy}</b><input type="number" min="1" step="any" value="${amt}" onchange="dcaAmt(this.value)" style="width:120px;padding:4px 8px;border:1px solid var(--bd);border-radius:8px;background:transparent;color:var(--tx);font:inherit;font-size:13px"> 씩 적립</label>`;
+  const btns=`<div class="tabs" style="margin:0">${DCP.map(p=>`<button class="${p[0]===pm[0]?'on':''}" onclick='dcaSet("per","${p[0]}")'>${p[0]}</button>`).join("")}</div>`;
+  const spyT=spyOK?`<label class="sub" style="margin:0;display:inline-flex;align-items:center;gap:5px;cursor:pointer"><input type="checkbox" ${DCA.spy?"checked":""} onchange="dcaSet('spy',this.checked)">같은 금액을 S&amp;P 500(SPY)에 적립했다면 함께 보기</label>`:"";
+  const head=`<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><h2 style="margin:0">적립식 투자 시뮬레이터 <span class="sub" style="margin:0">${esc(S.sym)} · 과거에 매달 같은 금액을 샀다면</span></h2>${btns}</div>
+    <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-top:10px">${inp}${spyT}</div>`;
+  const R=D.length-i0>=40?dcaCalc(D,V,i0,amt,spyOK&&DCA.spy?SPYo:null):null;
+  if(!R){DCC=null;return head+`<div class="sub" style="margin-top:10px">이 기간의 가격 데이터가 부족합니다(최소 2개월 이상 필요). 더 긴 기간을 선택해 보세요.</div>`}
+  const S1=[{n:"납입 원금",c:mut,d:R.dca.d,v:R.dca.is,st:1},{n:"적립식 평가금액",c:ac,d:R.dca.d,v:R.dca.vs,w:2.4},{n:"일시금 평가금액",c:OR,d:R.lump.d,v:R.lump.vs,dash:1}];
+  if(R.spy)S1.push({n:"SPY 적립식",c:PU,d:R.spy.d,v:R.spy.vs});
+  // 차트
+  const W=900,H=290,L=66,Rr=14,T=12,B=26,t0=dcaT(R.start),t1=dcaT(R.end);let ym=0;S1.forEach(s=>s.v.forEach(x=>{if(x>ym)ym=x}));ym=ym||1;const pw=Math.pow(10,Math.floor(Math.log10(ym/4))),stp=[1,2,2.5,5,10].map(k=>k*pw).find(k=>k>=ym/4-1e-9)||10*pw;ym=stp*Math.ceil(ym/stp-1e-9);
+  const X=t=>L+(t-t0)/((t1-t0)||1)*(W-L-Rr),Y=v=>T+(1-v/ym)*(H-T-B);
+  S1.forEach(s=>{s.t=s.d.map(dcaT)});
+  const path=s=>{let p="";s.t.forEach((t,i)=>{const x=X(t).toFixed(1),y=Y(s.v[i]).toFixed(1);p+=(i?(s.st?`H${x}V${y}`:`L${x},${y}`):`M${x},${y}`)});return p};
+  const grid=Array.from({length:Math.round(ym/stp)+1},(_,k)=>k*stp).map(g=>`<line x1="${L}" x2="${W-Rr}" y1="${Y(g).toFixed(1)}" y2="${Y(g).toFixed(1)}" stroke="${bd}" stroke-width="1"/><text x="${L-6}" y="${(Y(g)+4).toFixed(1)}" text-anchor="end" font-size="11" fill="${mut}">${g?mny(g,cur):"0"}</text>`).join("");
+  const xl=[0,.25,.5,.75,1].map(f=>{const t=t0+(t1-t0)*f;return `<text x="${X(t).toFixed(1)}" y="${H-7}" text-anchor="${f===0?"start":f===1?"end":"middle"}" font-size="11" fill="${mut}">${new Date(t).toISOString().slice(0,7)}</text>`}).join("");
+  DCC={S:S1,t0,t1,W,L,Rr};
+  const svg=`<svg data-dca="1" viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block;margin-top:10px;touch-action:pan-y">${grid}${xl}${S1.map(s=>`<path d="${path(s)}" fill="none" stroke="${s.c}" stroke-width="${s.w||1.6}" ${s.dash?'stroke-dasharray="6 4"':""} stroke-linejoin="round"/>`).join("")}<line id="dca-x" y1="${T}" y2="${H-B}" stroke="${mut}" stroke-dasharray="3 3" visibility="hidden"/></svg>`;
+  const lg=`<div class="sub" style="margin:6px 0 0;display:flex;gap:14px;flex-wrap:wrap">${S1.map(s=>`<span><i style="display:inline-block;width:16px;height:0;border-top:${s.dash?"2px dashed":"3px solid"} ${s.c};vertical-align:middle;margin-right:5px"></i>${s.n}</span>`).join("")}</div>`;
+  // 결과 표
+  const pc=x=>x==null?"-":`<b class="${x>=0?"up":"dn"}">${x>=0?"+":""}${(x*100).toFixed(1)}%</b>`,pl=x=>x==null?"-":`<span class="${x<0?"dn":""}">${(x*100).toFixed(1)}%</span>`;
+  const row=(nm,o,note)=>`<tr><td style="white-space:nowrap"><b>${nm}</b>${note?`<div class="sub" style="margin:0">${note}</div>`:""}</td><td>${mny(o.inv,cur)}</td><td><b>${mny(o.val,cur)}</b></td><td class="${o.val>=o.inv?"up":"dn"}">${o.val>=o.inv?"+":"-"}${mny(Math.abs(o.val-o.inv),cur).replace(/^-/,"")}</td><td>${pc(o.ret)}</td><td>${pc(o.irr)}</td><td>${pl(o.mdd)}</td></tr>`;
+  const tbl=`<div class="scroll" style="margin-top:8px"><table><tr><th>방식</th><th>총 투자금</th><th>평가금액</th><th>손익</th><th>수익률</th><th>연환산</th><th>최대 평가손실</th></tr>
+    ${row("적립식",R.dca,`${R.dca.n}회 · 평균 매입단가 ${sy}${fmN(R.dca.avg)}`)}${row("일시금",R.lump,`시작일에 ${mny(R.lump.inv,cur)} 한 번에`)}${R.spy?row("SPY 적립식",R.spy,`같은 금액 · ${R.spy.n}회`):""}</table></div>`;
+  // 해설 문장 (계산된 사실만)
+  const last=V[V.length-1],dd=(R.dca.ret-R.lump.ret)*100,av=(last/R.dca.avg-1)*100;
+  let note=`<div class="sub" style="margin:8px 0 0">${esc(R.start)} ~ ${esc(R.end)}(${fmN(R.yrs,1)}년) 동안 적립식 수익률은 <b class="${R.dca.ret>=0?"up":"dn"}">${R.dca.ret>=0?"+":""}${(R.dca.ret*100).toFixed(1)}%</b>로 일시금(<b class="${R.lump.ret>=0?"up":"dn"}">${R.lump.ret>=0?"+":""}${(R.lump.ret*100).toFixed(1)}%</b>)보다 ${Math.abs(dd).toFixed(1)}%p ${dd>=0?"높았습니다":"낮았습니다"}. 평균 매입단가 ${sy}${fmN(R.dca.avg)}는 현재가 ${sy}${fmN(last)}보다 ${Math.abs(av).toFixed(1)}% ${av>=0?"낮습니다":"높습니다"}.${short?` <b style="color:var(--tx)">선택한 기간보다 가격 데이터가 짧아 상장 이후 가용 구간만 계산했습니다.</b>`:""}${R.ok?"":" 기간이 6개월 미만이라 연환산 수익률은 표시하지 않습니다."}</div>`;
+  // 기간별 비교
+  const spanM=(dcaT(D[D.length-1])-dcaT(D[0]))/DCY*12,per=DCP.filter(p=>!p[1]||p[1]<=spanM+0.5).map(p=>{const[k]=dcaStart(D,p[1]),r=D.length-k>=40?dcaCalc(D,V,k,amt,null):null;return r?{p:p[0],r}:null}).filter(Boolean);
+  const ptb=per.length>1?`<div class="sub" style="margin:14px 0 4px"><b style="color:var(--tx)">기간별로 보면</b> · 같은 금액·같은 방식으로 시작 시점만 달리 했을 때</div><div class="scroll"><table><tr><th>기간</th><th>적립식 수익률</th><th>일시금 수익률</th><th>차이</th><th>적립식 연환산</th></tr>${per.map(x=>{const d=(x.r.dca.ret-x.r.lump.ret)*100;return `<tr style="${x.p===pm[0]?"background:var(--bd2,rgba(128,128,128,.12))":""}"><td><b>${x.p}</b> <span class="sub" style="margin:0">${esc(x.r.start.slice(0,7))}~</span></td><td>${pc(x.r.dca.ret)}</td><td>${pc(x.r.lump.ret)}</td><td class="${d>=0?"up":"dn"}">${d>=0?"+":""}${d.toFixed(1)}%p</td><td>${pc(x.r.dca.irr)}</td></tr>`}).join("")}</table></div>`:"";
+  return head+lg+svg+tbl+note+ptb+`<div class="sub" style="margin:10px 0 0">각 달 첫 거래일 종가로 같은 금액을 샀다고 가정한 과거 계산입니다. 배당·세금·수수료·환율 변동은 반영하지 않았고(종가는 배당 미반영), 소수점 매수를 가정합니다. 일시금은 적립식이 나눠 넣는 총액 전체를 시작일에 한 번에 넣은 경우라, 목돈이 이미 있을 때의 비교입니다. 연환산은 납입 시점별 기간을 반영한 연 수익률(IRR)이며, 최대 평가손실은 기간 중 투자금 대비 평가금액이 가장 낮았던 시점입니다. 과거 결과가 앞으로를 보장하지 않습니다.</div>`}
+(function(){
+  const tip=document.createElement("div");
+  tip.style.cssText="position:fixed;pointer-events:none;z-index:60;background:var(--card);color:var(--tx);border:1px solid var(--bd);border-radius:8px;padding:6px 10px;font-size:12px;line-height:1.55;display:none;box-shadow:0 2px 10px rgba(0,0,0,.25);white-space:nowrap";
+  document.body.appendChild(tip);
+  const off=()=>{const x=$("dca-x");if(x)x.setAttribute("visibility","hidden");tip.style.display="none"};
+  const at=(a,t)=>{let lo=0,hi=a.length-1,r=-1;while(lo<=hi){const m=(lo+hi)>>1;if(a[m]<=t){r=m;lo=m+1}else hi=m-1}return r};
+  document.addEventListener("pointermove",e=>{
+    const sv=e.target.closest&&e.target.closest("svg[data-dca]");if(!sv||!DCC){off();return}
+    const r=sv.getBoundingClientRect(),px=(e.clientX-r.left)/r.width*DCC.W;if(px<DCC.L-4||px>DCC.W-DCC.Rr+4){off();return}
+    const t=Math.max(DCC.t0,Math.min(DCC.t1,DCC.t0+(px-DCC.L)/(DCC.W-DCC.L-DCC.Rr)*(DCC.t1-DCC.t0))),cx=DCC.L+(t-DCC.t0)/((DCC.t1-DCC.t0)||1)*(DCC.W-DCC.L-DCC.Rr);
+    const x=$("dca-x");x.setAttribute("x1",cx);x.setAttribute("x2",cx);x.setAttribute("visibility","visible");
+    const S=STK.stocks[curSym],cu=(S&&S.info||{}).cur;let day="";
+    const rows=DCC.S.map(s=>{const i=at(s.t,t);if(i<0)return"";if(s.t[i]>day)day=s.d[i];const I0=DCC.S[0].v,iv=s.n==='일시금 평가금액'?I0[I0.length-1]:I0[Math.max(0,at(DCC.S[0].t,t))];
+      const pct=(s.n!=="납입 원금"&&iv>0)?` <b class="${s.v[i]>=iv?"up":"dn"}">${s.v[i]>=iv?"+":""}${((s.v[i]/iv-1)*100).toFixed(1)}%</b>`:"";
+      return `<div><i style="width:9px;height:9px;border-radius:50%;background:${s.c};display:inline-block;margin-right:6px"></i>${s.n} <b>${mny(s.v[i],cu)}</b>${pct}</div>`}).join("");
+    tip.innerHTML=`<div style="font-weight:700;margin-bottom:2px">${day||new Date(t).toISOString().slice(0,10)}</div>${rows}`;tip.style.display="block";
+    const tw=tip.offsetWidth,th=tip.offsetHeight;let tx=e.clientX+14;if(tx+tw>innerWidth-8)tx=e.clientX-tw-14;
+    tip.style.left=tx+"px";tip.style.top=Math.max(4,Math.min(innerHeight-th-4,e.clientY-th/2))+"px"});
+  document.addEventListener("scroll",off,true);
+})();
 function renderStock(){
   RV.length=0;
   const el=$("v-stock");
@@ -1062,7 +1146,7 @@ function renderStock(){
   const w=(STK.meta&&STK.meta.warnings||[]).filter(x=>String(x).startsWith(curSym+":")||String(x).startsWith(curSym+" "));
   const techCard=techRel(S,tile,up,dn,ac,mut),msC=msCard(S,order,up,dn,ac,mut),cmpCard=compCard(order),finC=finCard(S,tile,cur),evC=evCard(S),scC=scCard(S),hiC=hiCard(S,cur,up,dn,ac,mut),volC=volCard(S,tile,up,dn,ac,mut);
   let top="";try{top=chgCard(order)+pfCard(order)}catch(e){top=""}
-  el.innerHTML=top+tabs+head+chart+techCard+volC+hiC+msC+evC+scC+cmpCard+finC+insCard+instCard
+  el.innerHTML=top+tabs+head+chart+`<section class="card c12" id="dca-box">${dcaHtml(S,cur)}</section>`+techCard+volC+hiC+msC+evC+scC+cmpCard+finC+insCard+instCard
     +`<section class="card c6"><h2>수익</h2><p class="sub">분기 매출·순이익·EPS</p>${earn}</section>`
     +`<div class="c6" style="display:flex;flex-direction:column;gap:14px;min-width:0"><section class="card"><h2>애널리스트 목표주가</h2><p class="sub">월가 평균 목표가와 현재가 비교</p>${an}</section>${riskCard}</div>`
     +newsCard+secCard+conCard
