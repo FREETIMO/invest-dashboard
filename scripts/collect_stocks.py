@@ -475,6 +475,7 @@ def get_rpo(cik):
         if (datetime.date.fromisoformat(last["end"]) - datetime.date.fromisoformat(k)).days >= 60:
             out["prev"], out["prev_asof"] = by[k]["val"], k
             break
+    out["hist"] = [{"e": k, "v": by[k]["val"]} for k in ends[-12:]]   # 최근 12개 기준일(분기·연말) 이력
     return out
 
 
@@ -504,14 +505,23 @@ def parse_backlog(doc_html):
     return out
 
 
+def _bl_hist(o):
+    """저장된 백로그에 이력(hist)이 없으면 현재 값(과 직전 값)으로 시작점을 만든다. o가 없거나 값이 없으면 그대로."""
+    if not o or o.get("v") is None or o.get("hist"): return o
+    h = []
+    if o.get("prev") is not None and o.get("prev_d"): h.append({"d": o["prev_d"], "v": o["prev"]})
+    if o.get("d"): h.append({"d": o["d"], "v": o["v"]})
+    return {**o, "hist": h}
+
+
 def get_backlog(fl, old):
     """최근 실적 발표 8-K의 첨부 문서(보도자료)에서 백로그를 읽는다. 같은 공시는 다시 읽지 않고 이전 결과를 쓴다.
     반환: {"v","sn",("prev"),"d"(발표일),"u"(공시 주소)} / 못 찾으면 {"v": None,...} / 최근 실적 공시가 없으면 이전 값(old)."""
     ev = next((i for i in fl["items"] if str(i["f"]).startswith("8-K") and "2.02" in i["it"]), None)
-    if not ev: return old
-    if old and old.get("u") == ev["u"]: return old
+    if not ev: return _bl_hist(old)
+    if old and old.get("u") == ev["u"]: return _bl_hist(old)
     m = re.search(r"/data/(\d+)/(\d{18})/([^/]+)$", ev["u"])
-    if not m: return old
+    if not m: return _bl_hist(old)
     cik, acc, prim = m.groups()
     base = f"https://www.sec.gov/Archives/edgar/data/{cik}/{acc}/"
     idx = json.loads(sec_get(base + "index.json"))
@@ -524,6 +534,10 @@ def get_backlog(fl, old):
     out = {"u": ev["u"], "d": ev["d"], **(res or {"v": None})}
     if "prev" not in out and old and old.get("v") is not None:     # 문장에 직전 값이 없으면 이전에 저장해 둔 값을 직전 값으로
         out["prev"], out["prev_d"] = old["v"], old.get("d")
+    hist = list((_bl_hist(old) or {}).get("hist") or [])             # 이전까지 쌓은 이력 + 이번 값
+    if out.get("v") is not None and not any(h["d"] == out["d"] for h in hist):
+        hist.append({"d": out["d"], "v": out["v"]})
+    out["hist"] = sorted(hist, key=lambda h: h["d"])[-12:]
     return out
 
 
@@ -914,7 +928,7 @@ def main():
     try: old_b = json.loads(p.read_text(encoding="utf-8")).get("bench", {}) if p.exists() else {}
     except Exception: pass
     bench = {}
-    for key, sym_, nm in (("SPY", "SPY", "S&P 500 (SPY)"), ("UFO", "UFO", "우주 ETF (UFO)")):
+    for key, sym_, nm in (("SPY", "SPY", "S&P 500 (SPY)"), ("QQQ", "QQQ", "나스닥 100 (QQQ)"), ("UFO", "UFO", "우주 ETF (UFO)")):
         b = retry(lambda: get_price(yf.Ticker(sym_)), f"비교 {sym_}", warn, tries=2)
         if b is not None:
             bench[key] = {"name": nm, "d": b["px"]["d"], "v": b["px"]["v"]}
