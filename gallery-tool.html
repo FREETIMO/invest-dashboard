@@ -18,12 +18,20 @@ button:disabled{opacity:.4;cursor:default}
 .row input[type=text],.row input[type=date]{width:100%;box-sizing:border-box;padding:7px 10px;border:1px solid var(--bd);border-radius:8px;background:var(--card);color:var(--tx);font:inherit;font-size:14px;margin-bottom:6px}
 .row input[type=date]{width:auto}
 textarea{width:100%;box-sizing:border-box;height:130px;padding:10px;border:1px solid var(--bd);border-radius:8px;background:var(--card);color:var(--tx);font:12px/1.5 ui-monospace,Menlo,Consolas,monospace}
+.opt{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px;align-items:center}
+.opt .t{font-size:12px;color:var(--mut);min-width:44px}
+.opt label{border:1px solid var(--bd);border-radius:99px;padding:3px 12px;font-size:13px;cursor:pointer;user-select:none}
+.opt input{display:none}
+.opt label:has(input:checked){background:var(--ac);border-color:var(--ac);color:#111;font-weight:700}
+.opt.m label:has(input[value="열기"]:checked){background:#d6303a;border-color:#d6303a;color:#fff}
+.opt.m label:has(input[value="위축"]:checked){background:#2a62d9;border-color:#2a62d9;color:#fff}
+.warn{color:#d6303a;font-size:12px}
 .x{border-color:var(--bd);color:var(--mut);padding:4px 10px;font-size:12px}
 </style></head><body><main>
 <h1>📷 사진 준비 도구</h1>
 <div class="sub">사진을 사이트용으로 작게 줄이고, 기록 탭에 넣을 목록(gallery.json)까지 만들어 줍니다. 사진은 이 컴퓨터 안에서만 처리되고 어디로도 전송되지 않습니다.</div>
 <div class="card"><b>순서</b>
-<ol><li>아래에서 캡처 사진을 고릅니다 (여러 장 한 번에 가능).</li><li>날짜를 확인하고 메모를 적습니다.</li><li><b>① 사진 묶음 받기</b>를 눌러 zip 파일을 받고, 압축을 풀어 나온 사진들을 GitHub 저장소의 <code>gallery</code> 폴더에 올립니다.</li><li><b>② 목록 복사</b>를 눌러 복사한 뒤, 저장소 루트의 <code>gallery.json</code>에 붙여 넣습니다.</li></ol></div>
+<ol><li>아래에서 캡처 사진을 고릅니다 (여러 장 한 번에 가능).</li><li>날짜를 확인하고, <b>구분</b>(연예인·인플루언서·일반)과 <b>분위기</b>(열기·위축)를 고르고 메모를 적습니다. 구분에 따라 별 점수(연예인 ★3 · 인플루언서 ★2 · 일반 ★1)가 자동으로 붙습니다.</li><li><b>① 사진 묶음 받기</b>를 눌러 zip 파일을 받고, 압축을 풀어 나온 사진들을 GitHub 저장소의 <code>gallery</code> 폴더에 올립니다.</li><li><b>② 목록 복사</b>를 눌러 복사한 뒤, 저장소 루트의 <code>gallery.json</code>에 붙여 넣습니다.</li></ol></div>
 <div class="card"><label class="b p">사진 고르기<input id="f" type="file" accept="image/*" multiple hidden></label> <span class="sub" id="st"></span>
 <div id="list" style="margin-top:8px"></div></div>
 <div class="card"><button class="p" id="zb" disabled>① 사진 묶음(zip) 받기</button> <button id="cb" disabled>② 목록 복사</button> <span class="sub" id="ms"></span>
@@ -44,24 +52,26 @@ async function shrink(file){
 }
 $("f").onchange=async e=>{
   const fs=[...e.target.files],fail=[];$("st").textContent="줄이는 중…";
-  for(const f of fs){try{const r=await shrink(f);items.push({url:URL.createObjectURL(r.blob),blob:r.blob,ext:r.ext,base:f.name.replace(/\.[^.]+$/,""),date:ld(f.lastModified),memo:""})}catch(err){console.warn(f.name,err);fail.push(f.name)}}
+  for(const f of fs){try{const r=await shrink(f);items.push({url:URL.createObjectURL(r.blob),blob:r.blob,ext:r.ext,base:f.name.replace(/\.[^.]+$/,""),date:ld(f.lastModified),memo:"",star:1,mood:""})}catch(err){console.warn(f.name,err);fail.push(f.name)}}
   e.target.value="";draw();if(fail.length)$("st").textContent+=" · 처리하지 못한 파일: "+fail.join(", ")+" (HEIC 등 브라우저가 못 여는 형식은 JPG/PNG로 바꿔 주세요)";
 };
 function names(){const used={};return items.map(it=>{let n=(it.date.replace(/-/g,"")+"_"+it.base.replace(/[^A-Za-z0-9가-힣_-]+/g,"_")).slice(0,60)||"photo";let k=n,i=2;while(used[k])k=n+"_"+i++;used[k]=1;return k+"."+it.ext})}
 function draw(){
   const L=$("list");L.innerHTML="";
   items.forEach((it,i)=>{const r=document.createElement("div");r.className="row";
-    r.innerHTML=`<img src="${it.url}" alt=""><div><input type="date" value="${it.date}"><input type="text" placeholder="메모 (누가, 어떤 종목, 무슨 내용인지)" value=""><div class="sub">${Math.round(it.blob.size/1024)}KB</div></div><button class="x">삭제</button>`;
+    r.innerHTML=`<img src="${it.url}" alt=""><div><input type="date" value="${it.date}"><div class="opt"><span class="t">구분</span>${[[3,"연예인 ★★★"],[2,"인플루언서 ★★"],[1,"일반 ★"]].map(o=>`<label><input type="radio" name="s${i}" value="${o[0]}" ${it.star===o[0]?"checked":""}>${o[1]}</label>`).join("")}</div><div class="opt m"><span class="t">분위기</span>${["열기","위축"].map(v=>`<label><input type="radio" name="m${i}" value="${v}" ${it.mood===v?"checked":""}>${v}</label>`).join("")}<span class="warn" ${it.mood?"hidden":""}>분위기를 골라 주세요</span></div><input type="text" placeholder="메모 (누가, 어떤 종목, 무슨 내용인지)" value=""><div class="sub">${Math.round(it.blob.size/1024)}KB</div></div><button class="x">삭제</button>`;
     r.querySelector("input[type=date]").oninput=ev=>{it.date=ev.target.value;upd()};
     r.querySelector("input[type=text]").oninput=ev=>{it.memo=ev.target.value;upd()};
+    r.querySelectorAll("input[name=s"+i+"]").forEach(x=>x.onchange=()=>{it.star=+x.value;upd()});
+    r.querySelectorAll("input[name=m"+i+"]").forEach(x=>x.onchange=()=>{it.mood=x.value;r.querySelector(".warn").hidden=true;upd()});
     r.querySelector("button").onclick=()=>{items.splice(i,1);draw()};
     r.querySelector("input[type=text]").value=it.memo;L.appendChild(r)});
   $("st").textContent=items.length?`${items.length}장 · 합계 ${Math.round(items.reduce((a,b)=>a+b.blob.size,0)/1024)}KB`:"";
   upd();
 }
 function upd(){
-  const n=names(),rows=items.map((it,i)=>"  "+JSON.stringify({date:it.date,memo:it.memo,img:"gallery/"+n[i]}));
-  $("out").value=rows.join(",\n");$("zb").disabled=$("cb").disabled=!items.length;
+  const n=names(),rows=items.map((it,i)=>"  "+JSON.stringify({date:it.date,star:it.star,mood:it.mood,memo:it.memo,img:"gallery/"+n[i]})),miss=items.filter(x=>!x.mood).length;
+  $("out").value=rows.join(",\n");$("zb").disabled=$("cb").disabled=!items.length||miss>0;$("ms").textContent=miss?`분위기(열기/위축)를 고르지 않은 사진이 ${miss}장 있습니다. 모두 고르면 버튼이 켜집니다.`:"";
 }
 // ---- 간단한 zip 만들기 (압축 없이 묶기만 함; 사진은 이미 압축된 형식) ----
 const T=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
