@@ -44,6 +44,14 @@ nav{position:sticky;top:env(safe-area-inset-top,0px);z-index:10;background:var(-
 @media print{.postit{display:none}}
 main#v-memo{display:block}
 .gtool{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+.gsel{padding:6px 10px;border:1px solid var(--bd);border-radius:99px;background:var(--card);color:var(--tx);font:inherit;font-size:13px}
+.gbadge{display:flex;gap:6px;align-items:center;font-size:11px;margin-bottom:3px}
+.gbadge .st{color:#e0a100;letter-spacing:-1px;font-size:12px}
+.gbadge .md{font-weight:700;padding:0 7px;border-radius:99px;border:1px solid currentColor}
+.gbadge .md.h{color:var(--up)}.gbadge .md.c{color:var(--dn)}
+#gchart{margin-bottom:6px}#gchart svg{display:block;width:100%;height:auto}
+#gtip{position:fixed;z-index:60;pointer-events:none;background:var(--card);color:var(--tx);border:1px solid var(--bd);border-radius:8px;padding:6px 10px;font-size:12px;line-height:1.55;box-shadow:0 4px 14px rgba(0,0,0,.25);max-width:260px}
+#gtip[hidden]{display:none}
 .gtool .add{margin:0 0 0 auto;padding:6px 16px;font-size:13px}
 .gtool input{padding:7px 12px;border:1px solid var(--bd);border-radius:99px;background:var(--card);color:var(--tx);font:inherit;font-size:14px;min-width:220px}
 .gmon{display:flex;align-items:baseline;gap:8px;margin:22px 0 10px;padding-bottom:6px;border-bottom:1px solid var(--bd)}
@@ -1007,7 +1015,8 @@ function movePill(anim){const b=document.querySelector(".seg button.on"),p=docum
 window.addEventListener("resize",()=>movePill(false));
 if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>movePill(false));
 // ===== 기록(사진·메모) 갤러리: gallery.json 에 {date, memo, img} 를 적으면 표시 =====
-let GAL=null,GALQ="",GALV=[],lbI=0,GALC=0;
+let GAL=null,GALQ="",GALV=[],lbI=0,GALC=0,GALM="",GALS="";
+const okStar=x=>x&&[1,2,3].includes(+x.star),moodSide=x=>x?(["열기","과열"].includes(x.mood)?"h":["위축","폭락"].includes(x.mood)?"c":null):null,okMood=x=>!!moodSide(x);const moodLab=x=>({h:"열기",c:"위축"})[moodSide(x)]||"";
 async function loadGallery(){
   const el=$("v-memo");el.innerHTML='<section class="card" style="grid-column:1/-1">불러오는 중…</section>';
   try{const r=await fetch("gallery.json",{cache:"no-store"});if(!r.ok)throw 0;const j=await r.json();
@@ -1016,17 +1025,53 @@ async function loadGallery(){
 }
 function renderGallery(){
   const el=$("v-memo"),q=GALQ.trim().toLowerCase();
-  GALV=(GAL||[]).filter(x=>!q||((x.memo||"")+" "+(x.date||"")).toLowerCase().includes(q));
-  const tool=`<div class="gtool"><input id="gq" type="search" placeholder="메모·날짜 검색" value="${esc(GALQ)}" oninput="GALQ=this.value;renderGallery();const i=$('gq');i.focus();i.setSelectionRange(i.value.length,i.value.length)"><span class="sub" style="margin:0">${GAL&&GAL.length?`총 ${GAL.length}장${q?` · 검색 결과 ${GALV.length}장`:""} · 사진을 누르면 크게 보입니다`:""}</span><a class="lnk add" href="gallery-tool.html" target="_blank" rel="noopener">＋ 사진 추가</a></div>`;
+  GALV=(GAL||[]).filter(x=>(!q||((x.memo||"")+" "+(x.date||"")).toLowerCase().includes(q))&&(!GALM||moodSide(x)===GALM)&&(!GALS||+x.star===+GALS));
+  const tool=`<div class="gtool"><input id="gq" type="search" placeholder="메모·날짜 검색" value="${esc(GALQ)}" oninput="GALQ=this.value;renderGallery();const i=$('gq');i.focus();i.setSelectionRange(i.value.length,i.value.length)"><span class="sub" style="margin:0">${GAL&&GAL.length?`총 ${GAL.length}장${q?` · 검색 결과 ${GALV.length}장`:""} · 사진을 누르면 크게 보입니다`:""}</span>${GAL&&GAL.length?`<select class="gsel" onchange="GALM=this.value;renderGallery()"><option value="">분위기 전체</option><option value="h" ${GALM==="h"?"selected":""}>열기</option><option value="c" ${GALM==="c"?"selected":""}>위축</option></select><select class="gsel" onchange="GALS=this.value;renderGallery()"><option value="">별 전체</option>${[3,2,1].map(n=>`<option value="${n}" ${+GALS===n?"selected":""}>${"★".repeat(n)} ${["","일반","인플루언서","연예인"][n]}</option>`).join("")}</select>`:""}<a class="lnk add" href="gallery-tool.html" target="_blank" rel="noopener">＋ 사진 추가</a></div>`;
   if(!GAL||!GAL.length){el.innerHTML=`<section class="card" style="grid-column:1/-1"><h2>기록</h2><p class="sub">아직 등록된 사진이 없습니다. 저장소 루트의 <code>gallery.json</code>에 <code>{"date":"2026-12-05","memo":"메모","img":"gallery/파일이름.webp"}</code> 형태로 한 건씩 추가하고, 사진 파일은 <code>gallery/</code> 폴더에 올리면 여기에 나타납니다. 사진 줄이기·목록 만들기는 <a class="lnk" href="gallery-tool.html" target="_blank" rel="noopener">＋ 사진 추가 (사진 준비 도구)</a></p></section>`;return}
   const mo=d=>{const m=/^(\d{4})-(\d{2})/.exec(d||"");return m?m[1]+"-"+m[2]:"날짜 없음"},lab=k=>k==="날짜 없음"?k:k.slice(0,4)+"년 "+(+k.slice(5))+"월";
   const G=[];GALV.forEach((x,i)=>{const k=mo(x.date);let g=G[G.length-1];if(!g||g.k!==k){g={k,a:[]};G.push(g)}g.a.push([x,i])});
   const chips=G.length>1?`<div class="gchips">${G.map(g=>`<a href="#gm-${g.k}" onclick="document.getElementById('gm-${g.k}').scrollIntoView({behavior:'smooth',block:'start'});return false">${lab(g.k)} ${g.a.length}</a>`).join("")}</div>`:"";
   const W=window.innerWidth,cols=W>980?4:W>640?3:2,gap=14;GALC=cols;
-  const grp=g=>{const k=Math.min(g.a.length,cols);return `<div class="gm" id="gm-${g.k}" style="width:calc(${k} * (100% - ${(cols-1)*gap}px) / ${cols} + ${(k-1)*gap}px)"><div class="gmon"><h3>${lab(g.k)}</h3><span>${g.a.length}장</span></div><div class="ggrid" style="grid-template-columns:repeat(${k},minmax(0,1fr))">${g.a.map(([x,i])=>`<div class="gitem" onclick="lbOpen(${i})"><div class="gph"><img loading="lazy" decoding="async" src="${esc(x.img)}" alt=""></div><div class="tx"><div class="dt">${esc(x.date||"")}</div><div class="mm">${esc(x.memo||"")}</div></div></div>`).join("")}</div></div>`};
-  el.innerHTML=tool+chips+(G.length?`<div class="gflow">${G.map(grp).join("")}</div>`:`<div class="sub">검색 결과가 없습니다.</div>`);
+  const grp=g=>{const k=Math.min(g.a.length,cols);return `<div class="gm" id="gm-${g.k}" style="width:calc(${k} * (100% - ${(cols-1)*gap}px) / ${cols} + ${(k-1)*gap}px)"><div class="gmon"><h3>${lab(g.k)}</h3><span>${g.a.length}장</span></div><div class="ggrid" style="grid-template-columns:repeat(${k},minmax(0,1fr))">${g.a.map(([x,i])=>`<div class="gitem" onclick="lbOpen(${i})"><div class="gph"><img loading="lazy" decoding="async" src="${esc(x.img)}" alt=""></div><div class="tx">${okStar(x)||okMood(x)?`<div class="gbadge">${okStar(x)?`<span class="st">${"★".repeat(+x.star)}</span>`:""}${okMood(x)?`<span class="md ${moodSide(x)}">${moodLab(x)}</span>`:""}</div>`:""}<div class="dt">${esc(x.date||"")}</div><div class="mm">${esc(x.memo||"")}</div></div></div>`).join("")}</div></div>`};
+  el.innerHTML=tool+galChart()+chips+(G.length?`<div class="gflow">${G.map(grp).join("")}</div>`:`<div class="sub">검색 결과가 없습니다.</div>`);
 }
-function lbShow(){const x=GALV[lbI];if(!x)return;$("lbi").src=x.img;$("lbc").innerHTML=`<b>${esc(x.date||"")} · ${lbI+1} / ${GALV.length}</b>${esc(x.memo||"")}`;$("lb").hidden=false}
+
+// ===== 월별 분위기 점수 차트: 열기는 0선 위, 위축은 0선 아래. 별(연예인3·인플루언서2·일반1)이 점수 =====
+function galChart(){
+  const it=(GAL||[]).filter(x=>okStar(x)&&okMood(x)&&/^\d{4}-\d{2}/.test(x.date||""));
+  const head=`<section class="card" id="gchart" style="margin-bottom:14px"><h2 style="margin:0">월별 분위기 점수 <span class="sub" style="margin:0">별 점수(연예인 3 · 인플루언서 2 · 일반 1)를 달마다 합산 · 위쪽 = 열기, 아래쪽 = 위축</span></h2>`;
+  if(!it.length)return head+`<div class="sub" style="margin-top:8px">별과 분위기가 입력된 사진이 아직 없습니다. <code>gallery.json</code> 항목에 <code>"star": 3, "mood": "열기"</code>(또는 <code>"위축"</code>)을 추가하면 차트가 그려집니다. 새 사진은 사진 준비 도구에서 고르면 자동으로 들어갑니다.</div></section>`;
+  const key=d=>d.slice(0,7),ks=it.map(x=>key(x.date)).sort(),a=ks[0],z=ks[ks.length-1],M=[];
+  let y=+a.slice(0,4),m=+a.slice(5);for(;;){const k=y+"-"+String(m).padStart(2,"0");M.push({k,h:[0,0,0,0],c:[0,0,0,0],hn:[0,0,0,0],cn:[0,0,0,0]});if(k>=z)break;if(++m>12){m=1;y++}}
+  const ix={};M.forEach((o,i)=>ix[o.k]=i);
+  it.forEach(x=>{const o=M[ix[key(x.date)]],n=+x.star,side=moodSide(x);o[side][n]+=n;o[side+"n"][n]++});
+  const tot=o=>o.h[1]+o.h[2]+o.h[3],totc=o=>o.c[1]+o.c[2]+o.c[3];
+  const up=C("--up"),dn=C("--dn"),mut=C("--mut"),bd=C("--bd"),tx=C("--tx");
+  const mh=Math.max(3,...M.map(tot)),mc=Math.max(3,...M.map(totc)),nice=v=>[3,5,8,10,15,20,30,40,50].find(t=>t>=v)||Math.ceil(v/10)*10,U=nice(mh),D=nice(mc);
+  const W=Math.max(320,Math.min(1290,($("v-memo").clientWidth||900)-32)),H=250,PL=34,PR=12,PT=14,PB=34,iw=W-PL-PR,ih=H-PT-PB,Y0=PT+ih*U/(U+D),sc=ih/(U+D),band=iw/M.length,bw=Math.min(44,band*.62);
+  const X=i=>PL+band*(i+.5),op=[0,.42,.7,1];
+  let g="";
+  const ticks=[...new Set([U,...(U>=6?[Math.round(U/2)]:[]),0,...(D>=6?[-Math.round(D/2)]:[]),-D])];
+  ticks.forEach(t=>{const yy=Y0-t*sc;g+=`<line x1="${PL}" x2="${W-PR}" y1="${yy}" y2="${yy}" stroke="${t===0?mut:bd}" stroke-width="${t===0?1.2:.7}"/><text x="${PL-5}" y="${yy+4}" font-size="10.5" text-anchor="end" fill="${mut}">${t>0?"+"+t:t}</text>`});
+  const lblEvery=M.length>16?2:1;
+  M.forEach((o,i)=>{
+    const tip=`<b>${o.k.slice(0,4)}년 ${+o.k.slice(5)}월</b><br>열기 ${tot(o)}점`+(tot(o)?` (${[3,2,1].filter(n=>o.hn[n]).map(n=>["","일반","인플루언서","연예인"][n]+" "+o.hn[n]+"건").join(", ")})`:"")+`<br>위축 ${totc(o)}점`+(totc(o)?` (${[3,2,1].filter(n=>o.cn[n]).map(n=>["","일반","인플루언서","연예인"][n]+" "+o.cn[n]+"건").join(", ")})`:"")+`<br>순 분위기 ${tot(o)-totc(o)>0?"+":""}${tot(o)-totc(o)}`;
+    let yu=Y0,yd=Y0;
+    [1,2,3].forEach(n=>{const v=o.h[n];if(v){const hh=v*sc;g+=`<rect x="${X(i)-bw/2}" y="${yu-hh}" width="${bw}" height="${hh}" fill="${up}" opacity="${op[n]}" stroke="var(--card)" stroke-width="1"/>`;yu-=hh}});
+    [1,2,3].forEach(n=>{const v=o.c[n];if(v){const hh=v*sc;g+=`<rect x="${X(i)-bw/2}" y="${yd}" width="${bw}" height="${hh}" fill="${dn}" opacity="${op[n]}" stroke="var(--card)" stroke-width="1"/>`;yd+=hh}});
+    g+=`<rect x="${X(i)-band/2}" y="${PT}" width="${band}" height="${ih}" fill="transparent" data-tip="${esc(tip)}" data-k="${o.k}" style="cursor:pointer"/>`;
+    if(i%lblEvery===0){const yr=o.k.slice(2,4)+"."+o.k.slice(5);g+=`<text x="${X(i)}" y="${H-PB+16}" font-size="11" text-anchor="middle" fill="${mut}">${yr}</text>`}
+  });
+  const net=M.map((o,i)=>[X(i),Y0-(tot(o)-totc(o))*sc]);
+  g+=`<polyline fill="none" stroke="${tx}" stroke-width="1.6" stroke-linejoin="round" stroke-dasharray="1 0" points="${net.map(p=>p[0].toFixed(1)+","+p[1].toFixed(1)).join(" ")}" pointer-events="none"/>`+net.map(p=>`<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="3.2" fill="${tx}" stroke="var(--card)" stroke-width="1.2" pointer-events="none"/>`).join("");
+  const lg=`<div class="sub" style="margin:6px 0 0;display:flex;gap:14px;flex-wrap:wrap;align-items:center"><span><i style="display:inline-block;width:10px;height:10px;background:${up};border-radius:2px;margin-right:4px"></i>열기</span><span><i style="display:inline-block;width:10px;height:10px;background:${dn};border-radius:2px;margin-right:4px"></i>위축</span><span>막대 색이 진할수록 별이 많은 사진(★3 연예인이 가장 진함)</span><span><i style="display:inline-block;width:16px;height:2px;background:${tx};margin-right:4px;vertical-align:middle"></i>● 순 분위기(열기 − 위축)</span><span>막대를 누르면 그 달 사진으로 이동</span></div>`;
+  return head+`<svg viewBox="0 0 ${W} ${H}" id="gsvg" role="img" aria-label="월별 분위기 점수 차트">${g}</svg>${lg}</section>`;
+}
+(function(){const tip=document.createElement("div");tip.id="gtip";tip.hidden=true;document.body.appendChild(tip);
+  document.addEventListener("mousemove",e=>{const t=e.target&&e.target.closest&&e.target.closest("#gsvg [data-tip]");if(!t){tip.hidden=true;return}tip.innerHTML=t.getAttribute("data-tip");tip.hidden=false;const w=tip.offsetWidth,h=tip.offsetHeight;tip.style.left=Math.min(innerWidth-w-8,e.clientX+14)+"px";tip.style.top=Math.max(8,e.clientY-h-12)+"px"});
+  document.addEventListener("click",e=>{const t=e.target&&e.target.closest&&e.target.closest("#gsvg [data-k]");if(!t)return;const g=document.getElementById("gm-"+t.getAttribute("data-k"));if(g)g.scrollIntoView({behavior:"smooth",block:"start"})});
+})();
+function lbShow(){const x=GALV[lbI];if(!x)return;$("lbi").src=x.img;$("lbc").innerHTML=`<b>${esc(x.date||"")}${okStar(x)?" · "+"★".repeat(+x.star):""}${okMood(x)?" · "+moodLab(x):""} · ${lbI+1} / ${GALV.length}</b>${esc(x.memo||"")}`;$("lb").hidden=false}
 function lbOpen(i){lbI=i;lbShow()}
 function lbClose(){$("lb").hidden=true;$("lbi").src=""}
 function lbGo(d){if(!GALV.length)return;lbI=(lbI+d+GALV.length)%GALV.length;lbShow()}
