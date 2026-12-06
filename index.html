@@ -297,22 +297,51 @@ const PH={
   payroll:{warn:0,note:75},           // 비농업 고용 3개월 평균 증감(천명)
   hy:{floor:5,sd0:0.5},               // 하이일드 스프레드: 방향 기준. floor = 이 수준 이상이면 방향과 무관하게 최소 주의, sd0 = 이력이 짧을 때 쓰는 임시 3개월 변동폭(%p)
   vix:{warn:30,note:20},              // VIX
-  cpi:{warn:4,note:3},                // CPI 전년 대비(%)
-  pce:{warn:3,note:2.5},              // 근원 PCE 전년 대비(%)
+  cpi:{warn:4,note:3,sd0:0.4},        // CPI 전년 대비(%): 방향 기준. warn = 이 수준 이상이면 방향과 무관하게 최소 주의(이력이 짧아 방향을 못 구할 때는 warn=경고·note=주의로 수준만 판정)
+  pce:{warn:3,note:2.5,sd0:0.3},      // 근원 PCE 전년 대비(%): 방향 기준(위와 동일)
   real:{floor:2,sd0:0.3},             // 10년 실질금리: 방향 기준(위와 동일)
   dir:{warn:1,note:0.5},              // 3개월·1개월 변화가 모두 상승일 때, 3개월 상승폭이 '평소 3개월 변동폭(표준편차)'의 몇 배 이상이면 경고·주의
-  m2:{warn:0,note:2},                 // M2 전년 대비(%): 낮을수록 위험
+  m2:{warn:0,note:2,sd0:1.0},         // M2 전년 대비(%): 방향 기준, 하락 지속이 위험. warn 미만이면 방향과 무관하게 최소 주의
   fedMove:0.25                        // 정책금리 6개월 변화 기준(%p)
 };
 // 방향 기준 지표용: 최근 3개월·1개월 변화와 '평소 3개월 변동폭'(과거 모든 시점의 3개월 변화의 표준편차)
-function dirInfo(d,v){
+function dirInfo(d,v,monthly){
   const n=v?v.length:0;if(!d||n<20||d.length!==n)return null;
-  const T=s=>Date.parse(s),L=T(d[n-1]),D3=91*864e5,D1=30*864e5;
+  const T=s=>Date.parse(s),L=T(d[n-1]),D3=(monthly?85:91)*864e5,D1=(monthly?27:30)*864e5;   // 월간 지표는 달 길이 차이를 감안해 85일·27일
   const at=t=>{let lo=0,hi=n-1,r=-1;while(lo<=hi){const m=(lo+hi)>>1;if(T(d[m])<=t){r=m;lo=m+1}else hi=m-1}return r};
   const i3=at(L-D3),i1=at(L-D1);if(i3<0||i1<0)return null;
   const now=v[n-1],ch=[];for(let i=0;i<n;i++){const j=at(T(d[i])-D3);if(j>=0)ch.push(v[i]-v[j])}
   let sd=null;if(ch.length>=30){const m=ch.reduce((a,b)=>a+b,0)/ch.length;sd=Math.sqrt(ch.reduce((a,b)=>a+(b-m)*(b-m),0)/ch.length)||null}
   return{d3:now-v[i3],d1:now-v[i1],sd};
+}
+let PHH=null;   // data/phase_history.json: 날마다 쌓이는 신호 요약 이력
+// 경고·주의 지표 개수 추이(쌓인 이력 + 오늘 표의 현재 판정)
+function phHist(S,wc){
+  const cur=RS.phase||"1년",ok=PHH&&Array.isArray(PHH.names)&&Array.isArray(PHH.days)&&PHH.days.length>=1;
+  const hd=`<div style="margin-top:14px;padding-top:10px;border-top:1px solid var(--bd)"><div class="sub" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:4px;margin:0"><b style="color:var(--tx)">경고·주의 지표 개수 추이</b>${ok&&PHH.days.length>=2?rsBtns("phase",cur,RNG3):""}</div>`;
+  if(!ok)return hd+`<div class="sub" style="margin:6px 0 0">이력은 데이터 갱신(update-data)을 실행하면 쌓이기 시작합니다. 처음 실행할 때 최근 3년의 월말 상태도 같은 규칙으로 계산해 채워 넣습니다.</div></div>`;
+  const N=PHH.names,today=new Date(Date.now()-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,10);
+  const live=N.map(o=>{const x=S.find(q=>q.n===o.n);return x?x.lvl:null});
+  let days=PHH.days.filter(x=>x.d<today).concat([{d:today,l:live}]);
+  const span=(RNG3.find(r=>r[0]===cur)||RNG3[1])[1],cut=new Date(Date.parse(today)-span*864e5).toISOString().slice(0,10);
+  const all=days.length;days=days.filter(x=>x.d>=cut);
+  if(days.length<2)return hd+`<div class="sub" style="margin:6px 0 0">이 기간에는 기록이 ${days.length}개뿐이라 추이를 그릴 수 없습니다. 더 긴 기간을 선택해 보세요.</div></div>`;
+  const W=900,H=170,PL=34,PR=10,PT=10,PB=26,iw=W-PL-PR,ih=H-PT-PB,mut=C("--mut"),bd=C("--bd");
+  const cnt=days.map(x=>({d:x.d,w:x.l.filter(v=>v===2).length,y:x.l.filter(v=>v===1).length,wn:N.filter((o,i)=>x.l[i]===2).map(o=>o.n),yn:N.filter((o,i)=>x.l[i]===1).map(o=>o.n)}));
+  const mx=Math.max(3,...cnt.map(c=>c.w+c.y)),t0=Date.parse(cnt[0].d),t1=Date.parse(cnt[cnt.length-1].d);
+  const X=i=>PL+(Date.parse(cnt[i].d)-t0)/((t1-t0)||1)*iw,Y=v=>PT+ih*(1-v/mx);
+  const top1=cnt.map((c,i)=>X(i).toFixed(1)+","+Y(c.w).toFixed(1)),top2=cnt.map((c,i)=>X(i).toFixed(1)+","+Y(c.w+c.y).toFixed(1));
+  const base=cnt.map((c,i)=>X(i).toFixed(1)+","+Y(0)).reverse();
+  let g="";
+  for(let t=0;t<=mx;t++)g+=`<line x1="${PL}" x2="${W-PR}" y1="${Y(t)}" y2="${Y(t)}" stroke="${t===0?mut:bd}" stroke-width="${t===0?1.1:.6}"/><text x="${PL-6}" y="${Y(t)+4}" font-size="10.5" text-anchor="end" fill="${mut}">${t}</text>`;
+  g+=`<polygon points="${top2.join(" ")} ${top1.slice().reverse().join(" ")}" fill="${wc(1)}" opacity=".55"/><polygon points="${top1.join(" ")} ${base.join(" ")}" fill="${wc(2)}" opacity=".65"/><polyline fill="none" stroke="${wc(1)}" stroke-width="1.4" points="${top2.join(" ")}"/><polyline fill="none" stroke="${wc(2)}" stroke-width="1.6" points="${top1.join(" ")}"/>`;
+  cnt.forEach((c,i)=>{const a=i?(X(i-1)+X(i))/2:PL,b=i<cnt.length-1?(X(i)+X(i+1))/2:W-PR,e=v=>esc(v.join(", "));
+    const tip=`<b>${c.d}${c.d===today?" (오늘)":""}</b><br><span style="color:${wc(2)}">경고 ${c.w}개</span>${c.w?": "+e(c.wn):""}<br><span style="color:${wc(1)}">주의 ${c.y}개</span>${c.y?": "+e(c.yn):""}`;
+    g+=`<rect x="${a.toFixed(1)}" y="${PT}" width="${Math.max(1,b-a).toFixed(1)}" height="${ih}" fill="transparent" data-tip="${esc(tip)}"/>`});
+  for(let k=0;k<=4;k++){const t=t0+(t1-t0)*k/4,dd=new Date(t).toISOString().slice(0,7);g+=`<text x="${PL+iw*k/4}" y="${H-PB+17}" font-size="10.5" text-anchor="${k===0?"start":k===4?"end":"middle"}" fill="${mut}">${dd.slice(2,4)+"."+dd.slice(5)}</text>`}
+  return hd+`<svg viewBox="0 0 ${W} ${H}" id="phsvg" role="img" aria-label="경고·주의 지표 개수 추이" style="width:100%;margin-top:6px">${g}</svg>
+    <div class="sub" style="margin:4px 0 0;display:flex;gap:14px;flex-wrap:wrap"><span><i style="display:inline-block;width:10px;height:10px;background:${wc(2)};border-radius:2px;margin-right:4px"></i>경고 지표 수</span><span><i style="display:inline-block;width:10px;height:10px;background:${wc(1)};border-radius:2px;margin-right:4px"></i>주의 지표 수 (경고 위에 쌓임)</span><span>마우스를 올리면 그날 어떤 지표가 걸렸는지 나옵니다</span></div>
+    <div class="sub" style="margin:4px 0 0">과거 값은 그날까지의 자료로 지금의 규칙을 다시 계산한 것이고(월간 지표는 발표 시차 약 45일 반영), 처음 3년은 월말 한 점씩입니다. 이후에는 데이터를 갱신할 때마다 쌓이며, 마지막 점은 위 표의 현재 판정입니다. 지표 수가 달라지면 같은 개수라도 비중이 다르니 개수보다 어떤 지표가 걸렸는지를 함께 보세요.</div></div>`;
 }
 function phaseCard(up,dn,ac,mut){
   const D=DATA||{},E=D.econ||[],M=D.market||[],S=[];
@@ -328,27 +357,29 @@ function phaseCard(up,dn,ac,mut){
   const pr=eI(/비농업/);
   if(pr&&pr.h.v.length>=3){const v=pr.h.v.slice(-3),a=v.reduce((x,y)=>x+y,0)/3;
     add("경기","고용 증가 (3개월 평균)",a,(a>=0?"+":"")+fmN(a,0)+"천명",a<PH.payroll.warn?2:a<PH.payroll.note?1:0,`${PH.payroll.warn}천명 미만 = 감소(경고), ${PH.payroll.note}천명 미만 = 둔화(주의)`,"일자리 증가세가 꺾이는지 확인")}
-  const dirRow=(g,name,now,di,P,unit,nd,desc)=>{
-    let l=0,z=null,pers=false;
-    if(di){z=di.sd!=null?di.d3/di.sd:di.d3/P.sd0;pers=di.d3>0&&di.d1>0;if(pers&&z>=PH.dir.warn)l=2;else if(pers&&z>=PH.dir.note)l=1;else if(!pers&&z>=PH.dir.warn)l=1}
-    if(now>=P.floor)l=Math.max(l,1);
-    const sg=v=>(v>=0?"+":"")+v.toFixed(nd),arrow=!di?"":pers?"▲":(di.d3<0&&di.d1<0)?"▼":"↔";
-    const txt=now.toFixed(nd)+unit+(di?` (3개월 ${sg(di.d3)}${unit} ${arrow})`:"");
-    const rule=(di?`3개월·1개월 변화가 모두 상승(▲)이고 3개월 상승폭이 평소 3개월 변동폭의 ${PH.dir.warn}배↑ = 경고, ${PH.dir.note}배↑ = 주의 (▼ 하락, ↔ 혼조) · 지금은 ${z<0?"−":""}${Math.abs(z).toFixed(1)}배${di.sd!=null?` (평소 변동폭 σ ${di.sd.toFixed(nd)}${unit})`:" (이력이 짧아 임시 기준 사용)"}`:"방향을 계산할 이력이 부족해 수준만 봅니다")+` · 수준이 ${P.floor}${unit}↑이면 방향과 관계없이 최소 주의`;
+  // 방향 기준 지표: P = {floor(이 수준 넘으면 최소 주의), sd0(이력이 짧을 때 임시 변동폭), sign(1=오르면 위험, -1=내리면 위험), L([경고선,주의선] 이력이 아예 부족할 때 수준 판정)}
+  const dirRow=(g,name,now,di,P,unit,nd,desc,uc)=>{
+    uc=uc||unit;const sign=P.sign||1;let l=0,z=null,pers=false;
+    if(di){z=sign*di.d3/(di.sd!=null?di.sd:P.sd0);pers=sign*di.d3>0&&sign*di.d1>0;if(pers&&z>=PH.dir.warn)l=2;else if(pers&&z>=PH.dir.note)l=1;else if(!pers&&z>=PH.dir.warn)l=1}
+    else if(P.L){const h=t=>sign>0?now>=t:now<t;l=h(P.L[0])?2:h(P.L[1])?1:0}
+    if(sign>0?now>=P.floor:now<P.floor)l=Math.max(l,1);
+    const sg=v=>(v>=0?"+":"")+v.toFixed(nd),arrow=!di?"":(di.d3>0&&di.d1>0)?"▲":(di.d3<0&&di.d1<0)?"▼":"↔",cmp=sign>0?"↑":" 미만";
+    const txt=now.toFixed(nd)+unit+(di?` (3개월 ${sg(di.d3)}${uc} ${arrow})`:"");
+    const rule=(di?`3개월·1개월 변화가 모두 ${sign>0?"상승(▲)":"하락(▼)"}이고 3개월 ${sign>0?"상승폭":"하락폭"}이 평소 3개월 변동폭의 ${PH.dir.warn}배↑ = 경고, ${PH.dir.note}배↑ = 주의 (${sign>0?"▼ 하락, ":"▲ 상승, "}↔ 혼조) · 지금은 ${z<0?"−":""}${Math.abs(z).toFixed(1)}배${di.sd!=null?` (평소 변동폭 σ ${di.sd.toFixed(nd)}${uc})`:" (이력이 짧아 임시 기준 사용)"}`:P.L?`방향을 계산할 이력이 부족해 수준으로 판정: ${P.L[0]}${unit}${cmp} = 경고, ${P.L[1]}${unit}${cmp} = 주의`:"방향을 계산할 이력이 부족해 수준만 봅니다")+` · 수준이 ${P.floor}${unit}${cmp}이면 방향과 관계없이 최소 주의`;
     add(g,name,now,txt,l,rule,desc)};
   const hyM=mI(/하이일드/),hy=mv(hyM),hyH=hyM&&(hyM.hist||(hyM.dates?{d:hyM.dates,v:hyM.series}:null));
-  if(hy!=null)dirRow("경기","하이일드 스프레드",hy,hyH?dirInfo(hyH.d,hyH.v):null,PH.hy,"%p",2,"신용시장의 위험 회피 정도 — 오르는 방향이 이어지는지");
+  if(hy!=null)dirRow("경기","하이일드 스프레드",hy,hyH?dirInfo(hyH.d,hyH.v,false):null,PH.hy,"%p",2,"신용시장의 위험 회피 정도 — 오르는 방향이 이어지는지");
   const vx=mv(mI(/VIX/));
   if(vx!=null)add("경기","VIX (공포지수)",vx,vx.toFixed(1),vx>=PH.vix.warn?2:vx>=PH.vix.note?1:0,`${PH.vix.warn}↑ = 경고, ${PH.vix.note}↑ = 주의`,"주식시장의 불안 수준");
   // 물가·긴축
-  const cp=eI(/CPI/);if(cp){const x=last(cp.h.v);add("물가·긴축","CPI (전년 대비)",x,x.toFixed(1)+"%",x>=PH.cpi.warn?2:x>=PH.cpi.note?1:0,`${PH.cpi.warn}%↑ = 경고, ${PH.cpi.note}%↑ = 주의`,"소비자 물가 상승률")}
-  const pc=eI(/PCE/);if(pc){const x=last(pc.h.v);add("물가·긴축","근원 PCE (전년 대비)",x,x.toFixed(1)+"%",x>=PH.pce.warn?2:x>=PH.pce.note?1:0,`${PH.pce.warn}%↑ = 경고, ${PH.pce.note}%↑ = 주의`,"연준이 가장 중시하는 물가 지표(목표 2%)")}
-  const rr=eI(/실질금리/);if(rr){const x=last(rr.h.v);dirRow("물가·긴축","10년 실질금리",x,dirInfo(rr.h.d,rr.h.v),PH.real,"%",2,"오르는 방향이 이어지면 성장주·금·코인에 부담")}
-  let fm=null;const ff=eI(/연준 기준금리/);
+  const cp=eI(/CPI/);if(cp){const x=last(cp.h.v);dirRow("물가·긴축","CPI (전년 대비)",x,dirInfo(cp.h.d,cp.h.v,true),{floor:PH.cpi.warn,sd0:PH.cpi.sd0,L:[PH.cpi.warn,PH.cpi.note]},"%",1,"소비자 물가 상승률 — 오르는 방향이 이어지는지","%p")}
+  const pc=eI(/PCE/);if(pc){const x=last(pc.h.v);dirRow("물가·긴축","근원 PCE (전년 대비)",x,dirInfo(pc.h.d,pc.h.v,true),{floor:PH.pce.warn,sd0:PH.pce.sd0,L:[PH.pce.warn,PH.pce.note]},"%",1,"연준이 가장 중시하는 물가 지표(목표 2%) — 오르는 방향이 이어지는지","%p")}
+  const rr=eI(/실질금리/);if(rr){const x=last(rr.h.v);dirRow("물가·긴축","10년 실질금리",x,dirInfo(rr.h.d,rr.h.v,false),PH.real,"%",2,"오르는 방향이 이어지면 성장주·금·코인에 부담","%p")}
+  let fm=null;const ff=eI(/미국 기준금리/);
   if(ff&&ff.h.v.length>=2){const v=ff.h.v,d=ff.h.d,t0=new Date(Date.parse(d[d.length-1])-182*864e5).toISOString().slice(0,10);let b=null;for(let i=0;i<d.length;i++)if(d[i]<=t0)b=v[i];if(b==null)b=v[0];fm=last(v)-b;
-    add("물가·긴축","연준 정책금리 방향 (6개월)",fm,(fm>=0?"+":"")+fm.toFixed(2)+"%p",fm>=PH.fedMove?2:fm<=-PH.fedMove?0:1,`${PH.fedMove}%p 이상 인상 = 긴축 중(경고), 인하 = 완화(양호), 그 사이 = 동결(주의 아님)`,"금리를 올리는 중인지 내리는 중인지")}
+    add("물가·긴축","연준 정책금리 방향 (6개월)",fm,(fm>=0?"+":"")+fm.toFixed(2)+"%p",fm>=PH.fedMove?2:0,`${PH.fedMove}%p 이상 인상 = 긴축 중(경고), 그 외(인하·동결) = 양호`,"금리를 올리는 중인지 내리는 중인지")}
   // 유동성
-  const m2=eI(/M2/);if(m2){const x=last(m2.h.v);add("유동성","M2 통화량 (전년 대비)",x,(x>=0?"+":"")+x.toFixed(1)+"%",x<PH.m2.warn?2:x<PH.m2.note?1:0,`${PH.m2.warn}% 미만 = 수축(경고), ${PH.m2.note}% 미만 = 정체(주의)`,"시중 돈이 늘고 있는지")}
+  const m2=eI(/M2/);if(m2){const x=last(m2.h.v);dirRow("유동성","M2 통화량 (전년 대비)",x,dirInfo(m2.h.d,m2.h.v,true),{floor:PH.m2.warn,sd0:PH.m2.sd0,sign:-1,L:[PH.m2.warn,PH.m2.note]},"%",1,"시중 돈이 늘고 있는지 — 줄어드는 방향이 이어지는지","%p")}
   const head=`<h2>경기·물가·유동성 신호 요약 <span class="sub" style="margin:0">정해 둔 기준에 지표가 몇 개 걸리는지 세는 규칙 기반 요약</span></h2>`;
   if(S.length<3)return `<section class="card c12">${head}<div class="sub" style="margin-top:8px">데이터가 부족해 요약할 수 없습니다. (신호 ${S.length}개 수집됨 · 최소 3개 필요) 데이터를 갱신한 뒤 표시됩니다.</div></section>`;
   const G=["경기","물가·긴축","유동성"],sc=g=>{const a=S.filter(x=>x.g===g);return a.length?{n:a.length,w:a.filter(x=>x.lvl===2).length,y:a.filter(x=>x.lvl===1).length,s:a.reduce((p,c)=>p+c.lvl,0)/(2*a.length)}:null};
@@ -362,7 +393,8 @@ function phaseCard(up,dn,ac,mut){
   return `<section class="card c12">${head}<div style="font-size:15px;margin:8px 0 10px"><b>${esc(one)}</b></div><div class="stats" style="margin-top:0">${chips}</div>
   ${worst.length?`<div class="sub" style="margin:10px 0 0"><b style="color:#d9363e">경고</b>: ${worst.map(esc).join(" · ")}</div>`:""}${watch.length?`<div class="sub" style="margin:4px 0 0"><b style="color:#d99a00">주의</b>: ${watch.map(esc).join(" · ")}</div>`:""}
   <div class="scroll"><table><tr><th style="text-align:left;white-space:nowrap">구분</th><th style="text-align:left;white-space:nowrap">지표</th><th style="white-space:nowrap">현재</th><th style="white-space:nowrap">상태</th><th style="text-align:left;min-width:260px">기준</th></tr>${tr}</table></div>
-  <div class="sub" style="margin:10px 0 0">이 요약은 제가 정한 임계값에 현재 값이 해당하는지를 세는 규칙이며(코드 상단 <code>PH</code> 설정에서 숫자만 바꿔 조정 가능), 경제 전문가의 판단이나 예측이 아닙니다. 지표마다 발표 시차가 있고(고용·물가는 한 달 전 값), 전례 없는 충격은 규칙이 잡지 못합니다. 하이일드 스프레드와 실질금리는 수준이 아니라 3개월 변화의 방향으로 판정하는데, 오르는 방향이 이어질 때 주가가 약해지는 경향이 있다는 것일 뿐 매매 시점을 알려 주는 신호가 아닙니다. 투자 판단에는 참고용으로만 쓰세요.</div></section>`;
+  ${phHist(S,wc)}
+  <div class="sub" style="margin:10px 0 0">이 요약은 제가 정한 임계값에 현재 값이 해당하는지를 세는 규칙이며(코드 상단 <code>PH</code> 설정에서 숫자만 바꿔 조정 가능), 경제 전문가의 판단이나 예측이 아닙니다. 지표마다 발표 시차가 있고(고용·물가는 한 달 전 값), 전례 없는 충격은 규칙이 잡지 못합니다. 하이일드 스프레드·실질금리·CPI·근원 PCE·M2는 수준이 아니라 3개월 변화의 방향(앞의 넷은 오르는 쪽, M2는 줄어드는 쪽)으로 판정하는데, 그 방향이 이어질 때 시장이 약해지는 경향이 있다는 것일 뿐 매매 시점을 알려 주는 신호가 아닙니다. 투자 판단에는 참고용으로만 쓰세요.</div></section>`;
 }
 
 const RNG3=[["6개월",183],["1년",365],["3년",1095],["5년",1826]],HPC=["#8e63d2","#2a9d8f","#e08a2b","#7f8c2e"],HPON={};
@@ -1164,7 +1196,7 @@ function galChart(){
   return head+`<svg viewBox="0 0 ${W} ${H}" id="gsvg" role="img" aria-label="${INT?'월별 화제도 점수 차트':'월별 분위기 점수 차트'}">${g}</svg>${lg}${galWarn(INT,CM)}</section>`;
 }
 (function(){const tip=document.createElement("div");tip.id="gtip";tip.hidden=true;document.body.appendChild(tip);
-  document.addEventListener("mousemove",e=>{const t=e.target&&e.target.closest&&e.target.closest("#gsvg [data-tip],#gsvg2 [data-tip]");if(!t){tip.hidden=true;return}tip.innerHTML=t.getAttribute("data-tip");tip.hidden=false;const w=tip.offsetWidth,h=tip.offsetHeight;tip.style.left=Math.min(innerWidth-w-8,e.clientX+14)+"px";tip.style.top=Math.max(8,e.clientY-h-12)+"px"});
+  document.addEventListener("mousemove",e=>{const t=e.target&&e.target.closest&&e.target.closest("#gsvg [data-tip],#gsvg2 [data-tip],#phsvg [data-tip]");if(!t){tip.hidden=true;return}tip.innerHTML=t.getAttribute("data-tip");tip.hidden=false;const w=tip.offsetWidth,h=tip.offsetHeight;tip.style.left=Math.min(innerWidth-w-8,e.clientX+14)+"px";tip.style.top=Math.max(8,e.clientY-h-12)+"px"});
   document.addEventListener("click",e=>{const t=e.target&&e.target.closest&&e.target.closest("#gsvg [data-k]");if(!t)return;const g=document.getElementById("gm-"+t.getAttribute("data-k"));if(g)g.scrollIntoView({behavior:"smooth",block:"start"})});
 })();
 function lbShow(){const x=GALV[lbI];if(!x)return;$("lbi").src=x.img;$("lbc").innerHTML=`<b>${esc(x.date||"")}${okStar(x)?" · "+"★".repeat(+x.star):""}${okMood(x)?" · "+moodLab(x):""} · ${lbI+1} / ${GALV.length}</b>${esc(x.memo||"")}`;$("lb").hidden=false}
@@ -1212,6 +1244,7 @@ function applyFx(r){
       diag="<b>데이터 상태</b> · 갱신 "+((meta&&meta.updated)||"?")+"<br>"+st.map(x=>x.c>=x.min?"✓ "+x.n:`<b style="color:var(--dn)">✗ ${x.n}${x.c?` (${x.c}/${x.min}개만 수집)`:" (미수집)"}</b>`).join(" · ")+"<br>"+(w.length?"경고:<br>"+w.map(x=>"· "+String(x).replace(/</g,"&lt;")).join("<br>"):"경고 없음");
       Object.assign(DATA,rest);note="갱신 "+((meta&&meta.updated)||"?")+(bad.length?" · 문제: "+bad.map(x=>x.n).join(", "):" · 전 항목 실데이터")}
   }catch(e){}
+  try{const pr=await fetch("data/phase_history.json",{cache:"no-store"});if(pr.ok){const pj=await pr.json();if(pj&&Array.isArray(pj.days)&&Array.isArray(pj.names))PHH=pj}}catch(e){}
   const fx=await liveFx();
   if(fx){applyFx(fx);note+=" · 환율 접속 시점 조회("+fx.t+")"}
   $("badge").textContent=note;
