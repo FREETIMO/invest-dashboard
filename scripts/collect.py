@@ -446,6 +446,113 @@ def econ(warn):
     return items
 
 
+# ---- 경기·물가·유동성 신호 요약의 이력 (data/phase_history.json) ----
+# 주의: 화면(index.html)의 PH 설정과 phaseCard 규칙을 그대로 옮긴 것. 한쪽의 기준 숫자를 바꾸면 반드시 다른 쪽도 같이 바꿀 것.
+PH_DIR = {"warn": 1.0, "note": 0.5}   # 3개월 변화가 '평소 3개월 변동폭'의 몇 배 이상이면 경고·주의 (방향이 이어질 때)
+PHASE_NAMES = [("경기", "장단기 금리차 (10Y−3M)"), ("경기", "실업률 상승폭"), ("경기", "고용 증가 (3개월 평균)"),
+               ("경기", "하이일드 스프레드"), ("경기", "VIX (공포지수)"), ("물가·긴축", "CPI (전년 대비)"),
+               ("물가·긴축", "근원 PCE (전년 대비)"), ("물가·긴축", "10년 실질금리"),
+               ("물가·긴축", "연준 정책금리 방향 (6개월)"), ("유동성", "M2 통화량 (전년 대비)")]
+MONTHLY_LAG = 45   # 월간 지표는 발표까지 시차가 있어, 과거 시점을 다시 계산할 때 이만큼(일) 지난 뒤에야 쓸 수 있다고 본다
+
+def _dir_info(d, v, monthly):
+    """최근 3개월·1개월 변화와 '평소 3개월 변동폭'(모든 시점의 3개월 변화의 표준편차). index.html의 dirInfo와 같은 계산."""
+    n = len(v)
+    if n < 20: return None
+    D = datetime.date.fromisoformat
+    L = D(d[-1]); d3 = datetime.timedelta(days=85 if monthly else 91); d1 = datetime.timedelta(days=27 if monthly else 30)
+    at = lambda t: bisect.bisect_right(d, t.isoformat()) - 1
+    i3, i1 = at(L - d3), at(L - d1)
+    if i3 < 0 or i1 < 0: return None
+    ch = []
+    for i in range(n):
+        j = at(D(d[i]) - d3)
+        if j >= 0: ch.append(v[i] - v[j])
+    sd = None
+    if len(ch) >= 30:
+        m = sum(ch) / len(ch); sd = (sum((x - m) ** 2 for x in ch) / len(ch)) ** .5 or None
+    return {"d3": v[-1] - v[i3], "d1": v[-1] - v[i1], "sd": sd}
+
+def _dir_level(now, di, floor, sd0, sign=1, fb=None):
+    lvl = 0
+    if di:
+        z = sign * di["d3"] / (di["sd"] or sd0)
+        pers = sign * di["d3"] > 0 and sign * di["d1"] > 0
+        if pers and z >= PH_DIR["warn"]: lvl = 2
+        elif pers and z >= PH_DIR["note"]: lvl = 1
+        elif not pers and z >= PH_DIR["warn"]: lvl = 1
+    elif fb:
+        hit = (lambda t: now >= t) if sign > 0 else (lambda t: now < t)
+        lvl = 2 if hit(fb[0]) else 1 if hit(fb[1]) else 0
+    if (now >= floor) if sign > 0 else (now < floor): lvl = max(lvl, 1)
+    return lvl
+
+def phase_levels(data, asof):
+    """asof 날짜까지의 데이터로 지표별 상태(0 양호 / 1 주의 / 2 경고, 데이터 없으면 None)를 PHASE_NAMES 순서로 돌려준다."""
+    def cut(h, lag):
+        if not h or not h.get("d"): return [], []
+        lim = (datetime.date.fromisoformat(asof) - datetime.timedelta(days=lag)).isoformat()
+        n = bisect.bisect_right(h["d"], lim)
+        return h["d"][:n], h["v"][:n]
+    econ = data.get("econ") or []
+    def E(key):
+        for x in econ:
+            if key in x["t"] and x.get("h"): return x["h"]
+    def M(key):
+        for x in data.get("market") or []:
+            if key in x["name"] and x.get("hist"): return x["hist"]
+    out = {}
+    d, v = cut((data.get("yh") or {}).get("spread"), 1)
+    if v: out[0] = 2 if v[-1] < 0 else 1 if v[-1] < 0.5 else 0
+    d, v = cut(E("실업률"), MONTHLY_LAG)
+    if len(v) >= 15:
+        m3 = lambda i: (v[i] + v[i - 1] + v[i - 2]) / 3
+        g = m3(len(v) - 1) - min(m3(i) for i in range(max(2, len(v) - 13), len(v) - 1))
+        out[1] = 2 if g >= 0.5 else 1 if g >= 0.3 else 0
+    d, v = cut(E("비농업"), MONTHLY_LAG)
+    if len(v) >= 3:
+        a = sum(v[-3:]) / 3; out[2] = 2 if a < 0 else 1 if a < 75 else 0
+    d, v = cut(M("하이일드"), 1)
+    if v: out[3] = _dir_level(v[-1], _dir_info(d, v, False), 5, 0.5)
+    d, v = cut(M("VIX"), 1)
+    if v: out[4] = 2 if v[-1] >= 30 else 1 if v[-1] >= 20 else 0
+    d, v = cut(E("CPI"), MONTHLY_LAG)
+    if v: out[5] = _dir_level(v[-1], _dir_info(d, v, True), 4, 0.4, 1, (4, 3))
+    d, v = cut(E("PCE"), MONTHLY_LAG)
+    if v: out[6] = _dir_level(v[-1], _dir_info(d, v, True), 3, 0.3, 1, (3, 2.5))
+    d, v = cut(E("실질금리"), 1)
+    if v: out[7] = _dir_level(v[-1], _dir_info(d, v, False), 2, 0.3)
+    d, v = cut(E("미국 기준금리"), 1)
+    if len(v) >= 2:
+        t0 = (datetime.date.fromisoformat(d[-1]) - datetime.timedelta(days=182)).isoformat()
+        i = bisect.bisect_right(d, t0) - 1
+        out[8] = 2 if v[-1] - v[max(i, 0)] >= 0.25 else 0
+    d, v = cut(E("M2"), MONTHLY_LAG)
+    if v: out[9] = _dir_level(v[-1], _dir_info(d, v, True), 0, 1.0, -1, (0, 2))
+    return [out.get(i) for i in range(len(PHASE_NAMES))]
+
+def update_phase_history(data, path="data/phase_history.json"):
+    """날마다 신호 요약 결과를 한 줄씩 쌓는다. 처음(또는 기록이 6일 미만일 때)에는 최근 3년의 월말 시점을 같은 규칙으로 다시 계산해 채운다."""
+    kst = datetime.timezone(datetime.timedelta(hours=9))
+    today = datetime.datetime.now(kst).date()
+    names = [{"n": n, "g": g} for g, n in PHASE_NAMES]
+    days = {}
+    try:
+        old = json.loads(pathlib.Path(path).read_text(encoding="utf-8"))
+        if [x["n"] for x in old.get("names", [])] == [x["n"] for x in names]:
+            days = {x["d"]: x["l"] for x in old.get("days", [])}
+    except Exception: pass
+    if len(days) < 6:
+        first = today.replace(day=1)
+        for _ in range(36):
+            last = first - datetime.timedelta(days=1); first = last.replace(day=1)
+            lv = phase_levels(data, last.isoformat())
+            if any(x is not None for x in lv): days[last.isoformat()] = lv
+    lv = phase_levels(data, today.isoformat())
+    if any(x is not None for x in lv): days[today.isoformat()] = lv
+    pathlib.Path(path).write_text(json.dumps({"v": 1, "names": names, "days": [{"d": k, "l": days[k]} for k in sorted(days)]}, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    return len(days)
+
 def main():
     warn = []
     # 환율 (Frankfurter, 일별)
@@ -570,6 +677,10 @@ def main():
         cm = commodities(warn)
         if cm: data["cm"] = cm
     except Exception as e: warn.append(f"원자재 실패: {type(e).__name__} {str(e)[:120]}")
+    # 신호 요약 이력(날마다 한 줄씩 누적)
+    try:
+        pathlib.Path("data").mkdir(exist_ok=True); update_phase_history(data)
+    except Exception as e: warn.append(f"신호 요약 이력 실패: {type(e).__name__} {str(e)[:120]}")
     # 시총/GDP (버핏 지표 변형, 분기 데이터)
     try: data["buffett"] = buffett(warn)
     except Exception as e: warn.append(f"시총/GDP 실패: {type(e).__name__} {str(e)[:120]}")
