@@ -478,6 +478,55 @@ def get_rpo(cik):
     return out
 
 
+# ---------- 회사 발표 백로그: 실적 발표 보도자료(8-K 2.02의 첨부 문서)에서 문장으로 읽기 ----------
+_BL_UNIT = {"billion": 1e9, "b": 1e9, "million": 1e6, "m": 1e6}
+_NUM = r"\$\s?([\d][\d,]*(?:\.\d+)?)\s*(billion|million|B|M)\b"
+_BL1 = re.compile(r"backlog[^.$]{0,90}?" + _NUM, re.I)                       # 'backlog of $1.7 billion', 'backlog increased 13% to $1.7 billion'
+_BL2 = re.compile(_NUM + r"\s+(?:of\s+|in\s+)?(?:record\s+|total\s+|firm\s+)*backlog", re.I)   # '$1.7 billion backlog'
+_PRV = re.compile(r"(?:from|versus|vs\.?|compared (?:to|with))\s+" + _NUM, re.I)       # 'up from $1.5 billion'
+
+
+def _amt(n, u):
+    return float(n.replace(",", "")) * _BL_UNIT[u.lower()]
+
+
+def parse_backlog(doc_html):
+    """보도자료 본문에서 처음 나오는 백로그 금액(과 같은 문장의 '직전 값')을 찾는다. 못 찾으면 None. 회사마다 문장 형식이 달라 틀리거나 비어 있을 수 있음."""
+    t = re.sub(r"(?is)<(script|style).*?</\1>", " ", doc_html)
+    t = re.sub(r"(?s)<[^>]+>", " ", t)
+    t = re.sub(r"\s+", " ", html.unescape(t))
+    ms = [m for m in (_BL1.search(t), _BL2.search(t)) if m]
+    if not ms: return None
+    m = min(ms, key=lambda x: x.start())
+    out = {"v": _amt(m.group(1), m.group(2)), "sn": t[max(0, m.start() - 40): m.end() + 170].strip()}
+    pm = _PRV.search(t, m.end(), m.end() + 170)
+    if pm: out["prev"] = _amt(pm.group(1), pm.group(2))
+    return out
+
+
+def get_backlog(fl, old):
+    """최근 실적 발표 8-K의 첨부 문서(보도자료)에서 백로그를 읽는다. 같은 공시는 다시 읽지 않고 이전 결과를 쓴다.
+    반환: {"v","sn",("prev"),"d"(발표일),"u"(공시 주소)} / 못 찾으면 {"v": None,...} / 최근 실적 공시가 없으면 이전 값(old)."""
+    ev = next((i for i in fl["items"] if str(i["f"]).startswith("8-K") and "2.02" in i["it"]), None)
+    if not ev: return old
+    if old and old.get("u") == ev["u"]: return old
+    m = re.search(r"/data/(\d+)/(\d{18})/([^/]+)$", ev["u"])
+    if not m: return old
+    cik, acc, prim = m.groups()
+    base = f"https://www.sec.gov/Archives/edgar/data/{cik}/{acc}/"
+    idx = json.loads(sec_get(base + "index.json"))
+    names = [x["name"] for x in (idx.get("directory") or {}).get("item", []) if str(x.get("name", "")).lower().endswith((".htm", ".html"))]
+    cand = [n for n in names if re.search(r"(?i)ex[-_]?99", n)] or [n for n in names if n != prim and not re.match(r"(?i)r\d+\.htm", n)]
+    res = None
+    for n in cand[:3]:
+        res = parse_backlog(sec_get(base + n))
+        if res: break
+    out = {"u": ev["u"], "d": ev["d"], **(res or {"v": None})}
+    if "prev" not in out and old and old.get("v") is not None:     # 문장에 직전 값이 없으면 이전에 저장해 둔 값을 직전 값으로
+        out["prev"], out["prev_d"] = old["v"], old.get("d")
+    return out
+
+
 def filing_tags(form, items):
     t = []
     if any(i in ("1.01", "1.02", "2.01") for i in items): t.append("계약")
@@ -837,6 +886,13 @@ def main():
                 if s["rpo"] is not None: warn.append(f"{sym}: 수주잔고 실패 -> 이전 값 유지")
             else:
                 s["rpo"] = rp
+        if isinstance(s.get("filings"), dict) and s["filings"].get("items") is not None:
+            bl = retry(lambda: get_backlog(s["filings"], (old.get(sym) or {}).get("bl")), f"{sym} 회사 발표 백로그", warn, tries=2)
+            if bl is None:
+                s["bl"] = (old.get(sym) or {}).get("bl")
+                if s["bl"] is not None: warn.append(f"{sym}: 회사 발표 백로그 실패 -> 이전 값 유지")
+            else:
+                s["bl"] = bl
         gv = retry(lambda: get_gov({**w, "name": s["name"]}), f"{sym} 정부 계약", warn, tries=2)
         if gv is None:
             s["gov"] = (old.get(sym) or {}).get("gov")
