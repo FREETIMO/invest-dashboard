@@ -958,7 +958,7 @@ function renderStock(){
   if(stkState!=="ok"){el.innerHTML=`<section class="card c12"><h2>종목 데이터가 아직 없습니다</h2><p class="sub">${esc(stkState)}</p><p class="sub">watchlist.json에 종목을 적고, GitHub → Actions → update-data → Run workflow 를 한 번 실행하면 data/stocks.json이 만들어집니다.</p></section>`;return}
   const up=C("--up"),dn=C("--dn"),ac=C("--ac"),mut=C("--mut");
   const order=(STK.order||Object.keys(STK.stocks)).filter(k=>STK.stocks[k]);
-  const tabs=`<section class="card c12" style="padding:10px 16px"><div class="tabs" style="margin:0">${order.map(k=>`<button class="${k==curSym?'on':''}" onclick="pickStock('${esc(k)}')">${esc(k)}</button>`).join("")}</div></section>`;
+  const tabs=`<section class="card c12" style="padding:10px 16px;display:flex;align-items:center;gap:10px;flex-wrap:wrap"><div class="tabs" style="margin:0">${order.map(k=>`<button class="${k==curSym?'on':''}" onclick="pickStock('${esc(k)}')">${esc(k)}</button>`).join("")}</div><a class="lnk" href="watchlist-tool.html" target="_blank" rel="noopener" style="margin:0;padding:4px 14px;font-size:13px" title="관심종목을 추가·삭제하는 도구를 새 탭으로 엽니다">✎ 종목 편집</a></section>`;
   const S=STK.stocks[curSym];
   if(!S||!S.px||!S.px.v||S.px.v.length<2){el.innerHTML=tabs+`<section class="card c12"><div class="sub">${esc(curSym)} 가격 데이터가 없습니다. 수집 경고를 확인하세요.</div></section>`;return}
   const D=S.px.d,V=S.px.v,n=V.length,last=V[n-1],prev=V[n-2],I=S.info||{},cur=I.cur,A=S.analyst||{};
