@@ -111,18 +111,20 @@ def heat_history(src):
         avg = (S[i] - S[j]) / n; sd = max(0.0, (Q[i] - Q[j]) / n - avg * avg) ** .5
         if not sd: return None
         return 50 + 25 * max(-2, min(2, sign * (vals[i - 1] - avg) / sd))
-    out, first = {}, [None] * len(base)
+    out, first, rows = {}, [None] * len(base), {}
     for d in dates:
-        v = []
+        v, row = [], []
         for k, b in enumerate(base):
             x = sc(b, d)
+            row.append(x)
             if x is not None:
                 v.append(x)
                 if first[k] is None: first[k] = d
-        if len(v) >= HEAT_MININD: out[d] = (sum(v) / len(v), len(v))
+        if len(v) >= HEAT_MININD: out[d] = (sum(v) / len(v), len(v)); rows[d] = row
     if not out: return None, []
     th = thin({d: x[0] for d, x in out.items()})
-    return ({"d": list(th), "v": [round(x, 1) for x in th.values()], "n": [out[d][1] for d in th]},
+    return ({"d": list(th), "v": [round(x, 1) for x in th.values()], "n": [out[d][1] for d in th],
+             "p": [{"name": b[0]["name"], "v": [None if rows[d][k] is None else round(rows[d][k], 1) for d in th]} for k, b in enumerate(base)]},
             [{"name": b[0]["name"], "from": first[k]} for k, b in enumerate(base)])
 
 def composite(src, show=90):
@@ -144,7 +146,7 @@ def composite(src, show=90):
     return {"asof": dates[last], "latest": round(total[last], 1), "label": hlabel(total[last]),
             "hist": hist, "cov": cov,
             "dates": [dates[i] for i in keep], "series": [round(total[i], 1) for i in keep],
-            "parts": [{"name": st["name"], "score": round(c[last]) if c[last] is not None else None}
+            "parts": [{"name": st["name"], "asof": st.get("asof"), "score": round(c[last]) if c[last] is not None else None}
                       for (st, _, _, _), c in zip(src, cols)]}
 
 # ---- 지수 PER: 야후 파이낸스의 ETF trailing PER(현재값만). 지수 자체 PER과는 차이가 있을 수 있음 ----
