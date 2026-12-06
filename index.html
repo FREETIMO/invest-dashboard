@@ -45,20 +45,20 @@ nav{position:sticky;top:env(safe-area-inset-top,0px);z-index:10;background:var(-
 main#v-memo{display:block}
 .gtool{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
 .gtool input{padding:7px 12px;border:1px solid var(--bd);border-radius:99px;background:var(--card);color:var(--tx);font:inherit;font-size:14px;min-width:220px}
-.ggrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px}
 .gmon{display:flex;align-items:baseline;gap:8px;margin:22px 0 10px;padding-bottom:6px;border-bottom:1px solid var(--bd)}
-.gmon:first-of-type{margin-top:4px}
 .gmon h3{margin:0;font-size:17px}.gmon span{font-size:12px;color:var(--mut)}
 .gchips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:4px}
 .gchips a{font-size:12px;padding:3px 11px;border:1px solid var(--bd);border-radius:99px;color:var(--mut);text-decoration:none;background:var(--card)}
 .gchips a:hover{color:var(--tx);border-color:var(--mut)}
-.ggrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:18px 14px}
-.gitem{cursor:pointer;display:flex;flex-direction:column;gap:7px}
-.gitem .gph{aspect-ratio:4/5;background:rgba(128,128,128,.1);overflow:hidden;border-radius:6px}
-.gitem img{width:100%;height:100%;object-fit:cover;display:block;transition:opacity .15s ease}
-.gitem:hover img{opacity:.85}
-.gitem .tx{font-size:13px;line-height:1.5;padding:0 2px}
-.gitem .dt{font-size:12px;font-weight:700;color:var(--tx);margin-bottom:1px}
+.ggrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+@media (max-width:980px){.ggrid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:640px){.ggrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}}
+.gitem{background:var(--card);border:1px solid var(--bd);border-radius:12px;overflow:hidden;cursor:pointer;display:flex;flex-direction:column;transition:transform .15s ease,box-shadow .15s ease}
+.gitem:hover{transform:translateY(-2px);box-shadow:0 6px 16px rgba(0,0,0,.18)}
+.gitem .gph{aspect-ratio:4/5;background:rgba(128,128,128,.12);overflow:hidden}
+.gitem img{width:100%;height:100%;object-fit:cover;display:block}
+.gitem .tx{padding:8px 10px 10px;font-size:13px;line-height:1.5}
+.gitem .dt{font-size:12px;font-weight:700;color:var(--tx);margin-bottom:2px}
 .gitem .mm{color:var(--mut);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 #lb{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.82);display:flex;align-items:center;justify-content:center;padding:20px}
 #lb[hidden]{display:none}
