@@ -578,13 +578,17 @@ def fx_clean(d, label, warn):
             mon = (dt + datetime.timedelta(days=1)).isoformat()
             if mon not in wk: wk[mon] = v
     d = wk
-    out, prev, bad = {}, None, 0
+    out, prev, bad = {}, None, []
     for k in sorted(d):
         v = d[k]
         if not v > 0: continue
-        if prev and abs(v / prev - 1) > 0.15: bad += 1; continue
+        if prev and abs(v / prev - 1) > 0.15: bad.append(k); continue
         out[k] = v; prev = v
-    if bad: warn.append(f"환율 {label}: 야후 이상값 {bad}개 제외")
+    if bad:
+        print(f"환율 {label}: 야후 이상값 {len(bad)}개 제외 ->", ", ".join(bad[:10]))      # 로그에는 항상 남김
+        cut = (datetime.date.today() - datetime.timedelta(days=60)).isoformat()
+        recent = [k for k in bad if k >= cut]
+        if recent: warn.append(f"환율 {label}: 최근 60일 안에 야후 이상값 {len(recent)}개 제외 ({', '.join(recent[:3])})")   # 경고는 최근 값이 걸렸을 때만(오래된 오류값은 매번 같아서 소음)
     return out
 
 def fx_yahoo(warn):
