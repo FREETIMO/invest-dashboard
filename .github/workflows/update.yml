@@ -7,6 +7,9 @@ on:
   workflow_dispatch:        # 수동 실행 버튼
 permissions:
   contents: write
+concurrency:                # 수동 실행과 예약 실행이 겹치면 한 번에 하나씩 차례로 실행(저장 충돌 방지)
+  group: update-data
+  cancel-in-progress: false
 jobs:
   run:
     runs-on: ubuntu-latest
@@ -30,7 +33,14 @@ jobs:
           git config user.name "data-bot"
           git config user.email "bot@users.noreply.github.com"
           git add data/
-          git diff --cached --quiet || (git commit -m "daily data update" && git push)
+          if git diff --cached --quiet; then echo "변경 없음"; exit 0; fi
+          git commit -m "daily data update"
+          for i in 1 2 3; do                    # 그 사이 저장소가 바뀌었으면 가져와서 합친 뒤 다시 저장(최대 3번)
+            git pull --rebase && git push && exit 0
+            git rebase --abort 2>/dev/null || true
+            sleep 5
+          done
+          echo "저장(push) 실패"; exit 1
       - name: 수집 결과 점검 (실패 항목이 있으면 빨간 실패로 표시)
         if: always()
         run: python scripts/check_health.py
