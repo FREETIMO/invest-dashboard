@@ -570,10 +570,18 @@ def yf_daily(sym, period="max", tries=3):
 
 def fx_clean(d, label, warn):
     """주말·0 이하 값과, 직전 값보다 15% 넘게 튀는 점(야후 오류값)은 버린다."""
+    # 야후 환율은 한 주의 첫 봉이 일요일 날짜로 찍히기도 한다(일요일 밤 시장 개장). 월요일 봉이 따로 없으면 그 값을 월요일로 옮기고, 토요일 값은 버린다.
+    wk = {k: v for k, v in d.items() if datetime.date.fromisoformat(k).weekday() < 5}
+    for k, v in d.items():
+        dt = datetime.date.fromisoformat(k)
+        if dt.weekday() == 6:
+            mon = (dt + datetime.timedelta(days=1)).isoformat()
+            if mon not in wk: wk[mon] = v
+    d = wk
     out, prev, bad = {}, None, 0
     for k in sorted(d):
         v = d[k]
-        if datetime.date.fromisoformat(k).weekday() >= 5 or not v > 0: continue
+        if not v > 0: continue
         if prev and abs(v / prev - 1) > 0.15: bad += 1; continue
         out[k] = v; prev = v
     if bad: warn.append(f"환율 {label}: 야후 이상값 {bad}개 제외")
@@ -645,6 +653,7 @@ def main():
         "m3": tail(m3, 1)[0],
     }
     data["fx_src"] = fx_src
+    print("환율 출처:", fx_src, "· 마지막 날짜:", max(krw))   # Actions 로그에서 확인용
     if data_hist: data["fx_hist"] = data_hist
     # 한국 국고채 10년 (ECOS 키가 없으면 건너뜀)
     kr = None
