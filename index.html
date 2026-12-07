@@ -1354,8 +1354,8 @@ function applyFx(r){
       // [표시 이름, 데이터 키, 정상일 때 최소 개수]
       const CHK=[["환율","fx_hist",1],["미국 금리","yh",1],["한국 10년물","kr10",1],["일본 10년물","jp10",1],["시장 열기 지표","market",4],["종합 열기 점수","heat",1],["지수 PER","pe",4],["지수 현재가·최고점","idx",4],["시총/GDP","buffett",1],["원자재(금·은·WTI·구리)","cm",4],["경기·물가·정책금리·유동성","econ",9],["달러·비트코인","xa",2]];
       const st=CHK.map(c=>({n:c[0],k:c[1],c:len(c[1]),min:c[2]})),bad=st.filter(x=>x.c<x.min);
-      diag="<b>데이터 상태</b> · 갱신 "+((meta&&meta.updated)||"?")+"<br>"+st.map(x=>x.c>=x.min?"✓ "+x.n:`<b style="color:var(--dn)">✗ ${x.n}${x.c?` (${x.c}/${x.min}개만 수집)`:" (미수집)"}</b>`).join(" · ")+"<br>"+(w.length?"경고:<br>"+w.map(x=>"· "+String(x).replace(/</g,"&lt;")).join("<br>"):"경고 없음");
-      Object.assign(DATA,rest);note="갱신 "+((meta&&meta.updated)||"?")+(bad.length?" · 문제: "+bad.map(x=>x.n).join(", "):" · 전 항목 실데이터")}
+      diag="<b>데이터 상태</b> · 수집 "+((meta&&(meta.run||meta.updated))||"?")+(meta&&meta.run&&meta.updated?" · 환율 기준일 "+meta.updated:"")+"<br>"+st.map(x=>x.c>=x.min?"✓ "+x.n:`<b style="color:var(--dn)">✗ ${x.n}${x.c?` (${x.c}/${x.min}개만 수집)`:" (미수집)"}</b>`).join(" · ")+"<br>"+(w.length?"경고:<br>"+w.map(x=>"· "+String(x).replace(/</g,"&lt;")).join("<br>"):"경고 없음");
+      Object.assign(DATA,rest);note="갱신 "+((meta&&meta.run?String(meta.run).replace(/^\d{4}-/,"").replace(" KST",""):meta&&meta.updated)||"?")+(meta&&meta.run&&meta.updated?" · 환율 기준 "+String(meta.updated).slice(5):"")+(bad.length?" · 문제: "+bad.map(x=>x.n).join(", "):" · 전 항목 실데이터")}
   }catch(e){}
   try{const pr=await fetch("data/phase_history.json",{cache:"no-store"});if(pr.ok){const pj=await pr.json();if(pj&&Array.isArray(pj.days)&&Array.isArray(pj.names))PHH=pj}}catch(e){}
   const yfx=DATA.fx_src==="yahoo",fs=$("fxsrc");
