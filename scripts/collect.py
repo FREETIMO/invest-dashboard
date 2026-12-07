@@ -553,10 +553,41 @@ def update_phase_history(data, path="data/phase_history.json"):
     pathlib.Path(path).write_text(json.dumps({"v": 1, "names": names, "days": [{"d": k, "l": days[k]} for k in sorted(days)]}, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     return len(days)
 
-def main():
-    warn = []
-    # 환율 (Frankfurter, 일별)
-    today = datetime.date.today()
+
+# ---- 환율: 야후 파이낸스(평일 거의 24시간 시세) 우선, 실패하면 ECB(Frankfurter, 하루 1번 고시)로 대체 ----
+def yf_daily(sym, period="max", tries=3):
+    """야후 일봉 종가 {날짜: 값}. 요청 제한이 잦아 재시도."""
+    import time
+    import yfinance as yf
+    last = "데이터 없음"
+    for a in range(tries):
+        try:
+            h = yf.Ticker(sym).history(period=period, auto_adjust=False)["Close"].dropna()
+            if len(h): return {d.strftime("%Y-%m-%d"): float(v) for d, v in h.items()}
+        except Exception as e: last = f"{type(e).__name__} {str(e)[:60]}"
+        if a < tries - 1: time.sleep(5 * (a + 1))
+    raise ValueError(f"{sym}: {last}")
+
+def fx_clean(d, label, warn):
+    """주말·0 이하 값과, 직전 값보다 15% 넘게 튀는 점(야후 오류값)은 버린다."""
+    out, prev, bad = {}, None, 0
+    for k in sorted(d):
+        v = d[k]
+        if datetime.date.fromisoformat(k).weekday() >= 5 or not v > 0: continue
+        if prev and abs(v / prev - 1) > 0.15: bad += 1; continue
+        out[k] = v; prev = v
+    if bad: warn.append(f"환율 {label}: 야후 이상값 {bad}개 제외")
+    return out
+
+def fx_yahoo(warn):
+    krw = fx_clean(yf_daily("KRW=X"), "원/달러", warn)
+    jpy = fx_clean(yf_daily("JPY=X"), "엔/달러", warn)
+    ks = sorted(set(krw) & set(jpy))
+    if len(ks) < 1000: raise ValueError(f"야후 환율 이력 부족({len(ks)}개)")
+    if (datetime.date.today() - datetime.date.fromisoformat(ks[-1])).days > 10: raise ValueError(f"야후 환율 최신값이 너무 오래됨({ks[-1]})")
+    return {k: krw[k] for k in ks}, {k: jpy[k] for k in ks}
+
+def fx_ecb(warn, today):
     def frank(days): return json.loads(get(f"https://api.frankfurter.dev/v1/{today - datetime.timedelta(days=days)}..{today}?base=USD&symbols=KRW,JPY"))["rates"]
     try:
         fx = frank(10000)   # 1999년~ 전체(ECB 기준). 6개월·1년·5년·전체 차트용
@@ -568,7 +599,33 @@ def main():
         except Exception as e2:
             warn.append(f"환율 5년치 실패(최근 90일만 사용): {type(e2).__name__} {str(e2)[:80]}")
             fx = frank(90)
-    krw = {d: r["KRW"] for d, r in fx.items()}; jpy = {d: r["JPY"] for d, r in fx.items()}
+    return {d: r["KRW"] for d, r in fx.items()}, {d: r["JPY"] for d, r in fx.items()}
+
+def us_yield_overlay(series, sym, label, warn):
+    """FRED 마지막 날짜 이후의 값을 야후 금리 지수(^TNX 10년, ^IRX 3개월)로 이어 붙인다(FRED는 하루쯤 늦음).
+    FRED 값이 나오면 다음 실행에서 FRED 값이 우선한다. 장중 미완성 값(미국 동부 16:30 이전)과 주말은 제외. 실패해도 FRED만으로 계속."""
+    try:
+        from zoneinfo import ZoneInfo
+        h = yf_daily(sym, "1mo", tries=2)
+        now = datetime.datetime.now(ZoneInfo("America/New_York")); last = max(series)
+        for k in sorted(h):
+            if k <= last or datetime.date.fromisoformat(k).weekday() >= 5: continue
+            if k == now.strftime("%Y-%m-%d") and (now.hour, now.minute) < (16, 30): continue
+            v = h[k] / 10 if h[k] > 20 else h[k]          # 예전 표기(수익률 x10) 방어
+            if 0 < v < 20: series[k] = v
+    except Exception as e:
+        warn.append(f"{label} 야후 보강 실패(FRED 값 사용, 하루 지연 가능): {type(e).__name__} {str(e)[:60]}")
+    return series
+
+def main():
+    warn = []
+    # 환율: 야후 우선, 실패 시 ECB
+    today = datetime.date.today()
+    fx_src = "yahoo"
+    try: krw, jpy = fx_yahoo(warn)
+    except Exception as e:
+        warn.append(f"환율 야후 실패 -> ECB 값 사용(하루 1번 고시): {type(e).__name__} {str(e)[:80]}")
+        fx_src = "ecb"; krw, jpy = fx_ecb(warn, today)
     cross = {d: krw[d] / jpy[d] * 100 for d in krw}
     ds = sorted(krw)
     if len(ds) > 300:   # 날짜는 세 환율이 공유 -> 한 번만 저장
@@ -577,6 +634,7 @@ def main():
     else: data_hist = None
     # 금리
     y10, y3, m3 = fred("DGS10"), fred("DGS3"), fred("DTB3")
+    y10 = us_yield_overlay(y10, "^TNX", "미국 10년물", warn); m3 = us_yield_overlay(m3, "^IRX", "미국 3개월물", warn)
     data = {
         # 각 항목: [이름, 최신값, 최근 40영업일 값, 그 값들의 날짜]
         "fx": [["원/달러", round(tail(krw, 1)[0], 2), tail(krw, 40), sorted(krw)[-40:]],
@@ -586,6 +644,7 @@ def main():
         "y3": tail({k: v for k, v in y3.items() if k in y10}, 60),
         "m3": tail(m3, 1)[0],
     }
+    data["fx_src"] = fx_src
     if data_hist: data["fx_hist"] = data_hist
     # 한국 국고채 10년 (ECOS 키가 없으면 건너뜀)
     kr = None
