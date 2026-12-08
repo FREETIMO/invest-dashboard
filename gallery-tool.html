@@ -31,7 +31,7 @@ textarea{width:100%;box-sizing:border-box;height:130px;padding:10px;border:1px s
 <h1>📷 사진 준비 도구</h1>
 <div class="sub">사진을 사이트용으로 작게 줄이고, 기록 탭에 넣을 목록(gallery.json)까지 만들어 줍니다. 사진은 이 컴퓨터 안에서만 처리되고 어디로도 전송되지 않습니다.</div>
 <div class="card"><b>순서</b>
-<ol><li>아래에서 캡처 사진을 고릅니다 (여러 장 한 번에 가능).</li><li>날짜를 확인하고, <b>구분</b>(연예인·인플루언서·SNS)과 <b>분위기</b>(열기·위축)를 고르고 메모를 적습니다. 구분에 따라 별 점수(연예인 ★3 · 인플루언서 ★2 · SNS ★1)가 자동으로 붙습니다.</li><li><b>① 사진 묶음 받기</b>를 눌러 zip 파일을 받고, 압축을 풀어 나온 사진들을 GitHub 저장소의 <code>gallery</code> 폴더에 올립니다.</li><li><b>② 목록 복사</b>를 눌러 복사한 뒤, 저장소 루트의 <code>gallery.json</code>에 붙여 넣습니다.</li></ol></div>
+<ol><li>아래에서 캡처 사진을 고릅니다 (여러 장 한 번에 가능).</li><li>날짜를 확인하고, <b>구분</b>(밈·유행·연예인·인플루언서·SNS)과 <b>분위기</b>(열기·위축)를 고르고 메모를 적습니다. 구분에 따라 별 점수(밈·유행 ★5 · 연예인 ★3 · 인플루언서 ★2 · SNS ★1)가 자동으로 붙습니다.</li><li><b>① 사진 묶음 받기</b>를 눌러 zip 파일을 받고, 압축을 풀어 나온 사진들을 GitHub 저장소의 <code>gallery</code> 폴더에 올립니다.</li><li><b>② 목록 복사</b>를 눌러 복사한 뒤, 저장소 루트의 <code>gallery.json</code>에 붙여 넣습니다.</li></ol></div>
 <div class="card"><label class="b p">사진 고르기<input id="f" type="file" accept="image/*" multiple hidden></label> <span class="sub" id="st"></span>
 <div id="list" style="margin-top:8px"></div></div>
 <div class="card"><button class="p" id="zb" disabled>① 사진 묶음(zip) 받기</button> <button id="cb" disabled>② 목록 복사</button> <span class="sub" id="ms"></span>
@@ -59,7 +59,7 @@ function names(){const used={};return items.map(it=>{let n=(it.date.replace(/-/g
 function draw(){
   const L=$("list");L.innerHTML="";
   items.forEach((it,i)=>{const r=document.createElement("div");r.className="row";
-    r.innerHTML=`<img src="${it.url}" alt=""><div><input type="date" value="${it.date}"><div class="opt"><span class="t">구분</span>${[[3,"연예인 ★★★"],[2,"인플루언서 ★★"],[1,"SNS ★"]].map(o=>`<label><input type="radio" name="s${i}" value="${o[0]}" ${it.star===o[0]?"checked":""}>${o[1]}</label>`).join("")}</div><div class="opt m"><span class="t">분위기</span>${["열기","위축"].map(v=>`<label><input type="radio" name="m${i}" value="${v}" ${it.mood===v?"checked":""}>${v}</label>`).join("")}<span class="warn" ${it.mood?"hidden":""}>분위기를 골라 주세요</span></div><input type="text" placeholder="메모 (누가, 어떤 종목, 무슨 내용인지)" value=""><div class="sub">${Math.round(it.blob.size/1024)}KB</div></div><button class="x">삭제</button>`;
+    r.innerHTML=`<img src="${it.url}" alt=""><div><input type="date" value="${it.date}"><div class="opt"><span class="t">구분</span>${[[5,"밈·유행 ★★★★★"],[3,"연예인 ★★★"],[2,"인플루언서 ★★"],[1,"SNS ★"]].map(o=>`<label><input type="radio" name="s${i}" value="${o[0]}" ${it.star===o[0]?"checked":""}>${o[1]}</label>`).join("")}</div><div class="opt m"><span class="t">분위기</span>${["열기","위축"].map(v=>`<label><input type="radio" name="m${i}" value="${v}" ${it.mood===v?"checked":""}>${v}</label>`).join("")}<span class="warn" ${it.mood?"hidden":""}>분위기를 골라 주세요</span></div><input type="text" placeholder="메모 (누가, 어떤 종목, 무슨 내용인지)" value=""><div class="sub">${Math.round(it.blob.size/1024)}KB</div></div><button class="x">삭제</button>`;
     r.querySelector("input[type=date]").oninput=ev=>{it.date=ev.target.value;upd()};
     r.querySelector("input[type=text]").oninput=ev=>{it.memo=ev.target.value;upd()};
     r.querySelectorAll("input[name=s"+i+"]").forEach(x=>x.onchange=()=>{it.star=+x.value;upd()});
