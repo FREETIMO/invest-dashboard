@@ -63,6 +63,8 @@ main#v-memo{display:block}main#v-memo[hidden]{display:none}
 .gm{min-width:0}
 .gm .gmon{margin:0 0 10px;border-bottom:2px solid var(--ac)}
 .ggrid{display:grid;gap:14px}
+.gitem.glow.h{box-shadow:0 0 0 1px rgba(255,70,80,.55),0 0 9px 1px rgba(255,70,80,.32)}
+.gitem.glow.c{box-shadow:0 0 0 1px rgba(70,120,255,.55),0 0 9px 1px rgba(70,120,255,.32)}
 .gitem{background:var(--card);border:1px solid var(--bd);border-radius:12px;overflow:hidden;cursor:pointer;display:flex;flex-direction:column;transition:transform .15s ease,box-shadow .15s ease}
 .gitem:hover{transform:translateY(-2px);box-shadow:0 6px 16px rgba(0,0,0,.18)}
 .gitem .gph{aspect-ratio:4/5;background:rgba(128,128,128,.12);overflow:hidden}
@@ -1233,7 +1235,7 @@ function renderGallery(){
   const G=[];GALV.forEach((x,i)=>{const k=mo(x.date);let g=G[G.length-1];if(!g||g.k!==k){g={k,a:[]};G.push(g)}g.a.push([x,i])});
   const chips=G.length>1?`<div class="gchips">${G.map(g=>`<a href="#gm-${g.k}" onclick="document.getElementById('gm-${g.k}').scrollIntoView({behavior:'smooth',block:'start'});return false">${lab(g.k)} ${g.a.length}</a>`).join("")}</div>`:"";
   const W=window.innerWidth,cols=W>980?4:W>640?3:2,gap=14;GALC=cols;
-  const grp=g=>{const k=Math.min(g.a.length,cols);return `<div class="gm" id="gm-${g.k}" style="width:calc(${k} * (100% - ${(cols-1)*gap}px) / ${cols} + ${(k-1)*gap}px)"><div class="gmon"><h3>${lab(g.k)}</h3><span>${g.a.length}장</span></div><div class="ggrid" style="grid-template-columns:repeat(${k},minmax(0,1fr))">${g.a.map(([x,i])=>`<div class="gitem" onclick="lbOpen(${i})"><div class="gph"><img loading="lazy" decoding="async" src="${esc(x.img)}" alt=""></div><div class="tx">${okStar(x)||okMood(x)?`<div class="gbadge">${okStar(x)?`<span class="st">${"★".repeat(+x.star)}</span>`:""}${okMood(x)?`<span class="md ${moodSide(x)}">${moodLab(x)}</span>`:""}</div>`:""}<div class="dt">${esc(x.date||"")}</div><div class="mm">${esc(x.memo||"")}</div></div></div>`).join("")}</div></div>`};
+  const grp=g=>{const k=Math.min(g.a.length,cols);return `<div class="gm" id="gm-${g.k}" style="width:calc(${k} * (100% - ${(cols-1)*gap}px) / ${cols} + ${(k-1)*gap}px)"><div class="gmon"><h3>${lab(g.k)}</h3><span>${g.a.length}장</span></div><div class="ggrid" style="grid-template-columns:repeat(${k},minmax(0,1fr))">${g.a.map(([x,i])=>`<div class="gitem${+x.star===5&&okMood(x)?" glow "+moodSide(x):""}" onclick="lbOpen(${i})"><div class="gph"><img loading="lazy" decoding="async" src="${esc(x.img)}" alt=""></div><div class="tx">${okStar(x)||okMood(x)?`<div class="gbadge">${okStar(x)?`<span class="st">${"★".repeat(+x.star)}</span>`:""}${okMood(x)?`<span class="md ${moodSide(x)}">${moodLab(x)}</span>`:""}</div>`:""}<div class="dt">${esc(x.date||"")}</div><div class="mm">${esc(x.memo||"")}</div></div></div>`).join("")}</div></div>`};
   el.innerHTML=tool+galChart()+chips+(G.length?`<div class="gflow">${G.map(grp).join("")}</div>`:`<div class="sub">검색 결과가 없습니다.</div>`);
 }
 
