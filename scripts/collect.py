@@ -37,7 +37,17 @@ def _fred_api(sid, key):  # 무료 API 키가 있을 때(FRED_API_KEY): 공식 �
         except (ValueError, KeyError): pass
     return out
 
+_fred_fail = 0   # 연속 실패 횟수: 2번 연속 막히면 이번 실행에서는 FRED를 더 시도하지 않는다(시간 낭비 방지)
+
 def fred(sid):
+    global _fred_fail
+    if _fred_fail >= 2: raise RuntimeError(f"FRED {sid} 건너뜀(앞서 연속 실패)")
+    try:
+        out = _fred_try(sid); _fred_fail = 0; return out
+    except Exception:
+        _fred_fail += 1; raise
+
+def _fred_try(sid):
     key = os.environ.get("FRED_API_KEY", "").strip()
     fns = ([lambda: _fred_api(sid, key)] if key else []) + [lambda: _fred_csv(sid), lambda: _fred_txt(sid)]
     errs = []
