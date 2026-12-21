@@ -23,6 +23,7 @@ jobs:
         env:
           DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
           ECOS_KEY: ${{ secrets.ECOS_KEY }}          # 한국은행 ECOS 인증키(한국 국고채 10년용, 없으면 건너뜀)
+          FRED_API_KEY: ${{ secrets.FRED_API_KEY }}  # 선택: FRED 무료 API 키(없으면 일반 주소로 받음)
       - name: 관심종목 데이터 수집 (실패해도 매크로 데이터에는 영향 없음)
         run: python scripts/collect_stocks.py
         env:
