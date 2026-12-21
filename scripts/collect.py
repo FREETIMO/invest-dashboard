@@ -1,14 +1,53 @@
-import csv, io, json, os, bisect, datetime, urllib.request, urllib.parse, pathlib
+import csv, io, json, os, re, time, bisect, datetime, urllib.request, urllib.parse, pathlib
 
-def get(url):
-    return urllib.request.urlopen(url, timeout=30).read().decode()
+# 일부 서버(FRED 등)가 파이썬 기본 User-Agent를 403으로 막는 일이 있어 브라우저처럼 보이는 헤더를 보내고, 실패하면 잠깐 쉬었다 다시 시도한다.
+UA = {"User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36",
+      "Accept": "text/csv,text/plain,application/json,*/*", "Accept-Language": "en-US,en;q=0.9"}
 
-def fred(sid):
+def get(url, tries=3):
+    last = None
+    for i in range(tries):
+        try: return urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=30).read().decode()
+        except Exception as e:
+            last = e
+            if i < tries - 1: time.sleep(3 * (i + 1))
+    raise last
+
+def _fred_csv(sid):
     out = {}
     for row in list(csv.reader(io.StringIO(get(f"https://fred.stlouisfed.org/graph/fredgraph.csv?id={sid}"))))[1:]:
         try: out[row[0]] = float(row[1])
         except (ValueError, IndexError): pass
     return out
+
+def _fred_txt(sid):      # 같은 데이터의 다른 주소(텍스트 표)
+    out = {}
+    for ln in get(f"https://fred.stlouisfed.org/data/{sid}.txt").splitlines():
+        m = re.match(r"^(\d{4}-\d{2}-\d{2})\s+(\S+)", ln)
+        if m:
+            try: out[m.group(1)] = float(m.group(2))
+            except ValueError: pass
+    return out
+
+def _fred_api(sid, key):  # 무료 API 키가 있을 때(FRED_API_KEY): 공식 경로라 가장 안정적
+    out = {}
+    j = json.loads(get(f"https://api.stlouisfed.org/fred/series/observations?series_id={sid}&api_key={key}&file_type=json"))
+    for o in j.get("observations", []):
+        try: out[o["date"]] = float(o["value"])
+        except (ValueError, KeyError): pass
+    return out
+
+def fred(sid):
+    key = os.environ.get("FRED_API_KEY", "").strip()
+    fns = ([lambda: _fred_api(sid, key)] if key else []) + [lambda: _fred_csv(sid), lambda: _fred_txt(sid)]
+    errs = []
+    for f in fns:
+        try:
+            out = f()
+            if out: return out
+            errs.append("빈 응답")
+        except Exception as e: errs.append(f"{type(e).__name__} {str(e)[:50]}")
+    raise RuntimeError(f"FRED {sid} 실패: " + " / ".join(errs))
 
 def tail(d, n): return [d[k] for k in sorted(d)[-n:]]
 
@@ -645,17 +684,21 @@ def main():
         data_hist = {"dates": ds, "v": [[round(krw[d], 2) for d in ds], [round(jpy[d], 2) for d in ds], [round(cross[d], 2) for d in ds]]}
     else: data_hist = None
     # 금리
-    y10, y3, m3 = fred("DGS10"), fred("DGS3"), fred("DTB3")
-    y10 = us_yield_overlay(y10, "^TNX", "미국 10년물", warn); m3 = us_yield_overlay(m3, "^IRX", "미국 3개월물", warn)
+    try:
+        y10, y3, m3 = fred("DGS10"), fred("DGS3"), fred("DTB3")
+        y10 = us_yield_overlay(y10, "^TNX", "미국 10년물", warn); m3 = us_yield_overlay(m3, "^IRX", "미국 3개월물", warn)
+    except Exception as e:
+        warn.append(f"미국 금리 실패(이전 값 유지): {str(e)[:150]}"); y10 = y3 = m3 = None
     data = {
         # 각 항목: [이름, 최신값, 최근 40영업일 값, 그 값들의 날짜]
         "fx": [["원/달러", round(tail(krw, 1)[0], 2), tail(krw, 40), sorted(krw)[-40:]],
                ["엔/달러", round(tail(jpy, 1)[0], 2), tail(jpy, 40), sorted(jpy)[-40:]],
                ["엔/원(100엔)", round(tail(cross, 1)[0], 2), tail(cross, 40), sorted(cross)[-40:]]],
-        "y10": tail({k: v for k, v in y10.items() if k in y3}, 60),
-        "y3": tail({k: v for k, v in y3.items() if k in y10}, 60),
-        "m3": tail(m3, 1)[0],
     }
+    if y10 and y3 and m3:
+        data["y10"] = tail({k: v for k, v in y10.items() if k in y3}, 60)
+        data["y3"] = tail({k: v for k, v in y3.items() if k in y10}, 60)
+        data["m3"] = tail(m3, 1)[0]
     data["fx_src"] = fx_src
     print("환율 출처:", fx_src, "· 마지막 날짜:", max(krw))   # Actions 로그에서 확인용
     if data_hist: data["fx_hist"] = data_hist
@@ -676,6 +719,7 @@ def main():
     except Exception as e: warn.append(f"일본 10년물 실패: {e}")
     # 금리 1년 차트용 시리즈(날짜 포함): 미국 10년·3개월·10Y-3M 스프레드, 한국 10년, 한미 금리차
     try:
+        if not (y10 and m3): raise RuntimeError("미국 금리 없음")
         def lastyear(d):
             ks = sorted(d); lim = (datetime.date.fromisoformat(ks[-1]) - datetime.timedelta(days=365)).isoformat()
             return {k: d[k] for k in ks if k >= lim}
@@ -768,6 +812,13 @@ def main():
     pathlib.Path("data").mkdir(exist_ok=True)
     pathlib.Path("data/health_macro.json").write_text(json.dumps({"run": run, "ok": not failed, "failed": failed}, ensure_ascii=False), encoding="utf-8")
     pathlib.Path("data").mkdir(exist_ok=True)
+    # 이번에 수집하지 못한 항목은 지난번 값을 그대로 유지한다(실패 사실은 위 상태 파일·경고로 따로 알린다).
+    try:
+        old = json.loads(pathlib.Path("data/data.json").read_text(encoding="utf-8"))
+        kept = [k for k in old if k not in data and k not in ("meta",)]
+        for k in kept: data[k] = old[k]
+        if kept: print("이전 값 유지:", kept)
+    except Exception: pass
     pathlib.Path("data/data.json").write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
     print("saved", data["meta"], [m["name"] for m in data.get("market", [])])
 
