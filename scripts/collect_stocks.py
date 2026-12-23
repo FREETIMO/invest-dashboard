@@ -861,6 +861,8 @@ def main():
         order.append(sym)
         t = yf.Ticker(sym)
         s = {"sym": sym, "name": w.get("name") or sym}
+        if w.get("kind"):
+            s["kind"] = w["kind"]          # 예: "bond" = 채권 ETF(시나리오 기본값을 좁게)
 
         oa = (old.get(sym) or {}).get("asof")
         pr = retry(lambda: get_price(t, oa), f"{sym} 가격", warn)
