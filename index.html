@@ -534,8 +534,8 @@ function stkChart(d,v,evs,ma){
   if(n<2)return `<div class="sub">차트 데이터가 부족합니다.</div>`;
   const W=Math.max(300,Math.min(1210,($("v-stock").clientWidth||640)-68)),H=W<520?190:230,PL=6,PR=48,PT=16,PB=22;
   let hi=0,lo=0;v.forEach((a,i)=>{if(a>v[hi])hi=i;if(a<v[lo])lo=i});
-  const BF=bpFillsFor(curSym),bfl=BF?BF.list.filter(f=>f.d>=d[0]):[];let vmax=v[hi],vmin=v[lo];
-  if(BF){bfl.forEach(f=>{vmax=Math.max(vmax,f.p);vmin=Math.min(vmin,f.p)});vmax=Math.max(vmax,BF.avg);vmin=Math.min(vmin,BF.avg)}
+  const BF=bpFillsFor(curSym);let vmax=v[hi],vmin=v[lo];
+  if(BF){vmax=Math.max(vmax,BF.avg);vmin=Math.min(vmin,BF.avg)}
   const pad=((vmax-vmin)*.08)||1,top=vmax+pad,bot=vmin-pad,t0=Date.parse(d[0]),t1=Date.parse(d[n-1]);
   const X=i=>PL+(Date.parse(d[i])-t0)/((t1-t0)||1)*(W-PL-PR),Y=a=>PT+(top-a)/(top-bot)*(H-PT-PB);
   const xs=v.map((_,i)=>X(i)),ys=v.map(Y),pts=xs.map((x,i)=>x.toFixed(1)+","+ys[i].toFixed(1)).join(" ");
@@ -543,15 +543,14 @@ function stkChart(d,v,evs,ma){
   STKV={W,xs,ys,d,v,rd:`${sd(d[0])} ~ ${sd(d[n-1])} · 기간 시작 대비 ${sgn(ch)}`};
   let g="";for(let i=0;i<4;i++){const val=bot+(top-bot)*i/3,y=Y(val);g+=`<line x1="${PL}" x2="${W-PR}" y1="${y}" y2="${y}" stroke="${bd}" stroke-width=".8"/><text x="${W-PR+5}" y="${y+4}" font-size="11" fill="${mut}">${fmN(val,val>=100?0:2)}</text>`}
   const cl=x=>Math.min(W-PR-18,Math.max(PL+18,x));
-  const Xd=ds=>PL+(Math.min(Date.parse(ds),t1)-t0)/((t1-t0)||1)*(W-PL-PR);
-  const bfS=BF?`<g><line x1="${PL}" x2="${W-PR}" y1="${Y(BF.avg).toFixed(1)}" y2="${Y(BF.avg).toFixed(1)}" stroke="var(--tx)" stroke-width="1" stroke-dasharray="5 3" opacity=".75" pointer-events="none"/><text x="${PL+4}" y="${(Y(BF.avg)-4).toFixed(1)}" font-size="11" font-weight="700" fill="var(--tx)" pointer-events="none">내 평단 ${fmN(BF.avg)}</text>${bfl.map(f=>{const x=Xd(f.d),y=Y(f.p);return `<path d="M${x.toFixed(1)},${(y-8).toFixed(1)} l5.5,10 h-11 z" fill="var(--tx)" stroke="var(--card)" stroke-width="1.2"><title>${esc(f.d+" · 내 매수 "+fmN(f.p)+" × "+f.s+"주")}</title></path>`}).join("")}</g>`:"";
+  const bfS=BF?`<g><line x1="${PL}" x2="${W-PR}" y1="${Y(BF.avg).toFixed(1)}" y2="${Y(BF.avg).toFixed(1)}" stroke="var(--tx)" stroke-width="1" stroke-dasharray="5 3" opacity=".75" pointer-events="none"/><text x="${PL+4}" y="${(Y(BF.avg)-4).toFixed(1)}" font-size="11" font-weight="700" fill="var(--tx)" pointer-events="none">내 평단 ${fmN(BF.avg)}</text></g>`:"";
   // 이벤트 마커: 각 날짜 이후 첫 거래일의 가격 위치에 점을 찍음(차트 구간 밖은 제외)
   const MK={"실적":["#f59e0b","실적 발표"],"계약":["#16a34a","중요 계약(8-K 1.01)"],"발행":["#8b5cf6","증권 발행(S-1·S-3·424B)"],"리스크":["#dc2626","리스크 공시"],"거래량":["#0ea5e9","거래량 급증(20일 평균의 3배↑)"]};
   const mkL=[];(evs||[]).forEach(e=>{if(e.d<d[0]||e.d>d[n-1]||!MK[e.k])return;let j=d.findIndex(x=>x>=e.d);if(j<0)return;mkL.push({...e,j})});
   STKV.mk=mkL;
   const mkS=mkL.map((e,i)=>`<g class="mk" style="cursor:pointer" onclick="stkMk(${i})"><title>${esc(e.d+" · "+e.k+" · "+e.ti)}</title><line pointer-events="none" x1="${xs[e.j].toFixed(1)}" x2="${xs[e.j].toFixed(1)}" y1="${ys[e.j].toFixed(1)}" y2="${H-PB}" stroke="${MK[e.k][0]}" stroke-width=".8" opacity=".35"/><circle cx="${xs[e.j].toFixed(1)}" cy="${ys[e.j].toFixed(1)}" r="4.6" fill="${MK[e.k][0]}" stroke="var(--card)" stroke-width="1.4"/><circle cx="${xs[e.j].toFixed(1)}" cy="${ys[e.j].toFixed(1)}" r="10" fill="transparent"/></g>`).join("");
   const kc={};mkL.forEach(e=>kc[e.k]=(kc[e.k]||0)+1);
-  const bfLg=BF?`<span style="display:inline-flex;align-items:center;gap:4px;margin-right:12px"><i style="width:0;height:0;border-left:5px solid transparent;border-right:5px solid transparent;border-bottom:9px solid var(--tx);display:inline-block"></i>내 매수 ${bfl.length}건 · 평단 ${fmN(BF.avg)}</span>`:"";
+  const bfLg=BF?`<span style="display:inline-flex;align-items:center;gap:4px;margin-right:12px"><i style="width:16px;border-top:2px dashed var(--tx);display:inline-block"></i>내 평단 ${fmN(BF.avg)} (누적 ${BF.qty.toLocaleString("en-US")}주)</span>`:"";
   const lg=Object.keys(MK).map(k=>`<span style="display:inline-flex;align-items:center;gap:4px;margin-right:12px"><i style="width:9px;height:9px;border-radius:50%;background:${MK[k][0]};display:inline-block"></i>${MK[k][1]} ${kc[k]||0}</span>`).join("");
   const mp=(arr,col)=>{const q=[];(arr||[]).forEach((a,i)=>{if(a!=null)q.push(xs[i].toFixed(1)+","+Y(a).toFixed(1))});return q.length>1?`<polyline fill="none" stroke="${col}" stroke-width="1.3" points="${q.join(" ")}"/>`:""};
   const maS=ma?`<clipPath id="stkclip"><rect x="${PL}" y="${PT}" width="${W-PL-PR}" height="${H-PT-PB}"/></clipPath><g clip-path="url(#stkclip)" pointer-events="none">${mp(ma.a,"#14b8a6")}${mp(ma.b,"#ec4899")}</g>`:"";
@@ -1210,7 +1209,7 @@ function bpHtml(S,cur){
     if(top.h!=null&&P>top.h)why=`현재가 ${Pf(P)}는 모든 구간 위입니다. 첫 구간 ${Pf(top.h)}까지 <b>${sg(pc(top.h,P))}</b> 내려오면 매수를 시작합니다.`;
     else if(bot.l>0&&P<=bot.l)why=`현재가 ${Pf(P)}는 가장 아래 구간(${Pf(bot.l)}) 밑입니다. 구간을 추가하거나 아래 경계를 확인하세요.`;
     else why=`현재가 ${Pf(P)}가 어느 구간에도 속하지 않습니다(구간 사이가 비어 있음).`;
-    order=`<div style="font-size:18px;font-weight:700">오늘은 매수하지 않음</div><div class="sub" style="margin:4px 0 0">${why}</div>`;
+    order=`<div style="font-size:18px;font-weight:700">오늘은 매수하지 않음</div><div class="sub" style="margin:4px 0 0">${why}</div><div class="sub" style="margin:4px 0 0">현재가가 구간 안에 들어오면 이 자리에 <b>[오늘 남은 주문을 체결로 기록]</b> 버튼이 나타납니다. 구간 밖일 때도 아래 체결 기록에서 직접 입력할 수 있습니다.</div>`;
   }
 
   /* 2) 구간 지도 */
@@ -1276,11 +1275,9 @@ function bpHtml(S,cur){
     else{const dly=bpDaily(B,x),days=dly>0?rem0/dly:0,add=rem0/X,qt=qty+add,av=qt?(spent+rem0)/qt:0,pl=av?(X/av-1)*100:0;
       cells=`<td>${lab(x)}</td><td>${M(dly)}</td><td>${rem0?days.toFixed(1)+"거래일 ("+(days/B.dv).toFixed(1)+"주간)":"예산 소진됨"}</td><td>${rem0&&dly>0?bdate(days):"-"}</td><td>${Math.round(add).toLocaleString("en-US")}주</td><td>${Math.round(qt).toLocaleString("en-US")}주</td><td>${Pf(av)}</td><td style="color:${pl>=0?up:dn}">${sg(pl)}</td>`}
     return `<tr><td><input type="number" min="0" step="any" ${IN(84)} value="${X}" onchange="bpSpEdit(${i},this.value)"></td>${cells}<td><button class="bpx" title="삭제" onclick="bpSpDel(${i})">✕</button></td></tr>`}).join("");
-  const reps=[...new Set(B.b.map(x=>Math.round(bpRep(x)*100)/100).filter(v=>v>0))].filter(v=>!B.sp.includes(v));
   const sim=`<h3 style="margin:16px 0 6px;font-size:14px">가정 가격별 예산 소진 계산 <span class="sub" style="margin:0">(가격은 직접 정합니다)</span></h3>
     <div class="sub" style="margin:0 0 6px">"주가가 이 가격에 머문다면" 남은 예산 ${bud?M(rem0)+"을":"을"} 하루 금액으로 다 쓰는 데 얼마나 걸리고, 평균 단가와 손익이 어떻게 되는지 계산합니다.</div>
-    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><label class="sub" style="margin:0">가정 가격 ${sy}<input id="bp-sp" type="number" min="0" step="any" ${IN(84)}></label><button class="bpb" onclick="bpSpAdd()">추가</button>
-    ${reps.length?`<span class="sub" style="margin:0">빠른 추가:</span>${reps.map(v=>`<button class="bpb" onclick="bpSpAdd(${v})">＋${Pf(v)}</button>`).join("")}`:""}</div>
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><label class="sub" style="margin:0">가정 가격 ${sy}<input id="bp-sp" type="number" min="0" step="any" ${IN(84)}></label><button class="bpb" onclick="bpSpAdd()">추가</button></div>
     ${spRows?`<div style="overflow-x:auto;margin-top:6px"><table class="bpt"><thead><tr><th>가정 가격</th><th>적용 구간</th><th>하루 매수</th><th>소진까지</th><th>소진 예정일</th><th>추가 수량</th><th>최종 수량</th><th>평균 단가</th><th>그 가격 손익</th><th></th></tr></thead><tbody>${spRows}</tbody></table></div>
     <div class="sub" style="margin:6px 0 0">그 가격이 계속된다고 가정한 대략적인 계산입니다(주말만 제외, 휴장일 미반영). 최종 수량·평균 단가에는 위 체결 기록이 포함됩니다.</div>`:""}`;
   let bk=0;try{bk=+localStorage.getItem("bp_bk")||0}catch(e){}
