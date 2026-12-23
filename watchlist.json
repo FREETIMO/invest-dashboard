@@ -40,6 +40,12 @@
       "sym": "QQQ",
       "name": "Invesco QQQ Trust",
       "q": "\"QQQ ETF\" OR \"Invesco QQQ\""
+    },
+    {
+      "sym": "SGOV",
+      "name": "iShares 0-3 Month Treasury Bond ETF",
+      "kind": "bond",
+      "q": "\"SGOV ETF\" OR \"iShares 0-3 Month Treasury\""
     }
   ]
 }
