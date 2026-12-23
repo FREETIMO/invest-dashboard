@@ -786,8 +786,10 @@ function pfUpd(){
     const S=STK.stocks[sym],last=S.px.v[S.px.v.length-1],cu=(S.info||{}).cur,usd=(!cu||cu==="USD");
     const st=scLoad(sym,scDef(S)),sw=st.w.reduce((x,y)=>x+y,0),ev=sw>0?st.p.reduce((x,p,i)=>x+p*st.w[i]/sw,0):null;
     rows.push({sym,q,a,t,last,usd,cu,val:q>0?q*last:0,cost:q>0&&a>0?q*a:null,er:ev?ev/last-1:null,bear:st.p[0]/last-1})});
+  const cq=pfNum("pf-c-q"),ck=pfNum("pf-c-k"),ct=pfNum("pf-c-t"),fx0=(typeof DATA!=="undefined"&&DATA&&DATA.fx_hist&&DATA.fx_hist.v&&DATA.fx_hist.v[0])?DATA.fx_hist.v[0][DATA.fx_hist.v[0].length-1]:null;
+  P.$cash={q:cq,k:ck,t:ct};const cashK=ck>0&&fx0?ck/fx0:0,cash=(cq>0?cq:0)+cashK;
   pfSave();
-  const tot=rows.filter(r=>r.usd&&r.val>0).reduce((x,r)=>x+r.val,0),pc=x=>`<b class="${x>=0?'up':'dn'}">${x>=0?"+":""}${(x*100).toFixed(1)}%</b>`,usd=x=>"$"+fmN(x,0);
+  const stot=rows.filter(r=>r.usd&&r.val>0).reduce((x,r)=>x+r.val,0),tot=stot+cash,pc=x=>`<b class="${x>=0?'up':'dn'}">${x>=0?"+":""}${(x*100).toFixed(1)}%</b>`,usd=x=>"$"+fmN(x,0);
   const fx=(typeof DATA!=="undefined"&&DATA&&DATA.fx_hist&&DATA.fx_hist.v&&DATA.fx_hist.v[0])?DATA.fx_hist.v[0][DATA.fx_hist.v[0].length-1]:null;
   const krw=x=>{if(!fx)return"";const w=x*fx;return w>=1e8?` <span class="sub" style="margin:0">≈ ${(w/1e8).toFixed(2)}억원</span>`:` <span class="sub" style="margin:0">≈ ${Math.round(w/1e4).toLocaleString()}만원</span>`};
   rows.forEach(r=>{const g=id=>document.getElementById(id);const w=tot>0&&r.usd&&r.val>0?r.val/tot:null;
@@ -796,27 +798,30 @@ function pfUpd(){
     g("pf-w-"+r.sym).innerHTML=w!=null?(w*100).toFixed(1)+"%":"-";
     g("pf-g-"+r.sym).innerHTML=(w!=null&&r.t!=null)?`<b class="${(w*100-r.t)>=0?'up':'dn'}">${(w*100-r.t>=0?"+":"")+(w*100-r.t).toFixed(1)}%p</b>`:"-";
     g("pf-e-"+r.sym).innerHTML=r.er!=null?pc(r.er):"-"});
+  {const g=id=>document.getElementById(id),cw=tot>0&&cash>0?cash/tot:null;
+    g("pf-c-v").innerHTML=cash>0?usd(cash)+(cashK>0?` <span class="sub" style="margin:0">(원화분 ≈ ${usd(cashK)})</span>`:""):"-";g("pf-c-w").innerHTML=cw!=null?(cw*100).toFixed(1)+"%":"-";
+    g("pf-c-g").innerHTML=(cw!=null&&ct!=null)?`<b class="${(cw*100-ct)>=0?'up':'dn'}">${(cw*100-ct>=0?"+":"")+(cw*100-ct).toFixed(1)}%p</b>`:"-"}
   const H=rows.filter(r=>r.usd&&r.val>0),cost=H.filter(r=>r.cost).reduce((x,r)=>x+r.cost,0),vc=H.filter(r=>r.cost).reduce((x,r)=>x+r.val,0);
   let h="";
   if(tot>0){
     const er=H.reduce((x,r)=>x+(r.er==null?0:r.val*r.er),0)/tot,bw=H.reduce((x,r)=>x+r.val*r.bear,0)/tot,top=H.slice().sort((a,b)=>b.val-a.val)[0];
-    h+=`<div class="stats"><div class="tile"><div class="sub" style="margin:0">총 평가금액 (USD 종목)</div><div class="big" style="font-size:20px">${usd(tot)}</div><div>${krw(tot)}</div></div><div class="tile"><div class="sub" style="margin:0">총 손익 (매수가 입력분)</div><div class="big" style="font-size:20px">${cost>0?pc(vc/cost-1):"-"}</div><div class="sub" style="margin:0">${cost>0?(vc-cost>=0?"+":"−")+usd(Math.abs(vc-cost)):""}</div></div><div class="tile"><div class="sub" style="margin:0">시나리오 기대수익 (가중)</div><div class="big" style="font-size:20px">${pc(er)}</div><div class="sub" style="margin:0">종목별 시나리오 계산기 값 기준</div></div><div class="tile"><div class="sub" style="margin:0">모두 약세 시나리오 시</div><div class="big" style="font-size:20px">${pc(bw)}</div><div class="sub" style="margin:0">${usd(tot*bw)}</div></div></div>`;
+    h+=`<div class="stats"><div class="tile"><div class="sub" style="margin:0">총 자산 (USD 종목${cash>0?" + 현금":""})</div><div class="big" style="font-size:20px">${usd(tot)}</div><div>${krw(tot)}</div>${cash>0?`<div class="sub" style="margin:0">주식 ${usd(stot)} · 현금 ${usd(cash)} (${(cash/tot*100).toFixed(1)}%)</div>`:""}</div><div class="tile"><div class="sub" style="margin:0">총 손익 (매수가 입력분)</div><div class="big" style="font-size:20px">${cost>0?pc(vc/cost-1):"-"}</div><div class="sub" style="margin:0">${cost>0?(vc-cost>=0?"+":"−")+usd(Math.abs(vc-cost)):""}</div></div><div class="tile"><div class="sub" style="margin:0">시나리오 기대수익 (가중${cash>0?", 현금 0%":""})</div><div class="big" style="font-size:20px">${pc(er)}</div><div class="sub" style="margin:0">종목별 시나리오 계산기 값 기준</div></div><div class="tile"><div class="sub" style="margin:0">모두 약세 시나리오 시</div><div class="big" style="font-size:20px">${pc(bw)}</div><div class="sub" style="margin:0">${usd(tot*bw)}</div></div></div>`;
     if(top&&top.val/tot>=.5)h+=`<div class="sub" style="margin:8px 0 0"><b style="color:#d9363e">집중도 주의</b>: ${esc(top.sym)} 한 종목이 ${(top.val/tot*100).toFixed(0)}%를 차지합니다. 관심종목이 같은 테마(우주)라면 서로 비슷하게 움직여 분산 효과가 작습니다(위 ‘매크로 민감도’의 종목 간 상관 참고).</div>`;
-    const tsum=rows.filter(r=>r.t!=null).reduce((x,r)=>x+r.t,0);if(rows.some(r=>r.t!=null)&&Math.abs(tsum-100)>0.5)h+=`<div class="sub" style="margin:6px 0 0">목표 비중 합계가 ${tsum.toFixed(0)}%입니다.</div>`;
+    const tsum=rows.filter(r=>r.t!=null).reduce((x,r)=>x+r.t,0)+(ct||0);if((rows.some(r=>r.t!=null)||ct!=null)&&Math.abs(tsum-100)>0.5)h+=`<div class="sub" style="margin:6px 0 0">목표 비중 합계가 ${tsum.toFixed(0)}%입니다.</div>`;
     if(rows.some(r=>!r.usd&&r.val>0))h+=`<div class="sub" style="margin:6px 0 0">USD가 아닌 종목은 합계에서 제외했습니다.</div>`;
   }else h=`<div class="sub">수량을 입력하면 평가금액·손익·비중이 계산됩니다.</div>`;
   document.getElementById("pf-sum").innerHTML=h;
 }
 function pfCard(order){
   const P=pfLoad(),inp=(id,v,w,st)=>`<input id="${id}" type="number" step="${st}" min="0" value="${v==null?"":v}" oninput="pfUpd()" style="width:${w}px;padding:5px 7px;border:1px solid var(--bd);border-radius:6px;background:var(--cd,transparent);color:var(--tx);font:inherit">`;
-  const has=order.some(k=>P[k]&&P[k].q>0);
+  const has=order.some(k=>P[k]&&P[k].q>0)||!!(P.$cash&&(P.$cash.q>0||P.$cash.k>0)),pcs=P.$cash||{};
   const tr=order.map(k=>{const S=STK.stocks[k],cu=(S.info||{}).cur,last=S.px.v[S.px.v.length-1],p=P[k]||{};
-    return `<tr><td><b>${esc(k)}</b></td><td>${(!cu||cu==="USD")?"$":esc(cu)+" "}${fmN(last)}</td><td>${inp("pf-q-"+k,p.q,80,"any")}</td><td>${inp("pf-a-"+k,p.a,90,"any")}</td><td>${inp("pf-t-"+k,p.t,64,1)}</td><td id="pf-v-${esc(k)}">-</td><td id="pf-p-${esc(k)}">-</td><td id="pf-w-${esc(k)}">-</td><td id="pf-g-${esc(k)}">-</td><td id="pf-e-${esc(k)}">-</td></tr>`}).join("");
+    return `<tr><td><b>${esc(k)}</b></td><td>${(!cu||cu==="USD")?"$":esc(cu)+" "}${fmN(last)}</td><td>${inp("pf-q-"+k,p.q,80,"any")}</td><td>${inp("pf-a-"+k,p.a,90,"any")}</td><td>${inp("pf-t-"+k,p.t,64,1)}</td><td id="pf-v-${esc(k)}">-</td><td id="pf-p-${esc(k)}">-</td><td id="pf-w-${esc(k)}">-</td><td id="pf-g-${esc(k)}">-</td><td id="pf-e-${esc(k)}">-</td></tr>`}).join("")+`<tr><td><b>💵 현금</b></td><td>-</td><td colspan="2" style="white-space:nowrap">$ ${inp("pf-c-q",pcs.q,90,"any")} ₩ ${inp("pf-c-k",pcs.k,120,"any")}</td><td>${inp("pf-c-t",pcs.t,64,1)}</td><td id="pf-c-v">-</td><td>-</td><td id="pf-c-w">-</td><td id="pf-c-g">-</td><td><span class="sub" style="margin:0">0% 가정</span></td></tr>`;
   setTimeout(()=>{try{pfUpd()}catch(e){}},0);
-  return `<section class="card c12"><details ${has?"open":""}><summary style="cursor:pointer;font-weight:700;font-size:16px">내 포트폴리오 <span class="sub" style="margin:0;font-weight:400">수량·매수가를 입력하면 평가손익·비중·기대수익 계산 · 입력값은 이 브라우저에만 저장(서버로 전송 안 됨)</span></summary>
+  return `<section class="card c12"><details ${has?"open":""}><summary style="cursor:pointer;font-weight:700;font-size:16px">내 포트폴리오 <span class="sub" style="margin:0;font-weight:400">수량·매수가·현금($·₩)을 입력하면 평가손익·비중·기대수익 계산 · 입력값은 이 브라우저에만 저장(서버로 전송 안 됨)</span></summary>
   <div class="scroll"><table><tr><th>종목</th><th>현재가</th><th>수량(주)</th><th>평균 매수가</th><th>목표 비중(%)</th><th>평가금액</th><th>손익</th><th>현재 비중</th><th>목표 대비</th><th>시나리오 기대수익</th></tr>${tr}</table></div>
   <div id="pf-sum" style="margin-top:10px"></div>
-  <div class="sub" style="margin:8px 0 0">시나리오 기대수익은 각 종목의 ‘시나리오 계산기’에 넣은 값(기본은 애널리스트 목표가)으로 계산하며, 확률과 목표가는 가정이므로 예측이 아닙니다. 평균 매수가는 종목 통화 기준이고 환율·세금·수수료는 반영하지 않습니다. 다른 기기나 브라우저에서는 값이 따로 저장됩니다.</div></details></section>`;
+  <div class="sub" style="margin:8px 0 0">시나리오 기대수익은 각 종목의 ‘시나리오 계산기’에 넣은 값(기본은 애널리스트 목표가)으로 계산하며, 확률과 목표가는 가정이므로 예측이 아닙니다. 평균 매수가는 종목 통화 기준이고 환율·세금·수수료는 반영하지 않습니다. 현금은 달러($)와 원화(₩)를 따로 입력하면 원화분은 최근 원/달러 환율로 환산해 합산하며, 비중 계산에는 포함하지만 평가손익과 기대수익은 0%로 봅니다. 다른 기기나 브라우저에서는 값이 따로 저장됩니다.</div></details></section>`;
 }
 
 // ===== 추세: 날짜별 스냅샷(data/history.json) 누적 =====
@@ -886,7 +891,7 @@ function scLoad(sym,def){if(SCN[sym])return SCN[sym];let o=null;try{o=JSON.parse
 function scSave(sym){try{localStorage.setItem("sc_"+sym,JSON.stringify(SCN[sym]))}catch(e){}}
 function scDef(S){
   const P=(S.analyst||{}).pt,last=S.px.v[S.px.v.length-1];
-  const p=(P&&P.low!=null&&P.mean!=null&&P.high!=null)?[P.low,P.mean,P.high]:[last*.6,last,last*1.5];
+  const p=S.kind==="bond"?[last*1.0,last*1.04,last*1.05]:(P&&P.low!=null&&P.mean!=null&&P.high!=null)?[P.low,P.mean,P.high]:[last*.6,last,last*1.5];
   const R=(S.rev_est||[]).find(r=>r.p==="+1y")||(S.rev_est||[]).find(r=>r.p==="0y");
   return{p:p.map(x=>+(+x).toFixed(2)),w:[25,50,25],m:12,psr:[null,null,null],rv:R?"+"+(R.p==="+1y"?"1y":"0y"):null};
 }
