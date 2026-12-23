@@ -42,10 +42,13 @@ def retry(fn, what, warn, tries=3):
 
 
 # ---------- 항목별 수집 ----------
-def get_price(t):
+def get_price(t, old_asof=None):
     h = t.history(period="5y", auto_adjust=False).dropna(subset=["Close"])
     if len(h) < 5:
         raise ValueError(f"가격 데이터 부족({len(h)})")
+    # 야후가 최신 일봉을 비우거나(NaN) 늦게 올리면 asof가 이전 값보다 과거로 후퇴함 -> 실패로 보고 재시도/이전 값 유지
+    if old_asof and day(h.index[-1]) < old_asof:
+        raise ValueError(f"야후 최신 일봉 누락(받은 기준 {day(h.index[-1])} < 기존 {old_asof})")
     vol = [int(x) for x in h["Volume"].fillna(0)]
     return {
         "px": {"d": [day(i) for i in h.index], "v": [round(float(x), 2) for x in h["Close"]]},
@@ -832,7 +835,8 @@ def main():
         t = yf.Ticker(sym)
         s = {"sym": sym, "name": w.get("name") or sym}
 
-        pr = retry(lambda: get_price(t), f"{sym} 가격", warn)
+        oa = (old.get(sym) or {}).get("asof")
+        pr = retry(lambda: get_price(t, oa), f"{sym} 가격", warn)
         if pr is None:
             if sym in old:
                 stocks[sym] = old[sym]
