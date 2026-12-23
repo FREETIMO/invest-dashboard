@@ -550,7 +550,7 @@ function stkChart(d,v,evs,ma){
   STKV.mk=mkL;
   const mkS=mkL.map((e,i)=>`<g class="mk" style="cursor:pointer" onclick="stkMk(${i})"><title>${esc(e.d+" · "+e.k+" · "+e.ti)}</title><line pointer-events="none" x1="${xs[e.j].toFixed(1)}" x2="${xs[e.j].toFixed(1)}" y1="${ys[e.j].toFixed(1)}" y2="${H-PB}" stroke="${MK[e.k][0]}" stroke-width=".8" opacity=".35"/><circle cx="${xs[e.j].toFixed(1)}" cy="${ys[e.j].toFixed(1)}" r="4.6" fill="${MK[e.k][0]}" stroke="var(--card)" stroke-width="1.4"/><circle cx="${xs[e.j].toFixed(1)}" cy="${ys[e.j].toFixed(1)}" r="10" fill="transparent"/></g>`).join("");
   const kc={};mkL.forEach(e=>kc[e.k]=(kc[e.k]||0)+1);
-  const bfLg=BF?`<span style="display:inline-flex;align-items:center;gap:4px;margin-right:12px"><i style="width:16px;border-top:2px dashed var(--tx);display:inline-block"></i>내 평단 ${fmN(BF.avg)} (누적 ${BF.qty.toLocaleString("en-US")}주)</span>`:"";
+  const bfLg=BF?`<span style="display:inline-flex;align-items:center;gap:4px;margin-right:12px"><i style="width:16px;border-top:2px dashed var(--tx);display:inline-block"></i>내 평단 ${fmN(BF.avg)} (보유 ${(Math.round(BF.qty*100)/100).toLocaleString("en-US")}주)</span>`:"";
   const lg=Object.keys(MK).map(k=>`<span style="display:inline-flex;align-items:center;gap:4px;margin-right:12px"><i style="width:9px;height:9px;border-radius:50%;background:${MK[k][0]};display:inline-block"></i>${MK[k][1]} ${kc[k]||0}</span>`).join("");
   const mp=(arr,col)=>{const q=[];(arr||[]).forEach((a,i)=>{if(a!=null)q.push(xs[i].toFixed(1)+","+Y(a).toFixed(1))});return q.length>1?`<polyline fill="none" stroke="${col}" stroke-width="1.3" points="${q.join(" ")}"/>`:""};
   const maS=ma?`<clipPath id="stkclip"><rect x="${PL}" y="${PT}" width="${W-PL-PR}" height="${H-PT-PB}"/></clipPath><g clip-path="url(#stkclip)" pointer-events="none">${mp(ma.a,"#14b8a6")}${mp(ma.b,"#ec4899")}</g>`:"";
@@ -1082,24 +1082,25 @@ function bpAll(){if(BPS)return BPS;try{BPS=JSON.parse(localStorage.getItem("bp_v
 function bpSaveAll(){try{localStorage.setItem("bp_v1",JSON.stringify(BPS))}catch(e){BPMSG="저장하지 못했습니다(브라우저 저장소가 막혀 있음)"}}
 function bpGet(sym){
   const A=bpAll();
-  if(!A[sym])A[sym]={b:BP_DEF[sym]?JSON.parse(JSON.stringify(BP_DEF[sym])):[],dv:5,ed:"h",bud:null,f:[],sp:[]};
+  if(!A[sym])A[sym]={b:BP_DEF[sym]?JSON.parse(JSON.stringify(BP_DEF[sym])):[],dv:5,ed:"h",bud:null,f:[],sp:[],sb:[],ss:[]};
   const B=A[sym];B.b=Array.isArray(B.b)?B.b:[];B.f=Array.isArray(B.f)?B.f:[];B.dv=+B.dv>0?+B.dv:5;B.ed=B.ed==="l"?"l":"h";B.sp=(Array.isArray(B.sp)?B.sp:[]).filter(v=>+v>0).map(Number).sort((a,b)=>b-a);
+  B.sb=Array.isArray(B.sb)?B.sb:[];B.sb.sort((a,b)=>bpHi(b)-bpHi(a)||bpLo(b)-bpLo(a));B.ss=(Array.isArray(B.ss)?B.ss:[]).filter(v=>+v>0).map(Number).sort((a,b)=>a-b);
   return B;
 }
 const bpN=v=>{v=String(v==null?"":v).replace(/[,$\s]/g,"");if(v==="")return null;const n=+v;return isFinite(n)&&n>=0?n:undefined};
 const bpHi=x=>x.h==null?Infinity:x.h,bpLo=x=>x.l==null?0:x.l;
 const bpDaily=(B,x)=>x.d!=null?x.d:(x.w||0)/B.dv;
-function bpIn(B,x,p){   // 경계 가격: "위 구간 포함"이면 아래 경계는 자기 구간, 위 경계는 윗 구간 소속(맨 위 구간의 위 경계는 자기 구간)
-  const h=bpHi(x),l=bpLo(x);
-  if(B.ed==="h"){if(p<l)return false;if(p<h)return true;return p===h&&!B.b.some(y=>y!==x&&bpLo(y)===h)}
-  if(p>h)return false;if(p>l)return true;return l>0&&p===l&&!B.b.some(y=>y!==x&&bpHi(y)===l);
+function bpIn(B,x,p,L){   // 경계 가격: "위 구간 포함"이면 아래 경계는 자기 구간, 위 경계는 윗 구간 소속(맨 위 구간의 위 경계는 자기 구간). L: 구간 목록(기본은 매수 구간)
+  L=L||B.b;const h=bpHi(x),l=bpLo(x);
+  if(B.ed==="h"){if(p<l)return false;if(p<h)return true;return p===h&&!L.some(y=>y!==x&&bpLo(y)===h)}
+  if(p>h)return false;if(p>l)return true;return l>0&&p===l&&!L.some(y=>y!==x&&bpHi(y)===l);
 }
 const bpRep=x=>x.r>0?x.r:(x.h!=null&&x.l!=null?(x.h+x.l)/2:(x.l==null?(x.h||0)*0.92:x.l*1.08));
 const bpToday=()=>new Date(Date.now()+9*3600e3).toISOString().slice(0,10);
 function bpWeek0(ds){const d=new Date(ds+"T00:00:00Z");d.setUTCDate(d.getUTCDate()-((d.getUTCDay()+6)%7));return d.toISOString().slice(0,10)}
 function bpSort(B){B.b.sort((a,b)=>bpHi(b)-bpHi(a)||bpLo(b)-bpLo(a))}
 function bpSym(){return curSym}
-function bpDraw(){const b=$("bp-box"),S=STK&&STK.stocks&&STK.stocks[curSym];if(b&&S&&S.px)b.innerHTML=bpSafe(S,(S.info||{}).cur)}
+function bpDraw(){const b=$("bp-box"),S=STK&&STK.stocks&&STK.stocks[curSym];if(b&&S&&S.px)b.innerHTML=bpSafe(S,(S.info||{}).cur);if(typeof slDraw==="function")slDraw()}
 function bpSafe(S,cur){try{return bpHtml(S,cur)}catch(e){return `<h2 style="margin:0">구간 매수 규칙</h2><div class="sub">표시 중 오류가 났습니다: ${esc(e.message)}</div>`}}
 function bpBand(i,f,v){
   const B=bpGet(bpSym()),x=B.b[i];if(!x)return;const n=bpN(v);
@@ -1131,12 +1132,13 @@ function bpOpt(f,v){
 function bpFillAdd(){
   const B=bpGet(bpSym()),d=($("bp-fd")||{}).value,p=bpN(($("bp-fp")||{}).value),s=bpN(($("bp-fs")||{}).value);
   if(!d||!(p>0)||!(s>0)){BPMSG="날짜·체결가·수량을 모두 입력하세요";bpDraw();return}
-  B.f.push({d,p,s});B.f.sort((a,b)=>a.d<b.d?1:a.d>b.d?-1:0);BPMSG="";bpSaveAll();bpAfterFills();
+  B.f.push(($("bp-ft")||{}).value==="s"?{d,p,s,t:"s"}:{d,p,s});B.f.sort((a,b)=>a.d<b.d?1:a.d>b.d?-1:0);BPMSG="";bpSaveAll();bpAfterFills();
 }
 function bpFillDel(i){const B=bpGet(bpSym());B.f.splice(i,1);bpSaveAll();bpAfterFills()}
 function bpFillEdit(i,f,v){
   const B=bpGet(bpSym()),x=B.f[i];if(!x)return;
-  if(f==="d"){if(/^\d{4}-\d{2}-\d{2}$/.test(v))x.d=v}
+  if(f==="t"){if(v==="s")x.t="s";else delete x.t}
+  else if(f==="d"){if(/^\d{4}-\d{2}-\d{2}$/.test(v))x.d=v}
   else{const n=bpN(v);if(n>0)x[f]=n}
   B.f.sort((a,b)=>a.d<b.d?1:a.d>b.d?-1:0);bpSaveAll();bpAfterFills();
 }
@@ -1148,10 +1150,9 @@ function bpQuick(){
   B.f.push({d:today,p:Math.round(P*100)/100,s:sh});B.f.sort((a,b)=>a.d<b.d?1:a.d>b.d?-1:0);
   BPMSG=`기록했습니다: ${sh}주 @ ${P.toFixed(2)} (${S.asof||""} 기준 가격). 실제 체결가·수량이 다르면 아래 목록에서 바로 고치세요.`;bpSaveAll();bpAfterFills();
 }
-function bpFillsFor(sym){   // 가격 차트용: 체결 기록과 평균 단가
-  const B=bpAll()[sym];if(!B||!Array.isArray(B.f))return null;
-  const l=B.f.filter(f=>f&&f.d&&+f.p>0&&+f.s>0).map(f=>({d:f.d,p:+f.p,s:+f.s}));if(!l.length)return null;
-  const q=l.reduce((a,f)=>a+f.s,0),c=l.reduce((a,f)=>a+f.p*f.s,0);return {list:l,avg:c/q,qty:q};
+function bpFillsFor(sym){   // 가격 차트용: 보유 수량의 평균 단가(이동평균법). 보유가 없으면 선을 그리지 않음
+  const B=bpAll()[sym];if(!B||!Array.isArray(B.f))return null;const pos=bpPos(B.f);
+  return pos.qty>0?{list:[],avg:pos.avg,qty:pos.qty}:null;
 }
 function bpSpAdd(v){
   const B=bpGet(bpSym()),n=v!=null?+v:bpN(($("bp-sp")||{}).value);
@@ -1164,7 +1165,7 @@ function bpSpEdit(i,v){
 }
 function bpSpDel(i){const B=bpGet(bpSym());B.sp.splice(i,1);bpSaveAll();bpDraw()}
 function bpExport(){
-  const A=bpAll(),o={};Object.keys(A).forEach(k=>{const B=A[k];if(B.b.length||B.f.length||B.bud)o[k]=B});
+  const A=bpAll(),o={};Object.keys(A).forEach(k=>{const B=A[k];if(B.b.length||B.f.length||B.bud||(B.sb&&B.sb.length))o[k]=B});
   const blob=new Blob([JSON.stringify({v:1,plans:o},null,1)],{type:"application/json"}),a=document.createElement("a");
   a.href=URL.createObjectURL(blob);a.download="buy-plan-backup.json";document.body.appendChild(a);a.click();a.remove();
   setTimeout(()=>URL.revokeObjectURL(a.href),3000);try{localStorage.setItem("bp_bk",String(Date.now()))}catch(e){}BPMSG="내려받았습니다(buy-plan-backup.json). 가격과 금액이 들어 있으니 공개 저장소에는 올리지 마세요.";bpDraw();
@@ -1174,7 +1175,7 @@ function bpImport(inp){
   r.onload=()=>{
     try{
       const j=JSON.parse(r.result),pl=j.plans||j,A=bpAll();let n=0;
-      Object.keys(pl).forEach(k=>{const B=pl[k];if(B&&Array.isArray(B.b)){A[k]={b:B.b,dv:+B.dv>0?+B.dv:5,ed:B.ed==="l"?"l":"h",bud:+B.bud>0?+B.bud:null,f:Array.isArray(B.f)?B.f:[],sp:Array.isArray(B.sp)?B.sp:[]};n++}});
+      Object.keys(pl).forEach(k=>{const B=pl[k];if(B&&Array.isArray(B.b)){A[k]={b:B.b,dv:+B.dv>0?+B.dv:5,ed:B.ed==="l"?"l":"h",bud:+B.bud>0?+B.bud:null,f:Array.isArray(B.f)?B.f:[],sp:Array.isArray(B.sp)?B.sp:[],sb:Array.isArray(B.sb)?B.sb:[],ss:Array.isArray(B.ss)?B.ss:[]};n++}});
       bpSaveAll();try{localStorage.setItem("bp_bk",String(Date.now()))}catch(e){}BPMSG=n+"개 종목의 계획을 불러왔습니다";
     }catch(e){BPMSG="파일을 읽지 못했습니다"}
     bpAfterFills();
@@ -1183,13 +1184,13 @@ function bpImport(inp){
 }
 function bpHtml(S,cur){
   const sym=S.sym,B=bpGet(sym),V=S.px.v,P=V[V.length-1],sy=(!cur||cur==="USD")?"$":cur+" ";
-  const M=n=>sy+Math.round(n).toLocaleString("en-US"),Pf=n=>sy+Number(n).toFixed(2),pc=(a,b)=>(a/b-1)*100,sg=n=>(n>=0?"+":"")+n.toFixed(1)+"%";
+  const M=n=>sy+Math.round(n).toLocaleString("en-US"),Pf=n=>sy+Number(n).toFixed(2),pc=(a,b)=>(a/b-1)*100,sg=n=>(n>=0?"+":"")+n.toFixed(1)+"%",Q=n=>(Math.round(n*100)/100).toLocaleString("en-US");
   const ac=C("--ac"),mut=C("--mut"),up=C("--up"),dn=C("--dn"),OR="#e08a2b";
   const IN=w=>`style="width:${w}px;padding:4px 6px;border:1px solid var(--bd);border-radius:8px;background:transparent;color:var(--tx);font:inherit;font-size:13px;text-align:right"`;
   const val=v=>v==null?"":v;
   const today=bpToday(),wk0=bpWeek0(today),wk1=(()=>{const d=new Date(wk0+"T00:00:00Z");d.setUTCDate(d.getUTCDate()+6);return d.toISOString().slice(0,10)})();
-  const fToday=B.f.filter(f=>f.d===today).reduce((a,f)=>a+f.p*f.s,0),fWeek=B.f.filter(f=>f.d>=wk0&&f.d<=wk1).reduce((a,f)=>a+f.p*f.s,0);
-  const spent=B.f.reduce((a,f)=>a+f.p*f.s,0),qty=B.f.reduce((a,f)=>a+f.s,0),avg=qty?spent/qty:0;
+  const fToday=B.f.filter(f=>f.t!=="s"&&f.d===today).reduce((a,f)=>a+f.p*f.s,0),fWeek=B.f.filter(f=>f.t!=="s"&&f.d>=wk0&&f.d<=wk1).reduce((a,f)=>a+f.p*f.s,0);
+  const pos=bpPos(B.f),spent=pos.buy,qty=pos.qty,avg=pos.avg;   // spent=누적 매수액(예산 소진 기준), qty=보유 수량, avg=보유분 평균 단가
   const lab=x=>(x.h==null?"제한 없음":Pf(x.h))+" ~ "+(x.l==null?"아래":Pf(x.l));
   const k=B.b.findIndex(x=>bpIn(B,x,P)),ab=k>=0?B.b[k]:null;
 
@@ -1255,15 +1256,16 @@ function bpHtml(S,cur){
   const bud=B.bud>0?B.bud:0,pct=bud?spent/bud*100:0,bar=bud?`<div style="margin:12px 0 4px"><div style="display:flex;justify-content:space-between;font-size:13px"><span>총 예산 소진율 <b>${pct.toFixed(1)}%</b></span><span class="sub" style="margin:0">${M(spent)} / ${M(bud)} · 남은 ${M(Math.max(0,bud-spent))}</span></div>
     <div style="height:10px;border-radius:99px;background:var(--bd);overflow:hidden;margin-top:4px"><div style="height:100%;width:${Math.min(100,pct)}%;background:${pct>=100?up:pct>=80?OR:ac}"></div></div>
     ${ab&&bpDaily(B,ab)>0?`<div class="sub" style="margin:4px 0 0">지금 구간 하루 금액(${M(bpDaily(B,ab))})으로 계속 사면 남은 예산으로 약 <b>${(Math.max(0,bud-spent)/bpDaily(B,ab)).toFixed(1)}</b>거래일 · 약 ${Math.floor(Math.max(0,bud-spent)/P).toLocaleString("en-US")}주(현재가 기준)</div>`:""}</div>`:`<div class="sub" style="margin:12px 0 0">총 예산을 입력하면 소진율이 표시됩니다.</div>`;
-  const fr=B.f.slice(0,30).map((f,i)=>`<tr><td style="text-align:left"><input type="date" value="${esc(f.d)}" ${IN(128).replace("text-align:right","text-align:left")} onchange="bpFillEdit(${i},'d',this.value)"></td><td><input type="number" min="0" step="any" ${IN(84)} value="${f.p}" onchange="bpFillEdit(${i},'p',this.value)"></td><td><input type="number" min="0" step="any" ${IN(84)} value="${f.s}" onchange="bpFillEdit(${i},'s',this.value)"></td><td>${M(f.p*f.s)}</td><td><button class="bpx" title="삭제" onclick="bpFillDel(${i})">✕</button></td></tr>`).join("");
+  const sel=(i,t)=>`<select onchange="bpFillEdit(${i},'t',this.value)" style="padding:4px 6px;border:1px solid var(--bd);border-radius:8px;background:transparent;color:${t==="s"?dn:up};font:inherit;font-size:13px"><option value="b" ${t!=="s"?"selected":""}>매수</option><option value="s" ${t==="s"?"selected":""}>매도</option></select>`;
+  const fr=B.f.slice(0,30).map((f,i)=>`<tr><td style="text-align:left"><input type="date" value="${esc(f.d)}" ${IN(128).replace("text-align:right","text-align:left")} onchange="bpFillEdit(${i},'d',this.value)"></td><td>${sel(i,f.t)}</td><td><input type="number" min="0" step="any" ${IN(84)} value="${f.p}" onchange="bpFillEdit(${i},'p',this.value)"></td><td><input type="number" min="0" step="any" ${IN(84)} value="${f.s}" onchange="bpFillEdit(${i},'s',this.value)"></td><td>${M(f.p*f.s)}</td><td><button class="bpx" title="삭제" onclick="bpFillDel(${i})">✕</button></td></tr>`).join("");
   const pl=qty?(P/avg-1)*100:0;
   const fills=`<h3 style="margin:16px 0 6px;font-size:14px">체결 기록 <span class="sub" style="margin:0">(직접 입력 · 이 브라우저에만 저장)</span></h3>
-    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><input id="bp-fd" type="date" value="${today}" ${IN(132).replace("text-align:right","text-align:left")}>
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><input id="bp-fd" type="date" value="${today}" ${IN(132).replace("text-align:right","text-align:left")}><select id="bp-ft" style="padding:4px 6px;border:1px solid var(--bd);border-radius:8px;background:transparent;color:var(--tx);font:inherit;font-size:13px"><option value="b">매수</option><option value="s">매도</option></select>
     <label class="sub" style="margin:0">체결가 ${sy}<input id="bp-fp" type="number" min="0" step="any" ${IN(80)}></label>
     <label class="sub" style="margin:0">수량 <input id="bp-fs" type="number" min="0" step="any" ${IN(80)}></label><button class="bpb" onclick="bpFillAdd()">기록 추가</button></div>
-    ${qty?`<div class="sub" style="margin:8px 0 0">누적 <b style="color:var(--tx)">${qty.toLocaleString("en-US")}주</b> · 투입 <b style="color:var(--tx)">${M(spent)}</b> · 평균 단가 <b style="color:var(--tx)">${Pf(avg)}</b> · 현재가 대비 <b style="color:${pl>=0?up:dn}">${sg(pl)}</b> (평가 ${M(qty*P)})</div>`:""}
+    ${pos.buy>0?`<div class="sub" style="margin:8px 0 0">${qty>0?`보유 <b style="color:var(--tx)">${Q(qty)}주</b> · 평균 단가 <b style="color:var(--tx)">${Pf(avg)}</b> · 현재가 대비 <b style="color:${pl>=0?up:dn}">${sg(pl)}</b> (평가 ${M(qty*P)}) · `:"보유 수량 없음 · "}누적 매수 <b style="color:var(--tx)">${M(spent)}</b>${pos.sell?` · 누적 매도 <b style="color:var(--tx)">${M(pos.sell)}</b> · 실현 손익 <b style="color:${pos.real>=0?up:dn}">${pos.real>=0?"+":"-"}${M(Math.abs(pos.real))}</b>`:""}${pos.over?` <span style="color:${OR}">⚠ 보유 수량보다 많은 매도 ${Q(pos.over)}주는 계산에서 제외했습니다</span>`:""}</div>`:""}
     ${bar}
-    ${fr?`<div style="overflow-x:auto;margin-top:6px"><table class="bpt"><thead><tr><th style="text-align:left">날짜</th><th>체결가</th><th>수량</th><th>금액</th><th></th></tr></thead><tbody>${fr}</tbody></table></div>${B.f.length>30?`<div class="sub" style="margin:4px 0 0">최근 30건만 표시(전체 ${B.f.length}건은 저장되어 있음)</div>`:""}`:""}`;
+    ${fr?`<div style="overflow-x:auto;margin-top:6px"><table class="bpt"><thead><tr><th style="text-align:left">날짜</th><th>구분</th><th>체결가</th><th>수량</th><th>금액</th><th></th></tr></thead><tbody>${fr}</tbody></table></div>${B.f.length>30?`<div class="sub" style="margin:4px 0 0">최근 30건만 표시(전체 ${B.f.length}건은 저장되어 있음)</div>`:""}`:""}`;
 
   /* 6) 가정 가격별 예산 소진 계산 (가격은 사용자가 직접 정함) */
   const rem0=bud?Math.max(0,bud-spent):0;
@@ -1272,7 +1274,7 @@ function bpHtml(S,cur){
     const x=B.b.find(y=>bpIn(B,y,X));let cells;
     if(!x)cells=`<td colspan="8" style="text-align:left" class="sub">구간 밖 — 이 가격에서는 매수하지 않습니다</td>`;
     else if(!bud)cells=`<td>${lab(x)}</td><td>${M(bpDaily(B,x))}</td><td colspan="6" class="sub" style="text-align:left">총 예산을 입력하면 계산됩니다</td>`;
-    else{const dly=bpDaily(B,x),days=dly>0?rem0/dly:0,add=rem0/X,qt=qty+add,av=qt?(spent+rem0)/qt:0,pl=av?(X/av-1)*100:0;
+    else{const dly=bpDaily(B,x),days=dly>0?rem0/dly:0,add=rem0/X,qt=qty+add,av=qt?(pos.cost+rem0)/qt:0,pl=av?(X/av-1)*100:0;
       cells=`<td>${lab(x)}</td><td>${M(dly)}</td><td>${rem0?days.toFixed(1)+"거래일 ("+(days/B.dv).toFixed(1)+"주간)":"예산 소진됨"}</td><td>${rem0&&dly>0?bdate(days):"-"}</td><td>${Math.round(add).toLocaleString("en-US")}주</td><td>${Math.round(qt).toLocaleString("en-US")}주</td><td>${Pf(av)}</td><td style="color:${pl>=0?up:dn}">${sg(pl)}</td>`}
     return `<tr><td><input type="number" min="0" step="any" ${IN(84)} value="${X}" onchange="bpSpEdit(${i},this.value)"></td>${cells}<td><button class="bpx" title="삭제" onclick="bpSpDel(${i})">✕</button></td></tr>`}).join("");
   const sim=`<h3 style="margin:16px 0 6px;font-size:14px">가정 가격별 예산 소진 계산 <span class="sub" style="margin:0">(가격은 직접 정합니다)</span></h3>
@@ -1281,13 +1283,161 @@ function bpHtml(S,cur){
     ${spRows?`<div style="overflow-x:auto;margin-top:6px"><table class="bpt"><thead><tr><th>가정 가격</th><th>적용 구간</th><th>하루 매수</th><th>소진까지</th><th>소진 예정일</th><th>추가 수량</th><th>최종 수량</th><th>평균 단가</th><th>그 가격 손익</th><th></th></tr></thead><tbody>${spRows}</tbody></table></div>
     <div class="sub" style="margin:6px 0 0">그 가격이 계속된다고 가정한 대략적인 계산입니다(주말만 제외, 휴장일 미반영). 최종 수량·평균 단가에는 위 체결 기록이 포함됩니다.</div>`:""}`;
   let bk=0;try{bk=+localStorage.getItem("bp_bk")||0}catch(e){}
-  const hasData=Object.values(bpAll()).some(b=>b&&((b.b&&b.b.length)||(b.f&&b.f.length)||b.bud)),bdays=bk?Math.floor((Date.now()-bk)/864e5):null;
+  const hasData=Object.values(bpAll()).some(b=>b&&((b.b&&b.b.length)||(b.sb&&b.sb.length)||(b.f&&b.f.length)||b.bud)),bdays=bk?Math.floor((Date.now()-bk)/864e5):null;
   const bkNote=!hasData?"":(bk?(bdays>=7?`<span style="color:${OR}">⚠ 마지막 백업이 ${bdays}일 전입니다. 내보내기로 새로 백업해 두세요.</span>`:`마지막 백업: ${bdays?bdays+"일 전":"오늘"}`):`<span style="color:${OR}">⚠ 아직 백업한 적이 없습니다. 브라우저 데이터를 지우면 사라지므로 내보내기로 백업해 두세요.</span>`);
   const tools=`<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:14px;padding-top:10px;border-top:1px solid var(--bd)"><button class="bpb" onclick="bpExport()">내보내기(백업)</button>
     <label class="bpb" style="cursor:pointer">불러오기<input type="file" accept="application/json,.json" style="display:none" onchange="bpImport(this)"></label>
     <span class="sub" style="margin:0">${BPMSG?esc(BPMSG):"모든 종목의 규칙·체결 기록이 이 브라우저에만 저장됩니다. 서버나 GitHub로 전송되지 않습니다."}</span></div>${bkNote?`<div class="sub" style="margin:6px 0 0">${bkNote}</div>`:""}`;
   return `<div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap"><h2 style="margin:0">구간 매수 규칙 <span class="sub" style="margin:0">${esc(sym)} · 현재가가 속한 구간에 따라 하루 매수액이 정해집니다</span></h2></div>
     <div style="margin-top:10px">${order}</div>${map}<div style="margin-top:14px">${edit}</div>${scen}${sim}${fills}${tools}`;
+}
+
+/* ===== 구간 매도 규칙 (체결 기록 f에서 t==="s"가 매도, 나머지는 매수 · 이 브라우저에만 저장) ===== */
+let SLMSG="";
+function bpWeek1(w0){const d=new Date(w0+"T00:00:00Z");d.setUTCDate(d.getUTCDate()+6);return d.toISOString().slice(0,10)}
+function bpBD(today,n){let d=new Date(today+"T00:00:00Z"),c=Math.max(1,Math.ceil(n));for(let g=0;g<4000;g++){const w=d.getUTCDay();if(w!==0&&w!==6){c--;if(c<=0)break}d.setUTCDate(d.getUTCDate()+1)}return d.toISOString().slice(0,10)}
+function bpPos(F){   // 이동평균법: 팔아도 남은 수량의 평단은 그대로, 판 가격-평단은 실현 손익
+  const a=(F||[]).filter(f=>f&&+f.p>0&&+f.s>0).slice().sort((x,y)=>x.d<y.d?-1:x.d>y.d?1:((x.t==="s")-(y.t==="s")));
+  let q=0,c=0,real=0,buy=0,sell=0,over=0;
+  a.forEach(f=>{const p=+f.p,s=+f.s;
+    if(f.t==="s"){const sold=Math.min(s,q);if(sold<s)over+=s-sold;const av=q?c/q:0;real+=(p-av)*sold;c-=av*sold;q-=sold;sell+=p*sold}
+    else{q+=s;c+=p*s;buy+=p*s}});
+  if(q<1e-9){q=0;c=0}
+  return {qty:q,cost:c,avg:q?c/q:0,real,buy,sell,over};
+}
+function slDraw(){const b=$("sl-box"),S=STK&&STK.stocks&&STK.stocks[curSym];if(b&&S&&S.px)b.innerHTML=slSafe(S,(S.info||{}).cur)}
+function slSafe(S,cur){try{return slHtml(S,cur)}catch(e){return `<h2 style="margin:0">구간 매도 규칙</h2><div class="sub">표시 중 오류가 났습니다: ${esc(e.message)}</div>`}}
+function slBand(i,f,v){
+  const B=bpGet(bpSym()),x=B.sb[i];if(!x)return;const n=bpN(v);
+  if(n===undefined){slDraw();return}
+  if(f==="w"){x.w=n==null?0:n;delete x.d}
+  else if(f==="d"){if(n==null)delete x.d;else x.d=n}
+  else if(f==="n"){x.n=n==null?1:n}
+  else if(f==="r"){if(n==null)delete x.r;else x.r=n}
+  else{x[f]=n===0&&f==="l"?null:n}
+  B.sb.sort((a,b)=>bpHi(b)-bpHi(a)||bpLo(b)-bpLo(a));bpSaveAll();slDraw();
+}
+function slAdd(){
+  const sym=bpSym(),B=bpGet(sym),S=STK.stocks[sym],P=S.px.v[S.px.v.length-1],pos=bpPos(B.f),top=B.sb[0];   // sb는 위 가격 순으로 정렬되어 있음
+  if(top){
+    if(top.h!=null)B.sb.push({h:null,l:top.h,w:top.w});
+    else if(top.l>0){const nl=Math.round(top.l*1.2*100)/100;top.h=nl;B.sb.push({h:null,l:nl,w:top.w})}   // 맨 위 구간이 열려 있으면 그 위에 새 구간을 이어 붙임
+    else B.sb.push({h:null,l:null,w:top.w});
+  }else{const base=Math.max(pos.avg||0,P);B.sb.push({h:Math.round(base*1.4*100)/100,l:Math.round(base*1.2*100)/100,w:1000})}
+  B.sb.sort((a,b)=>bpHi(b)-bpHi(a)||bpLo(b)-bpLo(a));bpSaveAll();slDraw();
+}
+function slDel(i){const B=bpGet(bpSym());B.sb.splice(i,1);bpSaveAll();slDraw()}
+function slSpAdd(v){
+  const B=bpGet(bpSym()),n=v!=null?+v:bpN(($("sl-sp")||{}).value);
+  if(!(n>0)){SLMSG="가정 가격을 입력하세요";slDraw();return}
+  if(!B.ss.includes(n))B.ss.push(n);SLMSG="";bpSaveAll();slDraw();
+}
+function slSpEdit(i,v){const B=bpGet(bpSym()),n=bpN(v);if(n===undefined){slDraw();return}if(!n)B.ss.splice(i,1);else B.ss[i]=n;bpSaveAll();slDraw()}
+function slSpDel(i){const B=bpGet(bpSym());B.ss.splice(i,1);bpSaveAll();slDraw()}
+function slQuick(){
+  const sym=bpSym(),S=STK.stocks[sym],B=bpGet(sym),P=S.px.v[S.px.v.length-1],x=B.sb.find(y=>bpIn(B,y,P,B.sb)),pos=bpPos(B.f);
+  if(!x||pos.qty<=0)return;
+  const today=bpToday(),done=B.f.filter(f=>f.t==="s"&&f.d===today).reduce((a,f)=>a+f.p*f.s,0),sh=Math.min(Math.floor(Math.max(0,bpDaily(B,x)-done)/P),pos.qty);
+  if(!(sh>0)){SLMSG="오늘 남은 매도가 1주 미만이거나 보유 수량이 없습니다";slDraw();return}
+  B.f.push({d:today,p:Math.round(P*100)/100,s:sh,t:"s"});B.f.sort((a,b)=>a.d<b.d?1:a.d>b.d?-1:0);
+  SLMSG=`기록했습니다: ${sh}주 매도 @ ${P.toFixed(2)} (${S.asof||""} 기준 가격). 실제 체결과 다르면 위 매수 카드의 체결 기록에서 고치세요.`;bpSaveAll();bpAfterFills();
+}
+function slHtml(S,cur){
+  const sym=S.sym,B=bpGet(sym),V=S.px.v,P=V[V.length-1],sy=(!cur||cur==="USD")?"$":cur+" ",L=B.sb;
+  const M=n=>sy+Math.round(n).toLocaleString("en-US"),Pf=n=>sy+Number(n).toFixed(2),pc=(a,b)=>(a/b-1)*100,sg=n=>(n>=0?"+":"")+n.toFixed(1)+"%",Q=n=>(Math.round(n*100)/100).toLocaleString("en-US");
+  const ac=C("--ac"),mut=C("--mut"),up=C("--up"),dn=C("--dn"),OR="#e08a2b";
+  const IN=w=>`style="width:${w}px;padding:4px 6px;border:1px solid var(--bd);border-radius:8px;background:transparent;color:var(--tx);font:inherit;font-size:13px;text-align:right"`;
+  const val=v=>v==null?"":v;
+  const today=bpToday(),wk0=bpWeek0(today),wk1=bpWeek1(wk0),pos=bpPos(B.f),qty=pos.qty,avg=pos.avg;
+  const sf=B.f.filter(f=>f.t==="s"),sToday=sf.filter(f=>f.d===today).reduce((a,f)=>a+f.p*f.s,0),sWeek=sf.filter(f=>f.d>=wk0&&f.d<=wk1).reduce((a,f)=>a+f.p*f.s,0);
+  const lab=x=>(x.l==null?"아래 제한 없음":Pf(x.l))+" ~ "+(x.h==null?"위 제한 없음":Pf(x.h));
+  const k=L.findIndex(x=>bpIn(B,x,P,L)),ab=k>=0?L[k]:null;
+  const hold=qty>0?`<div class="sub" style="margin:8px 0 0">보유 <b style="color:var(--tx)">${Q(qty)}주</b> · 평단 <b style="color:var(--tx)">${Pf(avg)}</b> · 현재가는 평단 대비 <b style="color:${P>=avg?up:dn}">${sg(pc(P,avg))}</b>${pos.real?` · 누적 실현 손익 <b style="color:${pos.real>=0?up:dn}">${pos.real>=0?"+":"-"}${M(Math.abs(pos.real))}</b>`:""}</div>`:"";
+
+  /* 1) 오늘의 매도 주문표 */
+  let order;
+  if(!L.length)order=`<div class="sub" style="margin:0">아직 규칙이 없습니다. 아래 <b>구간 추가</b>로 가격 구간과 주간 매도 금액을 입력하세요.</div>${hold}`;
+  else if(qty<=0)order=`<div style="font-size:18px;font-weight:700">보유 수량이 없어 매도할 수 없음</div><div class="sub" style="margin:4px 0 0">위 매수 카드의 체결 기록에 매수 내역이 들어가면 보유 수량이 계산됩니다.</div>`;
+  else if(ab){
+    const dly=bpDaily(B,ab),rem=Math.max(0,dly-sToday),shDay=Math.min(Math.floor(dly/P),qty),shRem=Math.min(Math.floor(rem/P),qty),near=[];
+    if(ab.h!=null)near.push(`다음(더 비싼) 구간 ${Pf(ab.h)}까지 <b>${sg(pc(ab.h,P))}</b>`);
+    if(ab.l>0)near.push(`이 구간 아래로 내려가는 ${Pf(ab.l)}까지 <b>${sg(pc(ab.l,P))}</b>`);
+    order=`<div style="display:flex;gap:18px;align-items:flex-end;flex-wrap:wrap"><div><div class="sub" style="margin:0">오늘 매도</div><div style="font-size:26px;font-weight:700;line-height:1.2">${M(dly)} <span style="font-size:16px;font-weight:600">→ 약 ${Q(shDay)}주${shDay<Math.floor(dly/P)?" (보유 수량 한도)":""}</span></div></div>
+      <div class="sub" style="margin:0">현재가 <b style="color:var(--tx)">${Pf(P)}</b> · ${esc(S.asof||"")} 기준(마지막 갱신)<br>적용 구간 <b style="color:var(--tx)">${lab(ab)}</b> · 주간 ${M(ab.w)}</div></div>
+      <div class="sub" style="margin:8px 0 0">${near.join(" · ")}</div>${hold}
+      <div class="sub" style="margin:4px 0 0">오늘 매도 체결 ${sToday?M(sToday)+" → 남은 주문 "+M(rem)+" (약 "+Q(shRem)+"주)":"기록 없음"} · 이번 주(현재 구간 한도 ${M(ab.w)}) 사용 ${M(sWeek)} (${ab.w?(sWeek/ab.w*100).toFixed(0):0}%)</div>
+      ${shRem>0?`<div style="margin-top:8px"><button class="bpb" onclick="slQuick()">✔ 오늘 남은 매도를 체결로 기록 (${Q(shRem)}주 @ ${Pf(P)})</button></div>`:""}`;
+  }else{
+    const lo=L[L.length-1],hi=L[0];let why;
+    if(lo.l>0&&P<lo.l)why=`현재가 ${Pf(P)}는 가장 낮은 매도 구간(${Pf(lo.l)}) 아래입니다. <b>${sg(pc(lo.l,P))}</b> 오르면 매도를 시작합니다.`;
+    else if(hi.h!=null&&P>hi.h)why=`현재가 ${Pf(P)}는 가장 높은 구간(${Pf(hi.h)}) 위입니다. 구간을 추가하거나 위 경계를 확인하세요.`;
+    else why=`현재가 ${Pf(P)}가 어느 구간에도 속하지 않습니다(구간 사이가 비어 있음).`;
+    order=`<div style="font-size:18px;font-weight:700">오늘은 매도하지 않음</div><div class="sub" style="margin:4px 0 0">${why}</div>${hold}<div class="sub" style="margin:4px 0 0">현재가가 구간 안에 들어오면 이 자리에 <b>[오늘 남은 매도를 체결로 기록]</b> 버튼이 나타납니다.</div>`;
+  }
+  if(SLMSG)order+=`<div class="sub" style="margin:8px 0 0;color:${OR}">${esc(SLMSG)}</div>`;
+
+  /* 2) 구간 지도 */
+  let map="";
+  if(L.length){
+    const los=L.map(x=>x.l>0?x.l:(x.h||P)*0.8).concat([P]),his=L.map(x=>x.h==null?(x.l||P)*1.25:x.h).concat([P]);
+    if(avg>0){los.push(avg)}
+    const lo=Math.min(...los)*0.94,hi=Math.max(...his)*1.06,pos2=v=>Math.max(0,Math.min(100,(v-lo)/(hi-lo)*100)),mw=Math.max(...L.map(x=>x.w||0),1);
+    const segs=L.map((x,i)=>{const a=pos2(x.l>0?x.l:lo),b=pos2(x.h==null?hi:x.h),on=i===k;
+      return `<div style="position:absolute;left:${a}%;width:${Math.max(0,b-a)}%;top:0;bottom:0;background:color-mix(in srgb,${dn} ${18+62*(x.w||0)/mw}%,transparent);${on?`outline:2px solid ${dn};outline-offset:-2px;`:""}border-right:1px solid var(--bd);display:flex;align-items:center;justify-content:center;font-size:11px;overflow:hidden;white-space:nowrap">${b-a>18?M(x.w||0)+"/주":""}</div>`}).join("");
+    const ticks=[...new Set(L.flatMap(x=>[x.h,x.l]).filter(v=>v>0))].map(v=>`<div style="position:absolute;left:${pos2(v)}%;transform:translateX(-50%);font-size:11px;color:${mut};white-space:nowrap">${Pf(v)}</div>`).join("");
+    map=`<div style="position:relative;height:86px;margin:14px 6px 0"><div style="position:absolute;left:${pos2(P)}%;top:0;transform:translateX(-50%);font-size:11px;font-weight:700;white-space:nowrap">현재 ${Pf(P)}</div>
+      <div style="position:absolute;left:0;right:0;top:20px;height:30px;border:1px solid var(--bd);border-radius:6px;overflow:hidden">${segs}</div>
+      <div style="position:absolute;left:${pos2(P)}%;top:16px;height:38px;width:2px;background:${up};transform:translateX(-1px)"></div>
+      ${avg>0?`<div style="position:absolute;left:${pos2(avg)}%;top:20px;height:30px;border-left:2px dashed var(--tx);opacity:.7"></div><div style="position:absolute;left:${pos2(avg)}%;top:70px;transform:translateX(-50%);font-size:11px;font-weight:700;white-space:nowrap">평단 ${Pf(avg)}</div>`:""}
+      <div style="position:absolute;left:0;right:0;top:54px">${ticks}</div></div>`;
+  }
+
+  /* 3) 규칙 편집 */
+  const warn=(()=>{const m=[];for(let i=1;i<L.length;i++){const a=L[i-1],b=L[i];if(bpHi(b)>bpLo(a)+1e-9)m.push(`${lab(a)} 와 ${lab(b)} 구간이 겹칩니다`);else if(bpHi(b)<bpLo(a)-1e-9)m.push(`${Pf(bpHi(b))}~${Pf(bpLo(a))} 사이는 비어 있습니다`)}return m})();
+  const rel=x=>avg>0?`${x.l>0?sg(pc(x.l,avg)):"-"} ~ ${x.h!=null?sg(pc(x.h,avg)):"-"}`:"-";
+  const rows=L.map((x,i)=>`<tr class="${i===k?"on":""}"><td><input type="number" step="any" min="0" ${IN(78)} value="${val(x.h)}" placeholder="제한 없음" onchange="slBand(${i},'h',this.value)"></td>
+    <td><input type="number" step="any" min="0" ${IN(78)} value="${val(x.l)}" placeholder="아래" onchange="slBand(${i},'l',this.value)"></td>
+    <td><input type="number" step="any" min="0" ${IN(92)} value="${val(x.w)}" onchange="slBand(${i},'w',this.value)"></td>
+    <td><input type="number" step="any" min="0" ${IN(84)} value="${val(x.d)}" placeholder="${Math.round(bpDaily(B,{w:x.w}))}" onchange="slBand(${i},'d',this.value)"></td>
+    <td><input type="number" step="any" min="0" ${IN(78)} value="${val(x.r)}" placeholder="${bpRep(x).toFixed(2)}" onchange="slBand(${i},'r',this.value)"></td>
+    <td class="sub" style="margin:0">${rel(x)}</td>
+    <td><button class="bpx" title="이 구간 삭제" onclick="slDel(${i})">✕</button></td></tr>`).join("");
+  const edit=`<div style="overflow-x:auto"><table class="bpt"><thead><tr><th>구간 위(${sy})</th><th>구간 아래(${sy})</th><th>주간 매도 금액(${sy})</th><th>하루 금액(${sy})</th><th>계산용 가격</th><th>평단 대비</th><th></th></tr></thead><tbody>${rows||`<tr><td colspan="7" class="sub" style="text-align:left">구간이 없습니다</td></tr>`}</tbody></table></div>
+    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:8px"><button class="bpb" onclick="slAdd()">＋ 구간 추가</button>
+    <span class="sub" style="margin:0">하루 금액 = 주간 ÷ ${B.dv}거래일(매수 카드의 설정과 같음) · 경계 가격 처리도 매수 카드와 같습니다 · "평단 대비"는 구간 아래~위 경계가 내 평단보다 몇 % 높은지입니다</span></div>
+    ${warn.length?`<div class="sub" style="margin:8px 0 0;color:${OR}">⚠ ${warn.map(esc).join(" · ")}</div>`:""}`;
+
+  /* 4) 시나리오 (가격이 낮은 구간부터 오르면서 판다고 가정) */
+  let scen="";
+  if(L.length){
+    if(qty<=0)scen=`<div class="sub" style="margin:14px 0 0">보유 수량이 있으면 구간별 시나리오가 계산됩니다.</div>`;
+    else{
+      let rq=qty,tc=0,tq=0,tr=0;
+      const asc=L.slice().sort((a,b)=>bpLo(a)-bpLo(b)||bpHi(a)-bpHi(b));
+      const sc=asc.map(x=>{const n=x.n==null?1:x.n,r=bpRep(x),want=(x.w||0)*n,q=Math.min(rq,r>0?want/r:0),cash=q*r,re=(r-avg)*q;rq-=q;tc+=cash;tq+=q;tr+=re;
+        return `<tr class="${bpIn(B,x,P,L)?"on":""}"><td style="text-align:left">${lab(x)}</td><td><input type="number" min="0" step="any" ${IN(56)} value="${n}" onchange="slBand(${L.indexOf(x)},'n',this.value)"></td><td>${Pf(r)}</td><td>${Q(q)}주</td><td>${M(cash)}</td><td style="color:${re>=0?up:dn}">${re>=0?"+":"-"}${M(Math.abs(re))}</td></tr>`}).join("");
+      scen=`<h3 style="margin:16px 0 6px;font-size:14px">시나리오: 구간별로 몇 주간 판다면 <span class="sub" style="margin:0">(가격이 낮은 구간부터 차례로, 보유 수량 ${Q(qty)}주 한도)</span></h3><div style="overflow-x:auto"><table class="bpt"><thead><tr><th style="text-align:left">구간</th><th>기간(주간)</th><th>계산용 가격</th><th>매도 수량</th><th>회수 금액</th><th>실현 손익</th></tr></thead><tbody>${sc}
+        <tr style="font-weight:700;border-top:1px solid var(--bd)"><td style="text-align:left">합계</td><td></td><td></td><td>${Q(tq)}주</td><td>${M(tc)}</td><td style="color:${tr>=0?up:dn}">${tr>=0?"+":"-"}${M(Math.abs(tr))}</td></tr></tbody></table></div>
+        <div class="sub" style="margin:6px 0 0">남는 수량 <b>${Q(rq)}주</b>(평단 ${Pf(avg)} 그대로) · 세금·수수료 미반영 · 계산용 가격이 비어 있으면 구간 중간값(맨 위 구간은 아래 경계의 108%)을 씁니다</div>`;
+    }
+  }
+
+  /* 5) 가정 가격별 계산 (가격은 직접 정함) */
+  const spRows=B.ss.map((X,i)=>{
+    const x=L.find(y=>bpIn(B,y,X,L));let cells;
+    if(!x)cells=`<td colspan="6" style="text-align:left" class="sub">구간 밖 — 이 가격에서는 매도하지 않습니다</td>`;
+    else if(qty<=0)cells=`<td>${lab(x)}</td><td>${M(bpDaily(B,x))}</td><td colspan="4" class="sub" style="text-align:left">보유 수량이 없습니다</td>`;
+    else{const dly=bpDaily(B,x),val=qty*X,days=dly>0?val/dly:0,re=(X-avg)*qty;
+      cells=`<td>${lab(x)}</td><td>${M(dly)}</td><td>${days.toFixed(1)}거래일 (${(days/B.dv).toFixed(1)}주간)</td><td>${dly>0?bpBD(today,days):"-"}</td><td>${M(val)}</td><td style="color:${re>=0?up:dn}">${re>=0?"+":"-"}${M(Math.abs(re))} (${sg(pc(X,avg))})</td>`}
+    return `<tr><td><input type="number" min="0" step="any" ${IN(84)} value="${X}" onchange="slSpEdit(${i},this.value)"></td>${cells}<td><button class="bpx" title="삭제" onclick="slSpDel(${i})">✕</button></td></tr>`}).join("");
+  const sim=`<h3 style="margin:16px 0 6px;font-size:14px">가정 가격별 계산 <span class="sub" style="margin:0">(가격은 직접 정합니다)</span></h3>
+    <div class="sub" style="margin:0 0 6px">"주가가 이 가격에 머문다면" 보유 수량 전부를 하루 매도 금액으로 다 파는 데 걸리는 기간, 회수 금액, 실현 손익을 계산합니다.</div>
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><label class="sub" style="margin:0">가정 가격 ${sy}<input id="sl-sp" type="number" min="0" step="any" ${IN(84)}></label><button class="bpb" onclick="slSpAdd()">추가</button></div>
+    ${spRows?`<div style="overflow-x:auto;margin-top:6px"><table class="bpt"><thead><tr><th>가정 가격</th><th>적용 구간</th><th>하루 매도</th><th>전량 매도까지</th><th>예정일</th><th>회수 금액</th><th>실현 손익(평단 대비)</th><th></th></tr></thead><tbody>${spRows}</tbody></table></div>
+    <div class="sub" style="margin:6px 0 0">그 가격이 계속된다고 가정한 대략적인 계산입니다(주말만 제외, 휴장일 미반영, 세금·수수료 미반영).</div>`:""}`;
+
+  return `<div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap"><h2 style="margin:0">구간 매도 규칙 <span class="sub" style="margin:0">${esc(sym)} · 가격이 오를 때 구간별로 나눠 파는 계획 · 이 브라우저에만 저장</span></h2></div>
+    <div style="margin-top:10px">${order}</div>${map}<div style="margin-top:14px">${edit}</div>${scen}${sim}`;
 }
 
 function renderStock(){
@@ -1401,7 +1551,7 @@ function renderStock(){
   const w=(STK.meta&&STK.meta.warnings||[]).filter(x=>String(x).startsWith(curSym+":")||String(x).startsWith(curSym+" "));
   const techCard=techRel(S,tile,up,dn,ac,mut),msC=msCard(S,order,up,dn,ac,mut),cmpCard=compCard(order),finC=finCard(S,tile,cur),evC=evCard(S),scC=scCard(S),hiC=hiCard(S,cur,up,dn,ac,mut),volC=volCard(S,tile,up,dn,ac,mut),blC=blCard(S,up,dn,ac,mut);
   let top="";try{top=chgCard(order)+pfCard(order)}catch(e){top=""}
-  el.innerHTML=top+tabs+head+chart+techCard+volC+hiC+msC+evC+`<section class="card c12" id="dca-box">${dcaHtml(S,cur)}</section><section class="card c12" id="bp-box">${bpSafe(S,cur)}</section>`+scC+cmpCard+blC+finC+insCard+instCard
+  el.innerHTML=top+tabs+head+chart+techCard+volC+hiC+msC+evC+`<section class="card c12" id="dca-box">${dcaHtml(S,cur)}</section><section class="card c12" id="bp-box">${bpSafe(S,cur)}</section><section class="card c12" id="sl-box">${slSafe(S,cur)}</section>`+scC+cmpCard+blC+finC+insCard+instCard
     +`<section class="card c6"><h2>수익</h2><p class="sub">분기 매출·순이익·EPS</p>${earn}</section>`
     +`<div class="c6" style="display:flex;flex-direction:column;gap:14px;min-width:0"><section class="card"><h2>애널리스트 목표주가</h2><p class="sub">월가 평균 목표가와 현재가 비교</p>${an}</section>${riskCard}</div>`
     +newsCard+secCard+conCard
