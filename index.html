@@ -135,6 +135,14 @@ main#v-stock{align-items:start}
 .lst{font-size:13px}.lst div{padding:6px 0;border-bottom:1px solid var(--bd)}
 .scroll{overflow-x:auto}
 .lst a{color:var(--tx);text-decoration:none}.lst a:hover{text-decoration:underline}
+.chip{display:inline-block;padding:2px 10px;margin:3px 6px 3px 0;border:1px solid var(--bd);border-radius:99px;font-size:12.5px;color:var(--tx);text-decoration:none;cursor:pointer;white-space:nowrap;background:transparent}
+.chip:hover{border-color:var(--ac)}
+.chgrow{display:flex;flex-wrap:wrap;align-items:center;padding:3px 0;border-bottom:1px dashed var(--bd)}.chgrow:last-child{border-bottom:0}
+.stknav{position:sticky;top:var(--navh,66px);z-index:6;display:flex;gap:2px;overflow-x:auto;white-space:nowrap;padding:6px 10px!important;scrollbar-width:thin}
+.stknav .chip{margin:0 2px;border-color:transparent}.stknav .chip:hover{border-color:var(--ac)}
+[id^="a-"],#dca-box,#bp-box,#sl-box{scroll-margin-top:calc(var(--navh,66px) + 58px)}
+@keyframes flashk{0%{box-shadow:0 0 0 3px var(--ac)}100%{box-shadow:0 0 0 0 transparent}}
+.flash{animation:flashk 1.6s ease-out}
 .tg{display:inline-block;font-size:11px;border:1px solid var(--bd);border-radius:99px;padding:0 7px;margin-left:4px;color:var(--mut)}
 .tg.k{color:var(--ac);border-color:var(--ac)}.tg.r{color:var(--str);border-color:var(--str)}
 #sc-rd{font-size:13px;min-height:20px}
@@ -746,33 +754,63 @@ function volCard(S,tile,up,dn,ac,mut){
 }
 
 // ===== 오늘 바뀐 것 (관심종목 전체 요약) =====
-function chgCard(order){
-  const head=`<h2>오늘 바뀐 것 <span class="sub" style="margin:0">관심종목 전체에서 눈에 띄는 변화만 모음 · 이름을 누르면 해당 종목으로 이동</span></h2>`;
+function chgItems(order){
   const items=[],H=(HIST&&HIST.days)||[];
   const pc=x=>(x>=0?"+":"")+x.toFixed(1)+"%";
   order.forEach(sym=>{
     const S=STK.stocks[sym];if(!S||!S.px||S.px.v.length<3)return;const V=S.px.v,D=S.px.d,n=V.length,I=S.info||{},sy=(!I.cur||I.cur==="USD")?"$":I.cur+" ";
-    const add=(k,t,lv)=>items.push({sym,k,t,lv});
-    const dr=(V[n-1]/V[n-2]-1)*100;if(Math.abs(dr)>=5)add("가격",`종가 ${pc(dr)} (전일 대비)`,Math.abs(dr)>=10?2:1);
+    const add=(k,t,lv,s)=>items.push({sym,k,t,lv,s});
+    const dr=(V[n-1]/V[n-2]-1)*100;if(Math.abs(dr)>=5)add("가격",`종가 ${pc(dr)} (전일 대비)`,Math.abs(dr)>=10?2:1,pc(dr));
     if(n>60){const i1=cutIdx(D,12);let hi=-1e18,lo=1e18;for(let i=i1;i<n-1;i++){hi=Math.max(hi,V[i]);lo=Math.min(lo,V[i])}
-      if(V[n-1]>hi)add("가격","52주 신고가 경신",1);else if(V[n-1]<lo)add("가격","52주 신저가 경신",2)}
-    const vr=S.avgvol?S.vol/S.avgvol:null;if(vr&&vr>=2)add("거래량",`거래량 20일 평균의 ${vr.toFixed(1)}배`,vr>=3?2:1);
+      if(V[n-1]>hi)add("가격","52주 신고가 경신",1,"52주 신고가");else if(V[n-1]<lo)add("가격","52주 신저가 경신",2,"52주 신저가")}
+    const vr=S.avgvol?S.vol/S.avgvol:null;if(vr&&vr>=2)add("거래량",`거래량 20일 평균의 ${vr.toFixed(1)}배`,vr>=3?2:1,vr.toFixed(1)+"배");
     const h=H.filter(x=>x.s&&x.s[sym]);
     if(h.length>=2){const a=h[h.length-2].s[sym],b=h[h.length-1].s[sym],dd=`(${sd(h[h.length-2].d)} → ${sd(h[h.length-1].d)})`;
-      if(a.pt_mean&&b.pt_mean&&Math.abs(b.pt_mean/a.pt_mean-1)>=.01)add("목표가",`평균 목표가 ${sy}${fmN(a.pt_mean)} → ${sy}${fmN(b.pt_mean)} (${pc((b.pt_mean/a.pt_mean-1)*100)}) ${dd}`,1);
-      if(a.rec_buy!=null&&b.rec_buy!=null&&a.rec_buy!==b.rec_buy)add("의견",`매수 의견 ${a.rec_buy}명 → ${b.rec_buy}명 ${dd}`,1);
-      if(a.rev_0y&&b.rev_0y&&Math.abs(b.rev_0y/a.rev_0y-1)>=.01)add("추정치",`올해 매출 예상 ${pc((b.rev_0y/a.rev_0y-1)*100)} ${dd}`,1);
-      if(a.short!=null&&b.short!=null&&Math.abs(b.short-a.short)>=1)add("공매도",`공매도 비율 ${a.short.toFixed(1)}% → ${b.short.toFixed(1)}% ${dd}`,1)}
+      if(a.pt_mean&&b.pt_mean&&Math.abs(b.pt_mean/a.pt_mean-1)>=.01)add("목표가",`평균 목표가 ${sy}${fmN(a.pt_mean)} → ${sy}${fmN(b.pt_mean)} (${pc((b.pt_mean/a.pt_mean-1)*100)}) ${dd}`,1,pc((b.pt_mean/a.pt_mean-1)*100));
+      if(a.rec_buy!=null&&b.rec_buy!=null&&a.rec_buy!==b.rec_buy)add("의견",`매수 의견 ${a.rec_buy}명 → ${b.rec_buy}명 ${dd}`,1,a.rec_buy+"→"+b.rec_buy+"명");
+      if(a.rev_0y&&b.rev_0y&&Math.abs(b.rev_0y/a.rev_0y-1)>=.01)add("추정치",`올해 매출 예상 ${pc((b.rev_0y/a.rev_0y-1)*100)} ${dd}`,1,pc((b.rev_0y/a.rev_0y-1)*100));
+      if(a.short!=null&&b.short!=null&&Math.abs(b.short-a.short)>=1)add("공매도",`공매도 비율 ${a.short.toFixed(1)}% → ${b.short.toFixed(1)}% ${dd}`,1,b.short.toFixed(1)+"%")}
     const lim=new Date(Date.parse(S.asof||D[n-1])-3*864e5).toISOString().slice(0,10);
-    ((S.filings&&S.filings.ev)||[]).filter(e=>e.d>=lim&&e.k!=="거래량").slice(-2).forEach(e=>add("공시",`${e.k} · ${e.ti||""}`.slice(0,90),e.k==="발행"?2:1));
-    if(S.next_earn){const dl=Math.round((Date.parse(S.next_earn)-Date.parse(new Date().toISOString().slice(0,10)))/864e5);if(dl>=0&&dl<=7)add("일정",`실적 발표 ${dl===0?"오늘":"D-"+dl} (${sd(S.next_earn)})`,1)}
+    ((S.filings&&S.filings.ev)||[]).filter(e=>e.d>=lim&&e.k!=="거래량").slice(-2).forEach(e=>add("공시",`${e.k} · ${e.ti||""}`.slice(0,90),e.k==="발행"?2:1,e.k));
+    if(S.next_earn){const dl=Math.round((Date.parse(S.next_earn)-Date.parse(new Date().toISOString().slice(0,10)))/864e5);if(dl>=0&&dl<=7)add("일정",`실적 발표 ${dl===0?"오늘":"D-"+dl} (${sd(S.next_earn)})`,1,dl===0?"오늘":"D-"+dl)}
+    const nw=(S.news||[]).filter(x=>{const t=Date.parse(x.d);return x.d&&isFinite(t)&&Date.now()-t<=864e5&&Date.now()-t>=-36e5});   // 최근 24시간 이내 뉴스
+    if(nw.length)add("뉴스",nw.slice(0,3).map(x=>x.t).join(" / ").slice(0,200),1,nw.length+"건");
   });
-  const hs=H.length;
-  if(!items.length)return `<section class="card c12">${head}<div class="sub" style="margin-top:8px">눈에 띄는 변화가 없습니다. (기준: 종가 ±5%, 52주 신고가·신저가, 거래량 2배, 목표가·매출 예상 1% 변동, 매수 의견·공매도 변화, 최근 3일 공시, 7일 이내 실적)${hs<2?" 목표가·의견 변화는 스냅샷이 2일 이상 쌓이면 표시됩니다.":""}</div></section>`;
-  items.sort((a,b)=>b.lv-a.lv);
+  return items;
+}
+(function(){const f=()=>{const n=document.querySelector("nav");document.documentElement.style.setProperty("--navh",(n?n.offsetHeight:66)+"px")},init=()=>{f();addEventListener("resize",f);try{const n=document.querySelector("nav");if(n&&window.ResizeObserver)new ResizeObserver(f).observe(n)}catch(e){}};
+  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init);else init()})();
+const STK_NAV=[["차트","a-chart"],["지표","a-tech"],["추세","a-trend"],["이벤트","a-event"],["적립식","dca-box"],["구간매수","bp-box"],["구간매도","sl-box"],["재무","a-fin"],["내부자","a-ins"],["수익","a-earn"],["리스크","a-risk"],["뉴스","a-news"],["공시","a-sec"],["계약","a-con"]];
+const STK_H2=[["가격 차트","a-chart"],["기술·상대","a-tech"],["변동성·낙폭","a-vol"],["추세","a-trend"],["이벤트 스터디","a-event"],["시나리오 계산기","a-scn"],["현금·희석","a-fin"],["내부자 거래","a-ins"],["수익","a-earn"],["애널리스트 목표주가","a-analyst"],["리스크","a-risk"],["뉴스","a-news"],["SEC 공시","a-sec"],["계약","a-con"]];
+function stkAnchors(el){
+  el.querySelectorAll("section.card").forEach(sec=>{if(sec.id)return;const h=sec.querySelector("h2");if(!h)return;
+    const t=((h.firstChild&&h.firstChild.textContent)||h.textContent).trim(),m=STK_H2.find(x=>t===x[0]||t.startsWith(x[0]+" "));if(m&&!el.querySelector("#"+m[1]))sec.id=m[1]});
+  el.querySelectorAll(".stknav a[data-t]").forEach(a=>{if(!document.getElementById(a.dataset.t))a.style.display="none"});
+}
+function stkNav(sym){
+  let dot={};try{chgItems([sym]).forEach(x=>{const id=CHG_ANC[x.k];if(id&&(!dot[id]||x.lv>dot[id].lv))dot[id]={lv:x.lv}})}catch(e){}
   const col={2:"#d9363e",1:"#d99a00"};
-  return `<section class="card c12">${head}<div class="lst" style="margin-top:6px">${items.slice(0,14).map(x=>`<div><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${col[x.lv]};margin-right:6px"></span><a href="#" onclick="pickStock('${esc(x.sym)}');return false" style="font-weight:700;color:var(--ac)">${esc(x.sym)}</a> <span class="tg">${x.k}</span> ${esc(x.t)}</div>`).join("")}</div>
-  ${items.length>14?`<div class="sub" style="margin:6px 0 0">외 ${items.length-14}건 (중요도 순으로 상위 14건만 표시)</div>`:""}<div class="sub" style="margin:8px 0 0">${hs<2?"목표가·의견·추정치·공매도 변화는 스냅샷이 2일 이상 쌓이면 표시됩니다. ":""}붉은 점은 크게 움직인 항목입니다. 기준: 종가 ±5%, 52주 신고가·신저가, 거래량 2배, 목표가·매출 예상 1% 변동, 최근 3일 공시, 7일 이내 실적.</div></section>`;
+  return `<section class="card c12 stknav">${STK_NAV.map(([t,id])=>`<a href="#" class="chip" data-t="${id}" onclick="goTo('${id}');return false">${t}${dot[id]?`<span title="오늘 새 내용" style="display:inline-block;width:7px;height:7px;border-radius:50%;background:${col[dot[id].lv]};margin-left:5px;vertical-align:middle"></span>`:""}</a>`).join("")}</section>`;
+}
+const CHG_ANC={"가격":"a-chart","거래량":"a-chart","목표가":"a-trend","의견":"a-trend","추정치":"a-trend","공매도":"a-trend","공시":"a-sec","일정":"a-earn","뉴스":"a-news"};
+function goTo(id){const e=document.getElementById(id);if(!e)return;
+  const go=()=>{const nv=parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--navh"))||66,y=e.getBoundingClientRect().top+scrollY-nv-58;scrollTo({top:Math.max(0,y),behavior:"auto"})};
+  go();[250,700].forEach(t=>setTimeout(go,t));            // 차트·표가 뒤늦게 그려져 높이가 바뀌어도 목표 위치를 다시 맞춤
+  e.classList.remove("flash");void e.offsetWidth;e.classList.add("flash");setTimeout(()=>e.classList.remove("flash"),1700)}
+function goCard(sym,id){if(sym!==curSym)pickStock(sym);goTo(id)}
+function chgCard(order){
+  const head=`<h2>오늘 바뀐 것 <span class="sub" style="margin:0">관심종목 전체에서 눈에 띄는 변화만 모음 · 종목명을 누르면 그 종목으로, 이름표를 누르면 해당 카드로 이동</span></h2>`;
+  const items=chgItems(order),H=(HIST&&HIST.days)||[],hs=H.length;
+  if(!items.length)return `<section class="card c12">${head}<div class="sub" style="margin-top:8px">눈에 띄는 변화가 없습니다. (기준: 종가 ±5%, 52주 신고가·신저가, 거래량 2배, 목표가·매출 예상 1% 변동, 매수 의견·공매도 변화, 최근 3일 공시, 7일 이내 실적, 24시간 이내 뉴스)${hs<2?" 목표가·의견 변화는 스냅샷이 2일 이상 쌓이면 표시됩니다.":""}</div></section>`;
+  const col={2:"#d9363e",1:"#d99a00"},by={};
+  items.forEach(x=>(by[x.sym]=by[x.sym]||[]).push(x));
+  const rows=Object.keys(by).map(sym=>({sym,L:by[sym],mx:Math.max(...by[sym].map(x=>x.lv))})).sort((a,b)=>b.mx-a.mx||b.L.length-a.L.length);
+  const html=rows.map(r=>{const g={};r.L.forEach(x=>(g[x.k]=g[x.k]||[]).push(x));
+    const chips=Object.keys(g).map(k=>{const A=g[k],lv=Math.max(...A.map(x=>x.lv)),lab=A.length>1?`${k} ${A.length}건`:`${k} ${esc(A[0].s||"")}`;
+      return `<a href="#" class="chip" onclick="goCard('${esc(r.sym)}','${CHG_ANC[k]||"a-chart"}');return false" title="${esc(A.map(x=>x.t).join("\n"))}"><span style="display:inline-block;width:7px;height:7px;border-radius:50%;background:${col[lv]};margin-right:5px"></span>${lab}</a>`}).join("");
+    return `<div class="chgrow"><a href="#" onclick="pickStock('${esc(r.sym)}');return false" style="font-weight:700;color:var(--ac);min-width:52px;display:inline-block">${esc(r.sym)}</a>${chips}</div>`}).join("");
+  return `<section class="card c12">${head}<div style="margin-top:6px">${html}</div>
+  <div class="sub" style="margin:8px 0 0">${hs<2?"목표가·의견·추정치·공매도 변화는 스냅샷이 2일 이상 쌓이면 표시됩니다. ":""}이름표에 마우스를 올리면 자세한 내용이 보입니다. 붉은 점은 크게 움직인 항목입니다. 기준: 종가 ±5%, 52주 신고가·신저가, 거래량 2배, 목표가·매출 예상 1% 변동, 최근 3일 공시, 7일 이내 실적, 24시간 이내 뉴스.</div></section>`;
 }
 
 // ===== 내 포트폴리오 (브라우저에만 저장) =====
@@ -1583,11 +1621,12 @@ function renderStock(){
   const w=(STK.meta&&STK.meta.warnings||[]).filter(x=>String(x).startsWith(curSym+":")||String(x).startsWith(curSym+" "));
   const techCard=techRel(S,tile,up,dn,ac,mut),msC=msCard(S,order,up,dn,ac,mut),cmpCard=compCard(order),finC=finCard(S,tile,cur),evC=evCard(S),scC=scCard(S),hiC=hiCard(S,cur,up,dn,ac,mut),volC=volCard(S,tile,up,dn,ac,mut),blC=blCard(S,up,dn,ac,mut);
   let top="";try{top=chgCard(order)+pfCard(order)}catch(e){top=""}
-  el.innerHTML=top+tabs+head+chart+techCard+volC+hiC+msC+evC+`<section class="card c12" id="dca-box">${dcaHtml(S,cur)}</section><section class="card c12" id="bp-box">${bpSafe(S,cur)}</section><section class="card c12" id="sl-box">${slSafe(S,cur)}</section>`+scC+cmpCard+blC+finC+insCard+instCard
+  el.innerHTML=top+tabs+stkNav(curSym)+head+chart+techCard+volC+hiC+msC+evC+`<section class="card c12" id="dca-box">${dcaHtml(S,cur)}</section><section class="card c12" id="bp-box">${bpSafe(S,cur)}</section><section class="card c12" id="sl-box">${slSafe(S,cur)}</section>`+scC+cmpCard+blC+finC+insCard+instCard
     +`<section class="card c6"><h2>수익</h2><p class="sub">분기 매출·순이익·EPS</p>${earn}</section>`
     +`<div class="c6" style="display:flex;flex-direction:column;gap:14px;min-width:0"><section class="card"><h2>애널리스트 목표주가</h2><p class="sub">월가 평균 목표가와 현재가 비교</p>${an}</section>${riskCard}</div>`
     +newsCard+secCard+conCard
     +`<div class="c12 sub" style="margin:0">데이터 갱신 ${esc(STK.meta&&STK.meta.updated||"?")} · 출처 야후 파이낸스(비공식, 지연·누락 가능) · 투자 판단용이 아닌 참고 자료${w.length?"<br>수집 경고: "+w.map(esc).join(" / "):""}</div>`;
+  try{stkAnchors(el)}catch(e){}
 }
 // 분기 매출 막대 차트 (막대=매출, 아래 ▲▼=전분기 대비, 마우스를 올리면 전년 동기 대비도 표시)
 function revEst(R,cur,VL,mcap){
