@@ -139,7 +139,7 @@ main#v-stock{align-items:start}
 .chip:hover{border-color:var(--ac)}
 .chgwrap{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.chggrp{display:flex;flex-wrap:wrap;align-items:center;gap:2px;padding:4px 8px 4px 10px;border:1px solid var(--bd);border-radius:12px}.chggrp .chip{margin:2px 2px}
 .stknav{position:sticky;top:var(--navh,66px);z-index:6;display:flex;gap:2px;overflow-x:auto;white-space:nowrap;padding:6px 10px!important;scrollbar-width:thin}
-.stknav .chip{margin:0 2px;border-color:transparent}.stknav .chip:hover{border-color:var(--ac)}
+.stknav .chip{margin:0 2px;border-color:transparent}.stknav .topbtn{background:var(--ac);color:#fff;border-color:var(--ac)!important;width:32px;height:28px;padding:0;margin:0 8px 0 0;display:inline-flex;align-items:center;justify-content:center;flex:none}.stknav .topbtn:hover{filter:brightness(1.1)}.stknav .chip:hover{border-color:var(--ac)}
 [id^="a-"],#dca-box,#bp-box,#sl-box{scroll-margin-top:calc(var(--navh,66px) + 58px)}
 @keyframes flashk{0%{box-shadow:0 0 0 3px var(--ac)}100%{box-shadow:0 0 0 0 transparent}}
 .flash{animation:flashk 1.6s ease-out}
@@ -780,27 +780,27 @@ function chgItems(order){
 }
 (function(){const f=()=>{const n=document.querySelector("nav");document.documentElement.style.setProperty("--navh",(n?n.offsetHeight:66)+"px")},init=()=>{f();addEventListener("resize",f);try{const n=document.querySelector("nav");if(n&&window.ResizeObserver)new ResizeObserver(f).observe(n)}catch(e){}};
   if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init);else init()})();
-const STK_NAV=[["오늘","a-today"],["포트폴리오","a-pf"],["차트","a-chart"],["지표","a-tech"],["변동성","a-vol"],["추세","a-trend"],["매크로","a-macro"],["이벤트","a-event"],["적립식","dca-box"],["구간매수","bp-box"],["구간매도","sl-box"],["시나리오","a-scn"],["비교","a-cmp"],["재무","a-fin"],["내부자","a-ins"],["기관","a-inst"],["수익","a-earn"],["목표주가","a-analyst"],["리스크","a-risk"],["뉴스","a-news"],["공시","a-sec"],["계약","a-con"]];
+const STK_NAV=[["↑","top"],["포트폴리오","a-pf"],["차트","a-chart"],["지표","a-tech"],["변동성","a-vol"],["추세","a-trend"],["매크로","a-macro"],["이벤트","a-event"],["적립식","dca-box"],["구간매수","bp-box"],["구간매도","sl-box"],["시나리오","a-scn"],["비교","a-cmp"],["재무","a-fin"],["내부자","a-ins"],["기관","a-inst"],["수익","a-earn"],["목표주가","a-analyst"],["리스크","a-risk"],["뉴스","a-news"],["공시","a-sec"],["계약","a-con"]];
 const STK_H2=[["오늘 바뀐 것","a-today"],["내 포트폴리오","a-pf"],["가격 차트","a-chart"],["기술·상대","a-tech"],["변동성·낙폭","a-vol"],["추세","a-trend"],["매크로 민감도","a-macro"],["이벤트 스터디","a-event"],["시나리오 계산기","a-scn"],["종목 비교","a-cmp"],["현금·희석","a-fin"],["내부자 거래","a-ins"],["주요 기관 보유자","a-inst"],["수익","a-earn"],["애널리스트 목표주가","a-analyst"],["리스크","a-risk"],["뉴스","a-news"],["SEC 공시","a-sec"],["계약","a-con"]];
 function stkAnchors(el){
   el.querySelectorAll("section.card").forEach(sec=>{if(sec.id)return;const h=sec.querySelector("h2,summary");if(!h)return;
     const t=((h.firstChild&&h.firstChild.textContent)||h.textContent).trim(),m=STK_H2.find(x=>t===x[0]||t.startsWith(x[0]+" "));if(m&&!el.querySelector("#"+m[1]))sec.id=m[1]});
-  el.querySelectorAll(".stknav a[data-t]").forEach(a=>{if(!document.getElementById(a.dataset.t))a.style.display="none"});
+  el.querySelectorAll(".stknav a[data-t]").forEach(a=>{if(a.dataset.t!=="top"&&!document.getElementById(a.dataset.t))a.style.display="none"});
 }
 function stkNav(sym){
   let dot={};try{chgItems([sym]).forEach(x=>{const id=CHG_ANC[x.k];if(id&&(!dot[id]||x.lv>dot[id].lv))dot[id]={lv:x.lv}})}catch(e){}
   const col={2:"#d9363e",1:"#d99a00"};
-  return `<section class="card c12 stknav">${STK_NAV.map(([t,id])=>`<a href="#" class="chip" data-t="${id}" onclick="goTo('${id}');return false">${t}${dot[id]?`<span title="오늘 새 내용" style="display:inline-block;width:7px;height:7px;border-radius:50%;background:${col[dot[id].lv]};margin-left:5px;vertical-align:middle"></span>`:""}</a>`).join("")}</section>`;
+  return `<section class="card c12 stknav">${STK_NAV.map(([t,id])=>`<a href="#" class="chip${id==="top"?" topbtn":""}" data-t="${id}"${id==="top"?' title="맨 위로" aria-label="맨 위로"':""} onclick="goTo('${id}');return false">${id==="top"?'<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>':t}${dot[id]?`<span title="오늘 새 내용" style="display:inline-block;width:7px;height:7px;border-radius:50%;background:${col[dot[id].lv]};margin-left:5px;vertical-align:middle"></span>`:""}</a>`).join("")}</section>`;
 }
 const CHG_ANC={"가격":"a-chart","거래량":"a-chart","목표가":"a-trend","의견":"a-trend","추정치":"a-trend","공매도":"a-trend","공시":"a-sec","일정":"a-earn","뉴스":"a-news"};
 let _scTok=0;
-function goTo(id){const e=document.getElementById(id);if(!e)return;
-  const nv=()=>parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--navh"))||66,tgt=()=>Math.max(0,e.getBoundingClientRect().top+scrollY-nv()-58),
+function goTo(id){const top0=id==="top",e=top0?document.body:document.getElementById(id);if(!e)return;
+  const nv=()=>parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--navh"))||66,tgt=()=>top0?0:Math.max(0,e.getBoundingClientRect().top+scrollY-nv()-58),
     y0=scrollY,dist=Math.abs(tgt()-y0),red=window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches,
     dur=red?0:Math.min(1500,Math.max(500,350+dist*0.07)),tok=++_scTok,t0=performance.now();
   const jump=y=>scrollTo({top:y,behavior:"instant"}),stop=()=>{_scTok++};
   addEventListener("wheel",stop,{once:true,passive:true});addEventListener("touchstart",stop,{once:true,passive:true});
-  const fin=()=>{jump(tgt());e.classList.remove("flash");void e.offsetWidth;e.classList.add("flash");setTimeout(()=>e.classList.remove("flash"),1700)};
+  const fin=()=>{jump(tgt());if(top0)return;e.classList.remove("flash");void e.offsetWidth;e.classList.add("flash");setTimeout(()=>e.classList.remove("flash"),1700)};
   const step=now=>{if(tok!==_scTok)return;const k=dur?Math.min(1,(now-t0)/dur):1,ease=k<.5?4*k*k*k:1-Math.pow(-2*k+2,3)/2;
     jump(y0+(tgt()-y0)*ease);if(k<1)requestAnimationFrame(step);else{fin();setTimeout(()=>{if(tok===_scTok)jump(tgt())},350)}};
   requestAnimationFrame(step)}
