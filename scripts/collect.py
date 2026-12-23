@@ -215,8 +215,8 @@ def buffett_now(eq_last, last_d, gdp_latest):
     import yfinance as yf
     qe = qend(last_d)
     t = yf.Ticker("VTI")
-    h0 = t.history(start=str(qe - datetime.timedelta(days=7)), end=str(qe + datetime.timedelta(days=1)), auto_adjust=False)["Close"]
-    h1 = t.history(period="5d", auto_adjust=False)["Close"]
+    h0 = t.history(start=str(qe - datetime.timedelta(days=7)), end=str(qe + datetime.timedelta(days=1)), auto_adjust=False)["Close"].dropna()
+    h1 = t.history(period="5d", auto_adjust=False)["Close"].dropna()   # 야후가 오늘 행을 NaN으로 줄 때가 있어 제외
     if h0.empty or h1.empty: raise ValueError("VTI 가격 없음")
     now = eq_last * float(h1.iloc[-1]) / float(h0.iloc[-1]) / 1000 / gdp_latest * 100
     return round(now, 1), str(h1.index[-1].date())
