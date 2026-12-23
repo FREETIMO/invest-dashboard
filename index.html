@@ -534,19 +534,24 @@ function stkChart(d,v,evs,ma){
   if(n<2)return `<div class="sub">차트 데이터가 부족합니다.</div>`;
   const W=Math.max(300,Math.min(1210,($("v-stock").clientWidth||640)-68)),H=W<520?190:230,PL=6,PR=48,PT=16,PB=22;
   let hi=0,lo=0;v.forEach((a,i)=>{if(a>v[hi])hi=i;if(a<v[lo])lo=i});
-  const pad=((v[hi]-v[lo])*.08)||1,top=v[hi]+pad,bot=v[lo]-pad,t0=Date.parse(d[0]),t1=Date.parse(d[n-1]);
+  const BF=bpFillsFor(curSym),bfl=BF?BF.list.filter(f=>f.d>=d[0]):[];let vmax=v[hi],vmin=v[lo];
+  if(BF){bfl.forEach(f=>{vmax=Math.max(vmax,f.p);vmin=Math.min(vmin,f.p)});vmax=Math.max(vmax,BF.avg);vmin=Math.min(vmin,BF.avg)}
+  const pad=((vmax-vmin)*.08)||1,top=vmax+pad,bot=vmin-pad,t0=Date.parse(d[0]),t1=Date.parse(d[n-1]);
   const X=i=>PL+(Date.parse(d[i])-t0)/((t1-t0)||1)*(W-PL-PR),Y=a=>PT+(top-a)/(top-bot)*(H-PT-PB);
   const xs=v.map((_,i)=>X(i)),ys=v.map(Y),pts=xs.map((x,i)=>x.toFixed(1)+","+ys[i].toFixed(1)).join(" ");
   const ch=(v[n-1]/v[0]-1)*100;
   STKV={W,xs,ys,d,v,rd:`${sd(d[0])} ~ ${sd(d[n-1])} · 기간 시작 대비 ${sgn(ch)}`};
   let g="";for(let i=0;i<4;i++){const val=bot+(top-bot)*i/3,y=Y(val);g+=`<line x1="${PL}" x2="${W-PR}" y1="${y}" y2="${y}" stroke="${bd}" stroke-width=".8"/><text x="${W-PR+5}" y="${y+4}" font-size="11" fill="${mut}">${fmN(val,val>=100?0:2)}</text>`}
   const cl=x=>Math.min(W-PR-18,Math.max(PL+18,x));
+  const Xd=ds=>PL+(Math.min(Date.parse(ds),t1)-t0)/((t1-t0)||1)*(W-PL-PR);
+  const bfS=BF?`<g><line x1="${PL}" x2="${W-PR}" y1="${Y(BF.avg).toFixed(1)}" y2="${Y(BF.avg).toFixed(1)}" stroke="var(--tx)" stroke-width="1" stroke-dasharray="5 3" opacity=".75" pointer-events="none"/><text x="${PL+4}" y="${(Y(BF.avg)-4).toFixed(1)}" font-size="11" font-weight="700" fill="var(--tx)" pointer-events="none">내 평단 ${fmN(BF.avg)}</text>${bfl.map(f=>{const x=Xd(f.d),y=Y(f.p);return `<path d="M${x.toFixed(1)},${(y-8).toFixed(1)} l5.5,10 h-11 z" fill="var(--tx)" stroke="var(--card)" stroke-width="1.2"><title>${esc(f.d+" · 내 매수 "+fmN(f.p)+" × "+f.s+"주")}</title></path>`}).join("")}</g>`:"";
   // 이벤트 마커: 각 날짜 이후 첫 거래일의 가격 위치에 점을 찍음(차트 구간 밖은 제외)
   const MK={"실적":["#f59e0b","실적 발표"],"계약":["#16a34a","중요 계약(8-K 1.01)"],"발행":["#8b5cf6","증권 발행(S-1·S-3·424B)"],"리스크":["#dc2626","리스크 공시"],"거래량":["#0ea5e9","거래량 급증(20일 평균의 3배↑)"]};
   const mkL=[];(evs||[]).forEach(e=>{if(e.d<d[0]||e.d>d[n-1]||!MK[e.k])return;let j=d.findIndex(x=>x>=e.d);if(j<0)return;mkL.push({...e,j})});
   STKV.mk=mkL;
   const mkS=mkL.map((e,i)=>`<g class="mk" style="cursor:pointer" onclick="stkMk(${i})"><title>${esc(e.d+" · "+e.k+" · "+e.ti)}</title><line pointer-events="none" x1="${xs[e.j].toFixed(1)}" x2="${xs[e.j].toFixed(1)}" y1="${ys[e.j].toFixed(1)}" y2="${H-PB}" stroke="${MK[e.k][0]}" stroke-width=".8" opacity=".35"/><circle cx="${xs[e.j].toFixed(1)}" cy="${ys[e.j].toFixed(1)}" r="4.6" fill="${MK[e.k][0]}" stroke="var(--card)" stroke-width="1.4"/><circle cx="${xs[e.j].toFixed(1)}" cy="${ys[e.j].toFixed(1)}" r="10" fill="transparent"/></g>`).join("");
   const kc={};mkL.forEach(e=>kc[e.k]=(kc[e.k]||0)+1);
+  const bfLg=BF?`<span style="display:inline-flex;align-items:center;gap:4px;margin-right:12px"><i style="width:0;height:0;border-left:5px solid transparent;border-right:5px solid transparent;border-bottom:9px solid var(--tx);display:inline-block"></i>내 매수 ${bfl.length}건 · 평단 ${fmN(BF.avg)}</span>`:"";
   const lg=Object.keys(MK).map(k=>`<span style="display:inline-flex;align-items:center;gap:4px;margin-right:12px"><i style="width:9px;height:9px;border-radius:50%;background:${MK[k][0]};display:inline-block"></i>${MK[k][1]} ${kc[k]||0}</span>`).join("");
   const mp=(arr,col)=>{const q=[];(arr||[]).forEach((a,i)=>{if(a!=null)q.push(xs[i].toFixed(1)+","+Y(a).toFixed(1))});return q.length>1?`<polyline fill="none" stroke="${col}" stroke-width="1.3" points="${q.join(" ")}"/>`:""};
   const maS=ma?`<clipPath id="stkclip"><rect x="${PL}" y="${PT}" width="${W-PL-PR}" height="${H-PT-PB}"/></clipPath><g clip-path="url(#stkclip)" pointer-events="none">${mp(ma.a,"#14b8a6")}${mp(ma.b,"#ec4899")}</g>`:"";
@@ -558,8 +563,8 @@ function stkChart(d,v,evs,ma){
     <circle cx="${xs[hi]}" cy="${ys[hi]}" r="3.2" fill="${up}"/><text x="${cl(xs[hi])}" y="${ys[hi]-7}" font-size="11" text-anchor="middle" fill="${up}">▲ ${fmN(v[hi])}</text>
     <circle cx="${xs[lo]}" cy="${ys[lo]}" r="3.2" fill="${dn}"/><text x="${cl(xs[lo])}" y="${ys[lo]+16}" font-size="11" text-anchor="middle" fill="${dn}">▼ ${fmN(v[lo])}</text>
     <text x="${PL}" y="${H-6}" font-size="11" fill="${mut}">${sd(d[0])}</text><text x="${(PL+W-PR)/2}" y="${H-6}" font-size="11" text-anchor="middle" fill="${mut}">${sd(d[n>>1])}</text><text x="${W-PR}" y="${H-6}" font-size="11" text-anchor="end" fill="${mut}">${sd(d[n-1])}</text>
-    ${mkS}<line id="sc-x" pointer-events="none" y1="${PT}" y2="${H-PB}" stroke="${mut}" stroke-dasharray="3" visibility="hidden"/><circle id="sc-dot" pointer-events="none" r="4" fill="${ac}" stroke="var(--card)" stroke-width="1.5" visibility="hidden"/></svg>
-  <div class="sub" style="margin:6px 0 0">${maLg}${lg}</div><div id="sc-mk" class="sub" style="margin:4px 0 0;min-height:18px">점을 누르면 내용이 보입니다 (같은 날 여러 건이면 겹쳐 보일 수 있습니다)</div>`;
+    ${bfS}${mkS}<line id="sc-x" pointer-events="none" y1="${PT}" y2="${H-PB}" stroke="${mut}" stroke-dasharray="3" visibility="hidden"/><circle id="sc-dot" pointer-events="none" r="4" fill="${ac}" stroke="var(--card)" stroke-width="1.5" visibility="hidden"/></svg>
+  <div class="sub" style="margin:6px 0 0">${maLg}${bfLg}${lg}</div><div id="sc-mk" class="sub" style="margin:4px 0 0;min-height:18px">점을 누르면 내용이 보입니다 (같은 날 여러 건이면 겹쳐 보일 수 있습니다)</div>`;
 }
 function stkHover(e){
   const g=STKV;if(!g)return;const r=e.currentTarget.getBoundingClientRect(),px=(e.clientX-r.left)/r.width*g.W;
@@ -1078,8 +1083,8 @@ function bpAll(){if(BPS)return BPS;try{BPS=JSON.parse(localStorage.getItem("bp_v
 function bpSaveAll(){try{localStorage.setItem("bp_v1",JSON.stringify(BPS))}catch(e){BPMSG="저장하지 못했습니다(브라우저 저장소가 막혀 있음)"}}
 function bpGet(sym){
   const A=bpAll();
-  if(!A[sym])A[sym]={b:BP_DEF[sym]?JSON.parse(JSON.stringify(BP_DEF[sym])):[],dv:5,ed:"h",bud:null,f:[]};
-  const B=A[sym];B.b=Array.isArray(B.b)?B.b:[];B.f=Array.isArray(B.f)?B.f:[];B.dv=+B.dv>0?+B.dv:5;B.ed=B.ed==="l"?"l":"h";
+  if(!A[sym])A[sym]={b:BP_DEF[sym]?JSON.parse(JSON.stringify(BP_DEF[sym])):[],dv:5,ed:"h",bud:null,f:[],sp:[]};
+  const B=A[sym];B.b=Array.isArray(B.b)?B.b:[];B.f=Array.isArray(B.f)?B.f:[];B.dv=+B.dv>0?+B.dv:5;B.ed=B.ed==="l"?"l":"h";B.sp=(Array.isArray(B.sp)?B.sp:[]).filter(v=>+v>0).map(Number).sort((a,b)=>b-a);
   return B;
 }
 const bpN=v=>{v=String(v==null?"":v).replace(/[,$\s]/g,"");if(v==="")return null;const n=+v;return isFinite(n)&&n>=0?n:undefined};
@@ -1109,7 +1114,11 @@ function bpBand(i,f,v){
 }
 function bpAdd(){
   const B=bpGet(bpSym()),last=B.b.slice().sort((a,b)=>bpLo(a)-bpLo(b))[0],S=STK.stocks[bpSym()],P=S.px.v[S.px.v.length-1];
-  B.b.push(last?{h:last.l>0?last.l:null,l:null,w:last.w}:{h:Math.round(P*1.1*100)/100,l:Math.round(P*0.9*100)/100,w:1000});
+  if(last){
+    if(last.l>0)B.b.push({h:last.l,l:null,w:last.w});
+    else if(last.h>0){const nh=Math.round(last.h*0.85*100)/100;last.l=nh;B.b.push({h:nh,l:null,w:last.w})}   // 맨 아래 구간이 열려 있으면 그 아래에 새 구간을 이어 붙임
+    else B.b.push({h:null,l:null,w:last.w});
+  }else B.b.push({h:Math.round(P*1.1*100)/100,l:Math.round(P*0.9*100)/100,w:1000});
   bpSort(B);bpSaveAll();bpDraw();
 }
 function bpDel(i){const B=bpGet(bpSym());B.b.splice(i,1);bpSaveAll();bpDraw()}
@@ -1123,24 +1132,53 @@ function bpOpt(f,v){
 function bpFillAdd(){
   const B=bpGet(bpSym()),d=($("bp-fd")||{}).value,p=bpN(($("bp-fp")||{}).value),s=bpN(($("bp-fs")||{}).value);
   if(!d||!(p>0)||!(s>0)){BPMSG="날짜·체결가·수량을 모두 입력하세요";bpDraw();return}
-  B.f.push({d,p,s});B.f.sort((a,b)=>a.d<b.d?1:a.d>b.d?-1:0);BPMSG="";bpSaveAll();bpDraw();
+  B.f.push({d,p,s});B.f.sort((a,b)=>a.d<b.d?1:a.d>b.d?-1:0);BPMSG="";bpSaveAll();bpAfterFills();
 }
-function bpFillDel(i){const B=bpGet(bpSym());B.f.splice(i,1);bpSaveAll();bpDraw()}
+function bpFillDel(i){const B=bpGet(bpSym());B.f.splice(i,1);bpSaveAll();bpAfterFills()}
+function bpFillEdit(i,f,v){
+  const B=bpGet(bpSym()),x=B.f[i];if(!x)return;
+  if(f==="d"){if(/^\d{4}-\d{2}-\d{2}$/.test(v))x.d=v}
+  else{const n=bpN(v);if(n>0)x[f]=n}
+  B.f.sort((a,b)=>a.d<b.d?1:a.d>b.d?-1:0);bpSaveAll();bpAfterFills();
+}
+function bpAfterFills(){const y=window.scrollY;renderStock();window.scrollTo(0,y)}   // 체결 기록이 바뀌면 위쪽 가격 차트의 매수 표시도 갱신
+function bpQuick(){
+  const sym=bpSym(),S=STK.stocks[sym],B=bpGet(sym),P=S.px.v[S.px.v.length-1],x=B.b.find(y=>bpIn(B,y,P));
+  if(!x)return;const today=bpToday(),done=B.f.filter(f=>f.d===today).reduce((a,f)=>a+f.p*f.s,0),sh=Math.floor(Math.max(0,bpDaily(B,x)-done)/P);
+  if(sh<1){BPMSG="오늘 남은 주문이 1주 미만입니다";bpDraw();return}
+  B.f.push({d:today,p:Math.round(P*100)/100,s:sh});B.f.sort((a,b)=>a.d<b.d?1:a.d>b.d?-1:0);
+  BPMSG=`기록했습니다: ${sh}주 @ ${P.toFixed(2)} (${S.asof||""} 기준 가격). 실제 체결가·수량이 다르면 아래 목록에서 바로 고치세요.`;bpSaveAll();bpAfterFills();
+}
+function bpFillsFor(sym){   // 가격 차트용: 체결 기록과 평균 단가
+  const B=bpAll()[sym];if(!B||!Array.isArray(B.f))return null;
+  const l=B.f.filter(f=>f&&f.d&&+f.p>0&&+f.s>0).map(f=>({d:f.d,p:+f.p,s:+f.s}));if(!l.length)return null;
+  const q=l.reduce((a,f)=>a+f.s,0),c=l.reduce((a,f)=>a+f.p*f.s,0);return {list:l,avg:c/q,qty:q};
+}
+function bpSpAdd(v){
+  const B=bpGet(bpSym()),n=v!=null?+v:bpN(($("bp-sp")||{}).value);
+  if(!(n>0)){BPMSG="가정 가격을 입력하세요";bpDraw();return}
+  if(!B.sp.includes(n))B.sp.push(n);BPMSG="";bpSaveAll();bpDraw();
+}
+function bpSpEdit(i,v){
+  const B=bpGet(bpSym()),n=bpN(v);if(n===undefined){bpDraw();return}
+  if(!n)B.sp.splice(i,1);else B.sp[i]=n;bpSaveAll();bpDraw();
+}
+function bpSpDel(i){const B=bpGet(bpSym());B.sp.splice(i,1);bpSaveAll();bpDraw()}
 function bpExport(){
   const A=bpAll(),o={};Object.keys(A).forEach(k=>{const B=A[k];if(B.b.length||B.f.length||B.bud)o[k]=B});
   const blob=new Blob([JSON.stringify({v:1,plans:o},null,1)],{type:"application/json"}),a=document.createElement("a");
   a.href=URL.createObjectURL(blob);a.download="buy-plan-backup.json";document.body.appendChild(a);a.click();a.remove();
-  setTimeout(()=>URL.revokeObjectURL(a.href),3000);BPMSG="내려받았습니다(buy-plan-backup.json). 가격과 금액이 들어 있으니 공개 저장소에는 올리지 마세요.";bpDraw();
+  setTimeout(()=>URL.revokeObjectURL(a.href),3000);try{localStorage.setItem("bp_bk",String(Date.now()))}catch(e){}BPMSG="내려받았습니다(buy-plan-backup.json). 가격과 금액이 들어 있으니 공개 저장소에는 올리지 마세요.";bpDraw();
 }
 function bpImport(inp){
   const f=inp.files&&inp.files[0];if(!f)return;const r=new FileReader();
   r.onload=()=>{
     try{
       const j=JSON.parse(r.result),pl=j.plans||j,A=bpAll();let n=0;
-      Object.keys(pl).forEach(k=>{const B=pl[k];if(B&&Array.isArray(B.b)){A[k]={b:B.b,dv:+B.dv>0?+B.dv:5,ed:B.ed==="l"?"l":"h",bud:+B.bud>0?+B.bud:null,f:Array.isArray(B.f)?B.f:[]};n++}});
-      bpSaveAll();BPMSG=n+"개 종목의 계획을 불러왔습니다";
+      Object.keys(pl).forEach(k=>{const B=pl[k];if(B&&Array.isArray(B.b)){A[k]={b:B.b,dv:+B.dv>0?+B.dv:5,ed:B.ed==="l"?"l":"h",bud:+B.bud>0?+B.bud:null,f:Array.isArray(B.f)?B.f:[],sp:Array.isArray(B.sp)?B.sp:[]};n++}});
+      bpSaveAll();try{localStorage.setItem("bp_bk",String(Date.now()))}catch(e){}BPMSG=n+"개 종목의 계획을 불러왔습니다";
     }catch(e){BPMSG="파일을 읽지 못했습니다"}
-    bpDraw();
+    bpAfterFills();
   };
   r.readAsText(f);inp.value="";
 }
@@ -1166,7 +1204,7 @@ function bpHtml(S,cur){
     order=`<div style="display:flex;gap:18px;align-items:flex-end;flex-wrap:wrap"><div><div class="sub" style="margin:0">오늘 매수</div><div style="font-size:26px;font-weight:700;line-height:1.2">${M(dly)} <span style="font-size:16px;font-weight:600">→ 약 ${Math.floor(dly/P).toLocaleString("en-US")}주</span></div></div>
       <div class="sub" style="margin:0">현재가 <b style="color:var(--tx)">${Pf(P)}</b> · ${esc(S.asof||"")} 기준(마지막 갱신)<br>적용 구간 <b style="color:var(--tx)">${lab(ab)}</b> · 주간 ${M(ab.w)}</div></div>
       <div class="sub" style="margin:8px 0 0">${near.join(" · ")}</div>
-      <div class="sub" style="margin:4px 0 0">오늘 체결 ${fToday?M(fToday)+" → 남은 주문 "+M(rem)+" (약 "+Math.floor(rem/P)+"주)":"기록 없음"} · 이번 주(현재 구간 한도 ${M(ab.w)}) 사용 ${M(fWeek)} (${ab.w?(fWeek/ab.w*100).toFixed(0):0}%)</div>`;
+      <div class="sub" style="margin:4px 0 0">오늘 체결 ${fToday?M(fToday)+" → 남은 주문 "+M(rem)+" (약 "+Math.floor(rem/P)+"주)":"기록 없음"} · 이번 주(현재 구간 한도 ${M(ab.w)}) 사용 ${M(fWeek)} (${ab.w?(fWeek/ab.w*100).toFixed(0):0}%)</div>${rem>=P?`<div style="margin-top:8px"><button class="bpb" onclick="bpQuick()">✔ 오늘 남은 주문을 체결로 기록 (${Math.floor(rem/P)}주 @ ${Pf(P)})</button></div>`:""}`;
   }else{
     const s=B.b.slice(),top=s[0],bot=s[s.length-1];let why;
     if(top.h!=null&&P>top.h)why=`현재가 ${Pf(P)}는 모든 구간 위입니다. 첫 구간 ${Pf(top.h)}까지 <b>${sg(pc(top.h,P))}</b> 내려오면 매수를 시작합니다.`;
@@ -1218,7 +1256,7 @@ function bpHtml(S,cur){
   const bud=B.bud>0?B.bud:0,pct=bud?spent/bud*100:0,bar=bud?`<div style="margin:12px 0 4px"><div style="display:flex;justify-content:space-between;font-size:13px"><span>총 예산 소진율 <b>${pct.toFixed(1)}%</b></span><span class="sub" style="margin:0">${M(spent)} / ${M(bud)} · 남은 ${M(Math.max(0,bud-spent))}</span></div>
     <div style="height:10px;border-radius:99px;background:var(--bd);overflow:hidden;margin-top:4px"><div style="height:100%;width:${Math.min(100,pct)}%;background:${pct>=100?up:pct>=80?OR:ac}"></div></div>
     ${ab&&bpDaily(B,ab)>0?`<div class="sub" style="margin:4px 0 0">지금 구간 하루 금액(${M(bpDaily(B,ab))})으로 계속 사면 남은 예산으로 약 <b>${(Math.max(0,bud-spent)/bpDaily(B,ab)).toFixed(1)}</b>거래일 · 약 ${Math.floor(Math.max(0,bud-spent)/P).toLocaleString("en-US")}주(현재가 기준)</div>`:""}</div>`:`<div class="sub" style="margin:12px 0 0">총 예산을 입력하면 소진율이 표시됩니다.</div>`;
-  const fr=B.f.slice(0,30).map((f,i)=>`<tr><td style="text-align:left">${esc(f.d)}</td><td>${Pf(f.p)}</td><td>${Number(f.s).toLocaleString("en-US")}주</td><td>${M(f.p*f.s)}</td><td><button class="bpx" onclick="bpFillDel(${i})">✕</button></td></tr>`).join("");
+  const fr=B.f.slice(0,30).map((f,i)=>`<tr><td style="text-align:left"><input type="date" value="${esc(f.d)}" ${IN(128).replace("text-align:right","text-align:left")} onchange="bpFillEdit(${i},'d',this.value)"></td><td><input type="number" min="0" step="any" ${IN(84)} value="${f.p}" onchange="bpFillEdit(${i},'p',this.value)"></td><td><input type="number" min="0" step="any" ${IN(84)} value="${f.s}" onchange="bpFillEdit(${i},'s',this.value)"></td><td>${M(f.p*f.s)}</td><td><button class="bpx" title="삭제" onclick="bpFillDel(${i})">✕</button></td></tr>`).join("");
   const pl=qty?(P/avg-1)*100:0;
   const fills=`<h3 style="margin:16px 0 6px;font-size:14px">체결 기록 <span class="sub" style="margin:0">(직접 입력 · 이 브라우저에만 저장)</span></h3>
     <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><input id="bp-fd" type="date" value="${today}" ${IN(132).replace("text-align:right","text-align:left")}>
@@ -1228,11 +1266,31 @@ function bpHtml(S,cur){
     ${bar}
     ${fr?`<div style="overflow-x:auto;margin-top:6px"><table class="bpt"><thead><tr><th style="text-align:left">날짜</th><th>체결가</th><th>수량</th><th>금액</th><th></th></tr></thead><tbody>${fr}</tbody></table></div>${B.f.length>30?`<div class="sub" style="margin:4px 0 0">최근 30건만 표시(전체 ${B.f.length}건은 저장되어 있음)</div>`:""}`:""}`;
 
+  /* 6) 가정 가격별 예산 소진 계산 (가격은 사용자가 직접 정함) */
+  const rem0=bud?Math.max(0,bud-spent):0;
+  const bdate=n=>{let d=new Date(today+"T00:00:00Z"),c=Math.max(1,Math.ceil(n));for(let g=0;g<4000;g++){const w=d.getUTCDay();if(w!==0&&w!==6){c--;if(c<=0)break}d.setUTCDate(d.getUTCDate()+1)}return d.toISOString().slice(0,10)};
+  const spRows=B.sp.map((X,i)=>{
+    const x=B.b.find(y=>bpIn(B,y,X));let cells;
+    if(!x)cells=`<td colspan="8" style="text-align:left" class="sub">구간 밖 — 이 가격에서는 매수하지 않습니다</td>`;
+    else if(!bud)cells=`<td>${lab(x)}</td><td>${M(bpDaily(B,x))}</td><td colspan="6" class="sub" style="text-align:left">총 예산을 입력하면 계산됩니다</td>`;
+    else{const dly=bpDaily(B,x),days=dly>0?rem0/dly:0,add=rem0/X,qt=qty+add,av=qt?(spent+rem0)/qt:0,pl=av?(X/av-1)*100:0;
+      cells=`<td>${lab(x)}</td><td>${M(dly)}</td><td>${rem0?days.toFixed(1)+"거래일 ("+(days/B.dv).toFixed(1)+"주간)":"예산 소진됨"}</td><td>${rem0&&dly>0?bdate(days):"-"}</td><td>${Math.round(add).toLocaleString("en-US")}주</td><td>${Math.round(qt).toLocaleString("en-US")}주</td><td>${Pf(av)}</td><td style="color:${pl>=0?up:dn}">${sg(pl)}</td>`}
+    return `<tr><td><input type="number" min="0" step="any" ${IN(84)} value="${X}" onchange="bpSpEdit(${i},this.value)"></td>${cells}<td><button class="bpx" title="삭제" onclick="bpSpDel(${i})">✕</button></td></tr>`}).join("");
+  const reps=[...new Set(B.b.map(x=>Math.round(bpRep(x)*100)/100).filter(v=>v>0))].filter(v=>!B.sp.includes(v));
+  const sim=`<h3 style="margin:16px 0 6px;font-size:14px">가정 가격별 예산 소진 계산 <span class="sub" style="margin:0">(가격은 직접 정합니다)</span></h3>
+    <div class="sub" style="margin:0 0 6px">"주가가 이 가격에 머문다면" 남은 예산 ${bud?M(rem0)+"을":"을"} 하루 금액으로 다 쓰는 데 얼마나 걸리고, 평균 단가와 손익이 어떻게 되는지 계산합니다.</div>
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><label class="sub" style="margin:0">가정 가격 ${sy}<input id="bp-sp" type="number" min="0" step="any" ${IN(84)}></label><button class="bpb" onclick="bpSpAdd()">추가</button>
+    ${reps.length?`<span class="sub" style="margin:0">빠른 추가:</span>${reps.map(v=>`<button class="bpb" onclick="bpSpAdd(${v})">＋${Pf(v)}</button>`).join("")}`:""}</div>
+    ${spRows?`<div style="overflow-x:auto;margin-top:6px"><table class="bpt"><thead><tr><th>가정 가격</th><th>적용 구간</th><th>하루 매수</th><th>소진까지</th><th>소진 예정일</th><th>추가 수량</th><th>최종 수량</th><th>평균 단가</th><th>그 가격 손익</th><th></th></tr></thead><tbody>${spRows}</tbody></table></div>
+    <div class="sub" style="margin:6px 0 0">그 가격이 계속된다고 가정한 대략적인 계산입니다(주말만 제외, 휴장일 미반영). 최종 수량·평균 단가에는 위 체결 기록이 포함됩니다.</div>`:""}`;
+  let bk=0;try{bk=+localStorage.getItem("bp_bk")||0}catch(e){}
+  const hasData=Object.values(bpAll()).some(b=>b&&((b.b&&b.b.length)||(b.f&&b.f.length)||b.bud)),bdays=bk?Math.floor((Date.now()-bk)/864e5):null;
+  const bkNote=!hasData?"":(bk?(bdays>=7?`<span style="color:${OR}">⚠ 마지막 백업이 ${bdays}일 전입니다. 내보내기로 새로 백업해 두세요.</span>`:`마지막 백업: ${bdays?bdays+"일 전":"오늘"}`):`<span style="color:${OR}">⚠ 아직 백업한 적이 없습니다. 브라우저 데이터를 지우면 사라지므로 내보내기로 백업해 두세요.</span>`);
   const tools=`<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:14px;padding-top:10px;border-top:1px solid var(--bd)"><button class="bpb" onclick="bpExport()">내보내기(백업)</button>
     <label class="bpb" style="cursor:pointer">불러오기<input type="file" accept="application/json,.json" style="display:none" onchange="bpImport(this)"></label>
-    <span class="sub" style="margin:0">${BPMSG?esc(BPMSG):"모든 종목의 규칙·체결 기록이 이 브라우저에만 저장됩니다. 서버나 GitHub로 전송되지 않습니다."}</span></div>`;
+    <span class="sub" style="margin:0">${BPMSG?esc(BPMSG):"모든 종목의 규칙·체결 기록이 이 브라우저에만 저장됩니다. 서버나 GitHub로 전송되지 않습니다."}</span></div>${bkNote?`<div class="sub" style="margin:6px 0 0">${bkNote}</div>`:""}`;
   return `<div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap"><h2 style="margin:0">구간 매수 규칙 <span class="sub" style="margin:0">${esc(sym)} · 현재가가 속한 구간에 따라 하루 매수액이 정해집니다</span></h2></div>
-    <div style="margin-top:10px">${order}</div>${map}<div style="margin-top:14px">${edit}</div>${scen}${fills}${tools}`;
+    <div style="margin-top:10px">${order}</div>${map}<div style="margin-top:14px">${edit}</div>${scen}${sim}${fills}${tools}`;
 }
 
 function renderStock(){
