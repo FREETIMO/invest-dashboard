@@ -1073,7 +1073,7 @@ function blCard(S,up,dn,ac,mut){
     <div class="sub" style="margin:6px 0 0">RPO는 SEC 공시에 있는 과거 분기 값을 그대로 가져옵니다. 회사 발표 백로그는 실적 발표문에서 읽은 값을 갱신 때마다 저장해 쌓기 때문에 처음에는 1~2개뿐이고 분기가 지날수록 늘어납니다. ◆는 발표일 직전 분기 말에 맞춰 그렸고, 두 값은 정의가 달라 높이가 다른 것이 정상입니다.</div></section>`}
 /* ===== 구간 매수 규칙 (이 브라우저에만 저장: localStorage "bp_v1") ===== */
 let BPS=null,BPMSG="";
-const BP_DEF={FLY:[{h:15,l:13,w:15000,r:14},{h:13,l:11,w:20000,r:12},{h:11,l:null,w:30000,r:10.15}]};
+const BP_DEF={};   // 기본 규칙 없음: 모든 값은 사용자가 이 브라우저에서 직접 입력
 function bpAll(){if(BPS)return BPS;try{BPS=JSON.parse(localStorage.getItem("bp_v1")||"{}")||{}}catch(e){BPS={}}return BPS}
 function bpSaveAll(){try{localStorage.setItem("bp_v1",JSON.stringify(BPS))}catch(e){BPMSG="저장하지 못했습니다(브라우저 저장소가 막혀 있음)"}}
 function bpGet(sym){
