@@ -42,8 +42,34 @@ def retry(fn, what, warn, tries=3):
 
 
 # ---------- 항목별 수집 ----------
+def expected_asof():
+    """미국 정규장 마감 기준 '있어야 할' 최신 일봉 날짜(휴장일은 반영하지 않음)"""
+    try:
+        from zoneinfo import ZoneInfo
+        n = datetime.datetime.now(ZoneInfo("America/New_York"))
+    except Exception:
+        return None
+    d = n.date()
+    if n.weekday() >= 5 or (n.hour, n.minute) < (16, 30):
+        d -= datetime.timedelta(days=1)
+    while d.weekday() >= 5:
+        d -= datetime.timedelta(days=1)
+    return d.isoformat()
+
+
 def get_price(t, old_asof=None):
     h = t.history(period="5y", auto_adjust=False).dropna(subset=["Close"])
+    exp = expected_asof()
+    if exp and len(h) and day(h.index[-1]) < exp:
+        # 최신 일봉이 비어 있으면 조회 방식을 바꿔 한 번 더 받아 본다
+        try:
+            h2 = t.history(period="1mo", interval="1d", auto_adjust=False).dropna(subset=["Close"])
+            if len(h2) and day(h2.index[-1]) > day(h.index[-1]):
+                print(f"  [{t.ticker}] 대체 조회로 최신 일봉 확보: {day(h2.index[-1])}")
+                h = h2.combine_first(h) if False else h.combine_first(h2)
+        except Exception as e:
+            print(f"  [{t.ticker}] 대체 조회 실패: {e}")
+    print(f"  [{t.ticker}] 마지막 일봉:", [(day(i), round(float(v), 2)) for i, v in zip(h.index[-3:], h['Close'].iloc[-3:])], f"예상 기준일 {exp}")
     if len(h) < 5:
         raise ValueError(f"가격 데이터 부족({len(h)})")
     # 야후가 최신 일봉을 비우거나(NaN) 늦게 올리면 asof가 이전 값보다 과거로 후퇴함 -> 실패로 보고 재시도/이전 값 유지
@@ -56,6 +82,7 @@ def get_price(t, old_asof=None):
         "vh": vol,                                        # 일별 거래량(가격과 같은 날짜 순서): 거래량 급증 표시용
         "avgvol": int(sum(vol[-20:]) / len(vol[-20:])),
         "asof": day(h.index[-1]),
+        "exp": exp,
     }
 
 
@@ -845,7 +872,10 @@ def main():
                 warn.append(f"{sym}: 가격 수집 실패, 이전 값도 없음")
             time.sleep(2)
             continue
+        exp = pr.pop("exp", None)
         s.update(pr)
+        if exp and pr["asof"] < exp:
+            warn.append(f"{sym}: 최신 일봉이 예상({exp})보다 과거({pr['asof']}) - 야후 지연 또는 휴장일일 수 있음")
 
         info = retry(lambda: get_info(t), f"{sym} 기본정보", warn)
         s["info"] = info or {}
