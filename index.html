@@ -164,6 +164,21 @@ main#v-stock{align-items:start}
 @media(max-width:560px){.ntqc span{max-width:15em}}
 @media(max-width:560px){#ntm{align-items:flex-end;padding:0}#ntm .box{border-radius:16px 16px 0 0;max-height:88vh;width:100%}}
 .nth{margin:0 0 6px;font-size:14px}.ntth{margin:8px 0 12px;padding:10px 14px;border-left:4px solid var(--ac);background:rgba(127,127,127,.08);border-radius:6px;font-size:15px;line-height:1.7;font-weight:600;white-space:pre-wrap}
+.ntbar{position:relative;margin-top:6px}
+.ntax{position:absolute;left:0;right:0;top:34px;height:10px;border-radius:99px;background:rgba(127,127,127,.14);overflow:hidden}.ntax i{position:absolute;top:0;bottom:0;background:rgba(127,127,127,.16)}
+.ntq{position:absolute;top:16px;height:30px;padding-left:5px;border-left:1px solid var(--bd);font-size:11px;line-height:14px;color:var(--mut);white-space:nowrap}
+.ntnowl{position:absolute;top:0;height:46px;border-left:2px solid var(--up);z-index:3}.ntnowl span{position:absolute;top:-1px;left:5px;font-size:11px;font-weight:700;color:var(--up);white-space:nowrap}
+.ntev{position:absolute;left:0;top:60px;z-index:2}.ntbar:not([data-ok]) .ntev{visibility:hidden}
+.ntstem{position:absolute;width:0;border-left:1.5px solid var(--c);opacity:.55}.ntev.ap .ntstem{border-left-style:dashed}
+.ntdot{position:absolute;width:10px;height:10px;border-radius:50%;background:var(--c);border:2px solid var(--card)}.ntev.ap .ntdot{background:var(--card);border-color:var(--c)}
+.ntev .ntqc{position:relative}
+.ntbar:not(.v) .ntev{width:max-content;max-width:100%}
+.ntgap,.ntnowv{display:none;font-size:11px;color:var(--mut)}
+.ntbar.v{margin:8px 0 0 7px;padding:0 0 0 14px;border-left:3px solid var(--bd)}
+.ntbar.v .ntax,.ntbar.v .ntq,.ntbar.v .ntnowl,.ntbar.v .ntstem{display:none}
+.ntbar.v .ntgap{display:block;margin:2px 0 6px 2px}.ntbar.v .ntnowv{display:block;font-weight:700;color:var(--up);margin:0 0 4px 2px}
+.ntbar.v .ntev{position:relative;left:auto;top:auto;margin:0 0 6px}.ntbar.v .ntdot{left:-21px;top:9px}
+.ntbar.v .ntqc{border-radius:12px;white-space:normal;text-align:left}.ntbar.v .ntqc span{white-space:normal;overflow:visible;max-width:none}
 .ntstack{display:grid;gap:18px;margin-top:6px}.ntcol2{column-count:2;column-gap:22px}.ntcol2 .ntrow{break-inside:avoid}
 .ntgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(360px,1fr));gap:18px;margin-top:6px}
 .ntrow{display:flex;gap:10px;align-items:flex-start;padding:7px 8px;border-bottom:1px dashed var(--bd);font-size:13.5px;line-height:1.55}.ntrow.on{background:rgba(46,158,107,.08)}
@@ -1795,6 +1810,22 @@ function ntApply(){const root=document.getElementById("a-notes");if(!root)return
   const b=document.getElementById("nt-more");if(b){b.style.display=q?"none":"";b.textContent=NT_QALL?"접기 ▴":`더 보기 (${nex}개) ▾`}}
 let NT_QS=[],NT_QI=-1;
 function ntVis(){const g=(NT_QS[NT_QI]||{}).g||"q";return[...document.querySelectorAll(`#a-notes .ntqc[data-g="${g}"]`)].filter(b=>b.style.display!=="none").map(b=>+b.dataset.i)}
+/* ===== 타임라인 바 배치 (가로 바 / 좁은 화면은 세로) ===== */
+function ntTlLayout(bar){
+  const W=bar.clientWidth;if(!W)return;if(bar._w===W&&bar.dataset.ok)return;bar._w=W;
+  const evs=[...bar.querySelectorAll(".ntev")],vert=W<640;bar.classList.toggle("v",vert);
+  if(vert){evs.forEach(e=>{e.style.left="";e.style.top="";e.querySelector(".ntdot").removeAttribute("style");e.querySelector(".ntstem").removeAttribute("style")});bar.style.height="";bar.dataset.ok="1";return}
+  const t0=+bar.dataset.t0,t1=+bar.dataset.t1,AXB=44,Y0=60,PITCH=40,lanes=[];
+  evs.forEach(e=>{e.style.left="0px";e.style.top=Y0+"px"});
+  evs.forEach(e=>{const px=Math.max(6,Math.min(W-6,(+e.dataset.t-t0)/(t1-t0)*W)),w=e.offsetWidth;
+    const left=Math.max(0,Math.min(W-w,px-w/2));let L=0;while(lanes[L]!==undefined&&left<lanes[L]+8)L++;lanes[L]=left+w;
+    const top=Y0+L*PITCH;e.style.left=left+"px";e.style.top=top+"px";
+    const st=e.querySelector(".ntstem"),dt=e.querySelector(".ntdot");
+    st.style.left=(px-left-.75)+"px";st.style.top=(AXB-top)+"px";st.style.height=(top-AXB)+"px";
+    dt.style.left=(px-left-5)+"px";dt.style.top=(34-top)+"px"});
+  bar.style.height=(Y0+Math.max(1,lanes.length)*PITCH-6)+"px";bar.dataset.ok="1"}
+(function(){let to=0;const run=()=>{document.querySelectorAll(".ntbar").forEach(b=>{if(!b._ro){b._ro=new ResizeObserver(()=>ntTlLayout(b));b._ro.observe(b)}if(!b.dataset.ok)ntTlLayout(b)})};
+  new MutationObserver(()=>{cancelAnimationFrame(to);to=requestAnimationFrame(run)}).observe(document.body,{childList:true,subtree:true})})();
 function ntOpen(i){const o=NT_QS[i];if(!o)return;NT_QI=i;let m=document.getElementById("ntm");
   if(!m){m=document.createElement("div");m.id="ntm";m.onclick=e=>{if(e.target===m)ntClose()};document.body.appendChild(m)}
   const v=ntVis(),p=v.indexOf(i),x=o.x;
@@ -1835,9 +1866,26 @@ function ntCard(sym,S){
     return `<div class="ntrow${o.on?" on":""}" style="${stripe(o)}"><span class="tg" style="background:${ty[1]};color:#fff">${ty[0]}</span><div style="flex:1;min-width:0">${ctag(o)}${star(o)}<b>${esc(t.cond)}</b>${t.act?` <span class="sub" style="margin:0">→ ${esc(t.act)}</span>`:""}</div><div style="text-align:right">${stat}</div></div>`}).join("")}</div></div>`:"";
   const TLf=TL.filter(F).sort((a,b)=>byStar(a,b)||((a.iso&&b.iso)?a.iso.localeCompare(b.iso):(a.iso?-1:b.iso?1:a.i-b.i)));
   NT_QS=[];
-  const tl=TLf.length?`<div><h3 class="nth">타임라인</h3><div class="ntqw">${TLf.map(o=>{const{x,dd}=o,past=dd!=null&&dd<0,i=NT_QS.length,lab=x.lab||x.d||"",tt=String(x.title||"").trim()||(String(x.t||"").length>22?String(x.t).slice(0,22)+"…":String(x.t||""));
-    NT_QS.push({x:{q:tt,a:x.t||"",src:x.src},cat:o.cat,star:o.star,col:ntCol(o.cat),g:"t",meta:lab+(dd==null?"":dd>0?" · D-"+dd:dd===0?" · 오늘":" · "+(-dd)+"일 지남"),kind:x.k||""});
-    return `<button class="ntqc" data-i="${i}" data-g="t" title="${esc(tt)}" style="${past?"opacity:.6":""}" onclick="ntOpen(${i})">${showCat?`<b style="color:${ntCol(o.cat)};font-size:11.5px;flex:none">${esc(o.cat)}</b>`:""}${o.star?'<span style="color:#d99a00;overflow:visible">★</span>':""}<b style="flex:none;color:var(--mut);font-weight:600">${esc(lab)}</b><span>${esc(tt)}</span></button>`}).join("")}</div></div>`:"";
+  const tlBtn=(o,i,lab,tt,past)=>`<button class="ntqc" data-i="${i}" data-g="t" title="${esc(tt)}" style="${past?"opacity:.6":""}" onclick="ntOpen(${i})">${showCat?`<b style="color:${ntCol(o.cat)};font-size:11.5px;flex:none">${esc(o.cat)}</b>`:""}${o.star?'<span style="color:#d99a00;overflow:visible">★</span>':""}<b style="flex:none;color:var(--mut);font-weight:600">${esc(lab)}</b><span>${esc(tt)}</span></button>`;
+  const tlInfo=o=>{const{x,dd}=o,i=NT_QS.length,lab=x.lab||x.d||"",tt=String(x.title||"").trim()||(String(x.t||"").length>22?String(x.t).slice(0,22)+"…":String(x.t||""));
+    NT_QS.push({x:{q:tt,a:x.t||"",src:x.src},cat:o.cat,star:o.star,col:ntCol(o.cat),g:"t",meta:lab+(dd==null?"":dd>0?" · D-"+dd:dd===0?" · 오늘":" · "+(-dd)+"일 지남"),kind:x.k||""});return{i,lab,tt,past:dd!=null&&dd<0}};
+  NT_QS=[];
+  const TLd=TLf.filter(o=>o.iso).sort((a,b)=>a.iso.localeCompare(b.iso)),TLu=TLf.filter(o=>!o.iso);
+  let tl="";
+  if(TLf.length){
+    let bar="";
+    if(TLd.length){
+      const DAY=864e5,todayMs=Date.parse(bpToday()),ms=o=>Date.parse(o.iso),qS=m=>{const d=new Date(m);return Date.UTC(d.getUTCFullYear(),Math.floor(d.getUTCMonth()/3)*3,1)},qN=m=>{const d=new Date(m);return Date.UTC(d.getUTCFullYear(),Math.floor(d.getUTCMonth()/3)*3+3,1)};
+      const t0=qS(Math.min(todayMs,ms(TLd[0]))),t1=qN(Math.max(todayMs,ms(TLd[TLd.length-1]))),pc=m=>((m-t0)/(t1-t0)*100).toFixed(3);
+      const qs=[];for(let m=t0;m<t1;m=qN(m))qs.push(m);const step=qs.length>20?4:qs.length>10?2:1;
+      const seg=qs.map((m,k)=>k%2?`<i style="left:${pc(m)}%;width:${((qN(m)-m)/(t1-t0)*100).toFixed(3)}%"></i>`:"").join("");
+      const tick=qs.map((m,k)=>{if(k%step)return"";const d=new Date(m),q=d.getUTCMonth()/3+1;return `<div class="ntq" style="left:${pc(m)}%">${q===1||k===0?d.getUTCFullYear()+" ":""}Q${q}</div>`}).join("");
+      const nowL=(todayMs>=t0&&todayMs<=t1)?`<div class="ntnowl" style="left:${pc(todayMs)}%"><span>오늘</span></div>`:"";
+      let prev=todayMs,evs=TLd.map((o,k)=>{const m=ms(o),f=tlInfo(o),ap=String(o.x.d||"").length<10,gm=Math.round((m-prev)/DAY/30.44),gl=gm>=12?"약 "+(gm/12).toFixed(1).replace(".0","")+"년":"약 "+gm+"개월";prev=m;
+        return `${gm>=1?`<div class="ntgap">▾ ${k===0?"오늘부터 ":""}${gl} 뒤</div>`:""}<div class="ntev${ap?" ap":""}" data-t="${m}" style="--c:${ntCol(o.cat)}"><span class="ntstem"></span><span class="ntdot"></span>${tlBtn(o,f.i,f.lab,f.tt,f.past)}</div>`}).join("");
+      bar=`<div class="ntbar" data-t0="${t0}" data-t1="${t1}"><div class="ntax">${seg}</div>${tick}${nowL}<div class="ntnowv">오늘</div>${evs}</div>`}
+    const und=TLu.length?`<div class="ntqw" style="margin-top:8px"><span class="sub" style="margin:0 4px 0 0">날짜 미정</span>${TLu.map(o=>{const f=tlInfo(o);return tlBtn(o,f.i,f.lab,f.tt,f.past)}).join("")}</div>`:"";
+    tl=`<div><h3 class="nth">타임라인</h3>${bar}${und}</div>`}
   const rec=o=>(o.x.d?Date.parse(o.x.d)||0:0),QAs=QA.map((o,i)=>(o.i=i,o)).filter(F).sort((a,b)=>byStar(a,b)||(rec(b)-rec(a))||(b.i-a.i));
   let kq=0;QAs.forEach(o=>{o.ex=!o.star&&(++kq>12)});   // ★ + 최근 12개만 기본 표시
   const qa=QAs.length?`<div class="ntqa"><div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:4px"><h3 class="nth" style="margin:0">Q&amp;A <span class="sub" style="margin:0">${QAs.length}개</span></h3><input id="nt-q" type="search" placeholder="Q&A 검색 (질문·답변)" value="${esc(NT_Q)}" oninput="ntSearch(this.value)" style="flex:1;min-width:180px;max-width:360px;font:inherit;padding:5px 10px;border:1px solid var(--bd);border-radius:8px;background:transparent;color:var(--tx)"><span id="nt-qc" class="sub" style="margin:0"></span></div><div class="ntqw">${QAs.map(o=>{const x=o.x,i=NT_QS.length;NT_QS.push({x,cat:o.cat,star:o.star,col:ntCol(o.cat),g:"q"});const t=String(x.q||""),sh=t;return `<button class="ntqc" data-i="${i}" data-g="q" data-x="${o.ex?1:0}" data-s="${esc((t+" "+String(x.a||"")).toLowerCase())}" title="${esc(t)}" onclick="ntOpen(${i})">${showCat?`<b style="color:${ntCol(o.cat)};font-size:11.5px;flex:none">${esc(o.cat)}</b>`:""}${o.star?'<span style="color:#d99a00;overflow:visible">★</span>':""}<span>${esc(sh)}</span></button>`}).join("")}</div>${QAs.some(o=>o.ex)?`<button id="nt-more" onclick="ntMore()" style="margin-top:8px;padding:5px 14px;border:1px solid var(--bd);border-radius:6px;background:transparent;color:var(--tx);font:inherit;cursor:pointer"></button>`:""}</div>`:"";
