@@ -16,39 +16,44 @@
         "k": "자금",
         "cat": "자금·재무",
         "star": true,
-        "t": "추가 자금이 없고 3분기 소진 속도가 이어지면 런웨이가 4분기 안팎으로 줄어드는 때입니다. 증자 가능성이 커지는 만큼, 좋은 매수 기회가 나올 수도 있습니다."
+        "t": "추가 자금이 없고 3분기 소진 속도가 이어지면 런웨이가 4분기 안팎으로 줄어드는 때입니다. 증자 가능성이 커지는 만큼, 좋은 매수 기회가 나올 수도 있습니다.",
+        "title": "런웨이 4분기 안팎으로 축소"
       },
       {
         "d": "2027-03",
         "lab": "2027년 1분기",
         "k": "계획",
         "cat": "기술·발사",
-        "t": "Alpha Flight 8 — Block II 첫 비행 (보안 고객 요청으로 연기됨)",
-        "src": "https://investors.fireflyspace.com/node/9131/pdf"
+        "t": "정부 보안 고객의 요청으로 2027년 1분기로 연기됐습니다. Block II 형이 처음 비행하는 임무입니다.",
+        "src": "https://investors.fireflyspace.com/node/9131/pdf",
+        "title": "Alpha Flight 8 — Block II 첫 비행"
       },
       {
         "d": "2027-12",
         "lab": "2027년",
         "k": "계획",
         "cat": "기술·발사",
-        "t": "Eclipse 첫 발사 목표 — 엔진 인증 시험과 1단 납품에 달림",
-        "src": "https://investors.fireflyspace.com/node/9131/pdf"
+        "t": "엔진(Miranda) 인증 시험 진행과 1단 납품에 달려 있습니다.",
+        "src": "https://investors.fireflyspace.com/node/9131/pdf",
+        "title": "Eclipse 첫 발사 목표"
       },
       {
         "d": "2027-12",
         "lab": "2027년",
         "k": "계획",
         "cat": "기술·발사",
-        "t": "Blue Ghost 2호(Riders to the Dark) 발사 예상 — 시점은 우주선 납품과 발사 창에 달림",
-        "src": "https://investors.fireflyspace.com/node/9131/pdf"
+        "t": "임무명은 Riders to the Dark입니다. 시점은 우주선 납품과 발사 창 확정에 달려 있습니다.",
+        "src": "https://investors.fireflyspace.com/node/9131/pdf",
+        "title": "Blue Ghost 2호 발사 예상"
       },
       {
         "d": "2028-12",
         "lab": "2028년",
         "k": "계획",
         "cat": "기술·발사",
-        "t": "Blue Ghost 3호 목표, 스웨덴 Esrange 첫 Alpha 발사(빠르면)",
-        "src": "https://investors.fireflyspace.com/node/9131/pdf"
+        "t": "Blue Ghost 3호는 2028년 목표이고, 스웨덴 Esrange에서의 첫 Alpha 발사는 빠르면 2028년입니다.",
+        "src": "https://investors.fireflyspace.com/node/9131/pdf",
+        "title": "Blue Ghost 3호 · 스웨덴 첫 Alpha"
       }
     ],
     "qa": [
