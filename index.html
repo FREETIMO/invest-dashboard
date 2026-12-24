@@ -145,7 +145,19 @@ main#v-stock{align-items:start}
 .flash{animation:flashk 1.6s ease-out}
 .ntnow{margin:8px 0 10px;padding:9px 12px;border:1px solid rgba(217,154,0,.55);background:rgba(217,154,0,.08);border-radius:8px;font-size:13.5px;line-height:1.6}.ntnr{padding:2px 0}
 .ntchips{display:flex;flex-wrap:wrap;gap:2px;margin:6px 0 4px}.ntc{font-size:11.5px;font-weight:700;margin-right:6px}
-.ntqa{margin-top:18px}.ntqa .ntq>div{max-width:920px}
+.ntqa{margin-top:18px}
+.ntqw{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.ntqc{display:inline-flex;align-items:center;gap:6px;max-width:100%;padding:5px 12px;border:1px solid var(--bd);border-radius:99px;background:transparent;color:var(--tx);font:inherit;font-size:13px;cursor:pointer;line-height:1.4}
+.ntqc:hover{border-color:var(--ac)}.ntqc i{width:8px;height:8px;border-radius:2px;flex:none}.ntqc span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#ntm{position:fixed;inset:0;z-index:100;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.58);padding:16px}
+#ntm.on{display:flex}
+#ntm .box{background:var(--card);color:var(--tx);border:1px solid var(--bd);border-radius:14px;width:min(760px,100%);max-height:84vh;display:flex;flex-direction:column;box-shadow:0 12px 40px rgba(0,0,0,.4)}
+#ntm .hd{display:flex;align-items:center;gap:8px;padding:12px 16px;border-bottom:1px solid var(--bd);font-size:12px;color:var(--mut)}
+#ntm .bd{padding:14px 18px 18px;overflow:auto;line-height:1.75;font-size:14.5px}
+#ntm .bd h4{margin:0 0 10px;font-size:16.5px;line-height:1.5}
+#ntm .bt{border:1px solid var(--bd);background:transparent;color:var(--tx);border-radius:8px;padding:3px 10px;font:inherit;cursor:pointer}
+#ntm .bt:disabled{opacity:.35;cursor:default}
+@media(max-width:560px){#ntm{align-items:flex-end;padding:0}#ntm .box{border-radius:16px 16px 0 0;max-height:88vh;width:100%}}
 .nth{margin:0 0 6px;font-size:14px}.ntth{margin:8px 0 12px;padding:10px 14px;border-left:4px solid var(--ac);background:rgba(127,127,127,.08);border-radius:6px;font-size:15px;line-height:1.7;font-weight:600;white-space:pre-wrap}
 .ntgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(360px,1fr));gap:18px;margin-top:6px}
 .ntrow{display:flex;gap:10px;align-items:flex-start;padding:7px 8px;border-bottom:1px dashed var(--bd);font-size:13.5px;line-height:1.55}.ntrow.on{background:rgba(46,158,107,.08)}
@@ -540,7 +552,7 @@ async function loadStocks(){
   }catch(e){stkState="data/stocks.json을 불러오지 못했습니다 ("+e.message+")"}
   renderStock();
 }
-function pickStock(k){curSym=k;NT_CAT="전체";NT_Q="";NT_QALL=false;newsTag="전체";secTag="전체";conTag="전체";renderStock()}
+function pickStock(k){try{ntClose()}catch(e){}curSym=k;NT_CAT="전체";NT_Q="";NT_QALL=false;newsTag="전체";secTag="전체";conTag="전체";renderStock()}
 function setRange(r){curRange=r;renderStock()}
 function setNewsTag(t){newsTag=t;renderStock()}
 function setSecTag(t){secTag=t;renderStock()}
@@ -1707,10 +1719,20 @@ let NT_CAT="전체",NT_Q="",NT_QALL=false;
 function ntSearch(v){NT_Q=v;ntApply()}
 function ntMore(){NT_QALL=!NT_QALL;ntApply()}
 function ntApply(){const root=document.getElementById("a-notes");if(!root)return;
-  const q=NT_Q.trim().toLowerCase(),rows=[...root.querySelectorAll(".ntq")],nex=rows.filter(r=>r.dataset.x==="1").length;let shown=0;
+  const q=NT_Q.trim().toLowerCase(),rows=[...root.querySelectorAll(".ntqc")],nex=rows.filter(r=>r.dataset.x==="1").length;let shown=0;
   rows.forEach(r=>{const m=!q||r.dataset.s.includes(q),vis=m&&(q||r.dataset.x!=="1"||NT_QALL);r.style.display=vis?"":"none";if(vis)shown++});
   const c=document.getElementById("nt-qc");if(c)c.textContent=q?(shown?`${shown}개 일치`:"일치하는 Q&A가 없습니다"):"";
   const b=document.getElementById("nt-more");if(b){b.style.display=q?"none":"";b.textContent=NT_QALL?"접기 ▴":`더 보기 (${nex}개) ▾`}}
+let NT_QS=[],NT_QI=-1;
+function ntVis(){return[...document.querySelectorAll("#a-notes .ntqc")].filter(b=>b.style.display!=="none").map(b=>+b.dataset.i)}
+function ntOpen(i){const o=NT_QS[i];if(!o)return;NT_QI=i;let m=document.getElementById("ntm");
+  if(!m){m=document.createElement("div");m.id="ntm";m.onclick=e=>{if(e.target===m)ntClose()};document.body.appendChild(m)}
+  const v=ntVis(),p=v.indexOf(i),x=o.x;
+  m.innerHTML=`<div class="box" role="dialog" aria-modal="true"><div class="hd"><span style="color:${o.col};font-weight:700">${esc(o.cat)}</span>${o.star?'<span style="color:#d99a00">★ 핵심</span>':""}${x.d?`<span>${esc(sd(x.d))}</span>`:""}<span style="flex:1"></span><span>${p>=0?(p+1)+" / "+v.length:""}</span><button class="bt" onclick="ntNav(-1)" ${p<=0?"disabled":""} title="이전 (←)">◀</button><button class="bt" onclick="ntNav(1)" ${p<0||p>=v.length-1?"disabled":""} title="다음 (→)">▶</button><button class="bt" onclick="ntClose()" title="닫기 (Esc)">✕</button></div><div class="bd"><h4>${esc(x.q)}</h4><div style="white-space:pre-wrap">${esc(x.a)}</div>${x.src?`<div style="margin-top:12px"><a href="${esc(x.src)}" target="_blank" rel="noopener" class="sub" style="margin:0">출처 ↗</a></div>`:""}</div></div>`;
+  m.classList.add("on");document.body.style.overflow="hidden";m.querySelector(".bd").scrollTop=0}
+function ntClose(){const m=document.getElementById("ntm");if(m)m.classList.remove("on");document.body.style.overflow="";NT_QI=-1}
+function ntNav(d){const v=ntVis(),p=v.indexOf(NT_QI),n=p+d;if(p>=0&&n>=0&&n<v.length)ntOpen(v[n])}
+document.addEventListener("keydown",e=>{if(NT_QI<0)return;if(e.key==="Escape")ntClose();else if(e.key==="ArrowLeft")ntNav(-1);else if(e.key==="ArrowRight")ntNav(1)});
 function ntCats(){const c=NOTES&&Array.isArray(NOTES._cats)&&NOTES._cats.length?NOTES._cats:NT_DEF_CATS;return c.map(String)}
 function ntCol(cat){const i=ntCats().indexOf(cat);return i<0?"#8e99a8":NT_PAL[i%NT_PAL.length]}
 function ntSetCat(c){NT_CAT=c;const y=scrollY;renderStock();scrollTo(0,y)}
@@ -1741,8 +1763,9 @@ function ntCard(sym,S){
   const tl=TLf.length?`<div><h3 class="nth">타임라인</h3>${TLf.map(o=>{const{x,dd}=o,past=dd!=null&&dd<0;
     return `<div class="ntrow" style="${stripe(o)};${past?"opacity:.6":""}"><div style="min-width:92px"><b>${esc(x.lab||x.d||"")}</b><div class="sub" style="margin:0">${dd==null?"":dd>0?"D-"+dd:dd===0?"오늘":(-dd)+"일 지남"}</div></div><div style="flex:1;min-width:0">${ctag(o)}${star(o)}${x.k?`<span class="tg" style="background:var(--bd);color:var(--tx);margin-right:6px">${esc(x.k)}</span>`:""}${esc(x.t)}${x.src?` <a href="${esc(x.src)}" target="_blank" rel="noopener" class="sub" style="margin:0">출처 ↗</a>`:""}</div></div>`}).join("")}</div>`:"";
   const rec=o=>(o.x.d?Date.parse(o.x.d)||0:0),QAs=QA.map((o,i)=>(o.i=i,o)).filter(F).sort((a,b)=>byStar(a,b)||(rec(b)-rec(a))||(b.i-a.i));
-  let kq=0;QAs.forEach(o=>{o.ex=!o.star&&(++kq>5)});   // ★ + 최근 5개만 기본 표시
-  const qa=QAs.length?`<div class="ntqa"><div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:4px"><h3 class="nth" style="margin:0">Q&amp;A <span class="sub" style="margin:0">${QAs.length}개</span></h3><input id="nt-q" type="search" placeholder="Q&A 검색 (질문·답변)" value="${esc(NT_Q)}" oninput="ntSearch(this.value)" style="flex:1;min-width:180px;max-width:360px;font:inherit;padding:5px 10px;border:1px solid var(--bd);border-radius:8px;background:transparent;color:var(--tx)"><span id="nt-qc" class="sub" style="margin:0"></span></div>${QAs.map(o=>{const x=o.x;return `<details class="ntq" data-x="${o.ex?1:0}" data-s="${esc((String(x.q||"")+" "+String(x.a||"")).toLowerCase())}" style="${stripe(o)};padding-left:8px"><summary>${ctag(o)}${star(o)}<b>${esc(x.q)}</b>${x.d?` <span class="sub" style="margin:0">${esc(sd(x.d))}</span>`:""}</summary><div style="white-space:pre-wrap;margin:6px 0 4px;line-height:1.7">${esc(x.a)}</div>${x.src?`<a href="${esc(x.src)}" target="_blank" rel="noopener" class="sub" style="margin:0">출처 ↗</a>`:""}</details>`}).join("")}${QAs.some(o=>o.ex)?`<button id="nt-more" onclick="ntMore()" style="margin-top:8px;padding:5px 14px;border:1px solid var(--bd);border-radius:6px;background:transparent;color:var(--tx);font:inherit;cursor:pointer"></button>`:""}</div>`:"";
+  let kq=0;QAs.forEach(o=>{o.ex=!o.star&&(++kq>12)});   // ★ + 최근 12개만 기본 표시
+  NT_QS=[];
+  const qa=QAs.length?`<div class="ntqa"><div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:4px"><h3 class="nth" style="margin:0">Q&amp;A <span class="sub" style="margin:0">${QAs.length}개</span></h3><input id="nt-q" type="search" placeholder="Q&A 검색 (질문·답변)" value="${esc(NT_Q)}" oninput="ntSearch(this.value)" style="flex:1;min-width:180px;max-width:360px;font:inherit;padding:5px 10px;border:1px solid var(--bd);border-radius:8px;background:transparent;color:var(--tx)"><span id="nt-qc" class="sub" style="margin:0"></span></div><div class="ntqw">${QAs.map(o=>{const x=o.x,i=NT_QS.length;NT_QS.push({x,cat:o.cat,star:o.star,col:ntCol(o.cat)});const t=String(x.q||""),sh=t.length>30?t.slice(0,30)+"…":t;return `<button class="ntqc" data-i="${i}" data-x="${o.ex?1:0}" data-s="${esc((t+" "+String(x.a||"")).toLowerCase())}" title="${esc(t)}" onclick="ntOpen(${i})"><i style="background:${ntCol(o.cat)}"></i>${o.star?'<span style="color:#d99a00;overflow:visible">★</span>':""}<span>${esc(sh)}</span></button>`}).join("")}</div>${QAs.some(o=>o.ex)?`<button id="nt-more" onclick="ntMore()" style="margin-top:8px;padding:5px 14px;border:1px solid var(--bd);border-radius:6px;background:transparent;color:var(--tx);font:inherit;cursor:pointer"></button>`:""}</div>`:"";
   return `<section class="card c12" id="a-notes"><h2>내 메모 <span class="sub" style="margin:0">${esc(sym)}</span>${age}<a class="ghl" href="notes-tool.html" target="_blank" rel="noopener" style="float:right;font-weight:400;font-size:12px" title="메모 입력 도구 열기">✎ 편집 도구 ↗</a></h2>
   ${N.thesis?`<div class="ntth">${esc(N.thesis)}</div>`:""}${now}${chips}
   <div class="ntgrid">${trig}${tl}</div>${qa}${(trig||tl||qa)?"":'<div class="sub" style="margin-top:8px">이 주제의 메모가 없습니다.</div>'}</section>`}
