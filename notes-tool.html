@@ -43,6 +43,7 @@ label.l{display:block;font-size:12px;color:var(--mut);margin-bottom:2px}
   <div class="bar" style="margin-top:8px"><input type="text" id="newSym" placeholder="종목 코드 (예: FLY)" style="width:180px"><button id="addSym">종목 추가</button><button id="delSym" class="x">현재 종목 메모 삭제</button></div>
 </div>
 
+<div class="card"><h2>주제 목록</h2><div class="sub" style="margin-bottom:6px">쉼표(,)로 구분합니다. 순서대로 색이 정해지며, 모든 종목이 같이 씁니다. 바꾸면 아래 "주제" 선택칸에 바로 반영됩니다.</div><input type="text" id="cats" oninput="CATS=this.value.split(',').map(x=>x.trim()).filter(Boolean);draw()"></div>
 <div id="ed"></div>
 
 <div class="card">
@@ -53,13 +54,15 @@ label.l{display:block;font-size:12px;color:var(--mut);margin-bottom:2px}
 </div>
 
 <script>
-let D={},cur=null;
+let D={},cur=null,CATS=["자금·재무","사업·계약","기술·발사","시장·경쟁","리스크","매매 전략"];
 const $=id=>document.getElementById(id),esc=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const today=()=>{const d=new Date(Date.now()+9*36e5);return d.toISOString().slice(0,10)};
 const rid=()=>Math.random().toString(36).slice(2,7);
 function norm(N){N=N||{};N.timeline=N.timeline||[];N.qa=N.qa||[];N.triggers=N.triggers||[];return N}
-function setData(o){D={};Object.keys(o||{}).forEach(k=>D[k.toUpperCase()]=norm(o[k]));cur=Object.keys(D)[0]||null;draw()}
+function setData(o){D={};if(o&&Array.isArray(o._cats)&&o._cats.length)CATS=o._cats.map(String);Object.keys(o||{}).filter(k=>k!=="_cats").forEach(k=>D[k.toUpperCase()]=norm(o[k]));cur=Object.keys(D)[0]||null;draw()}
+function meta(kind,i,x){return `<div class="full" style="display:flex;gap:14px;align-items:center;flex-wrap:wrap"><span><label class="l" style="display:inline;margin-right:6px">주제</label><select onchange="D[cur].${kind}[${i}].cat=this.value;out()"><option value="">(자동)</option>${CATS.map(c=>`<option ${x.cat===c?"selected":""}>${esc(c)}</option>`).join("")}</select></span><label style="cursor:pointer"><input type="checkbox" ${x.star?"checked":""} onchange="D[cur].${kind}[${i}].star=this.checked;out()"> ★ 핵심 (위로 올림)</label></div>`}
 function draw(){
+  if(document.activeElement!==$("cats"))$("cats").value=CATS.join(", ");
   $("syms").innerHTML=Object.keys(D).map(k=>`<button class="${k===cur?"on":""}" onclick="cur='${k}';draw()">${k}</button>`).join("")||'<span class="sub">종목이 없습니다. 아래에서 추가하세요.</span>';
   const N=cur&&D[cur];if(!N){$("ed").innerHTML="";out();return}
   $("ed").innerHTML=`
@@ -72,7 +75,7 @@ function draw(){
      <div>${t.when&&t.when.kind&&t.when.kind!=="date"?`<label class="l">기호</label><select onchange="D[cur].triggers[${i}].when.op=this.value;out()">${["<=","<",">=",">"].map(o=>`<option ${t.when.op===o?"selected":""}>${o}</option>`).join("")}</select>`:""}</div>
      <div>${t.when&&t.when.kind?`<label class="l">${t.when.kind==="date"?"날짜 (YYYY-MM-DD)":t.when.kind==="gain"?"퍼센트":"가격"}</label><input type="text" value="${esc(t.when.v==null?"":t.when.v)}" oninput="setVal(${i},this.value)">`:""}</div>
      <div class="full"><label class="l">충족되면 할 일 (선택)</label><input type="text" value="${esc(t.act||"")}" oninput="D[cur].triggers[${i}].act=this.value;out()"></div>
-     <div class="full"><button class="x" onclick="D[cur].triggers.splice(${i},1);draw()">삭제</button></div></div>`).join("")}
+     ${meta("triggers",i,t)}<div class="full"><button class="x" onclick="D[cur].triggers.splice(${i},1);draw()">삭제</button></div></div>`).join("")}
    <div style="margin-top:8px"><button onclick="D[cur].triggers.push({id:rid(),type:'watch',cond:''});draw()">+ 트리거 추가</button></div></div>
   <div class="card"><h2>${cur} · 타임라인</h2><div class="sub" style="margin-bottom:6px">날짜는 2027-06-30 / 2027-06 / 2027 중 하나로 쓰면 D-day가 계산됩니다. 표시 문구에 "2027년 중반"처럼 쓰면 카드에는 그 문구로 보입니다.</div>
    ${N.timeline.map((x,i)=>`<div class="row r-tl">
@@ -81,7 +84,7 @@ function draw(){
      <div><label class="l">종류 (선택)</label><input type="text" value="${esc(x.k||"")}" placeholder="자금·계약·발사" oninput="D[cur].timeline[${i}].k=this.value;out()"></div>
      <div><label class="l">출처 링크 (선택)</label><input type="text" value="${esc(x.src||"")}" oninput="D[cur].timeline[${i}].src=this.value;out()"></div>
      <div class="full"><label class="l">내용</label><textarea oninput="D[cur].timeline[${i}].t=this.value;out()">${esc(x.t||"")}</textarea></div>
-     <div class="full"><button class="x" onclick="D[cur].timeline.splice(${i},1);draw()">삭제</button></div></div>`).join("")}
+     ${meta("timeline",i,x)}<div class="full"><button class="x" onclick="D[cur].timeline.splice(${i},1);draw()">삭제</button></div></div>`).join("")}
    <div style="margin-top:8px"><button onclick="D[cur].timeline.push({d:'',t:''});draw()">+ 일정 추가</button></div></div>
   <div class="card"><h2>${cur} · Q&amp;A</h2>
    ${N.qa.map((x,i)=>`<div class="row r-qa">
@@ -89,15 +92,15 @@ function draw(){
      <div><label class="l">작성일</label><input type="text" value="${esc(x.d||"")}" oninput="D[cur].qa[${i}].d=this.value;out()"></div>
      <div class="full"><label class="l">답변 (줄바꿈 그대로 표시)</label><textarea style="min-height:110px" oninput="D[cur].qa[${i}].a=this.value;out()">${esc(x.a||"")}</textarea></div>
      <div class="full"><label class="l">출처 링크 (선택)</label><input type="text" value="${esc(x.src||"")}" oninput="D[cur].qa[${i}].src=this.value;out()"></div>
-     <div class="full"><button class="x" onclick="D[cur].qa.splice(${i},1);draw()">삭제</button></div></div>`).join("")}
+     ${meta("qa",i,x)}<div class="full"><button class="x" onclick="D[cur].qa.splice(${i},1);draw()">삭제</button></div></div>`).join("")}
    <div style="margin-top:8px"><button onclick="D[cur].qa.push({q:'',a:'',d:today()});draw()">+ Q&amp;A 추가</button></div></div>`;
   out()}
 function setKind(i,k){const t=D[cur].triggers[i];if(!k)delete t.when;else t.when={kind:k,op:k==="gain"?">=":"<=",v:t.when&&t.when.v!=null?t.when.v:""};if(k==="date")delete t.when.op;draw()}
 function setVal(i,v){const w=D[cur].triggers[i].when;w.v=w.kind==="date"?v.trim():(v.trim()===""?"":Number(v));out()}
-function clean(){const R={};Object.keys(D).forEach(k=>{const N=JSON.parse(JSON.stringify(D[k]));
+function clean(){const R={_cats:CATS.slice()};Object.keys(D).forEach(k=>{const N=JSON.parse(JSON.stringify(D[k]));
   N.timeline=N.timeline.filter(x=>(x.t||"").trim()||(x.d||"").trim());N.qa=N.qa.filter(x=>(x.q||"").trim());N.triggers=N.triggers.filter(x=>(x.cond||"").trim());
   N.triggers.forEach(t=>{if(!t.id)t.id=rid();if(t.when&&(t.when.v===""||t.when.v==null||Number.isNaN(t.when.v)))delete t.when;if(!t.act)delete t.act});
-  N.timeline.forEach(x=>{["lab","k","src"].forEach(f=>{if(!x[f])delete x[f]})});N.qa.forEach(x=>{["d","src"].forEach(f=>{if(!x[f])delete x[f]})});
+  [N.timeline,N.qa,N.triggers].forEach(L=>L.forEach(x=>{["cat","star"].forEach(f=>{if(!x[f])delete x[f]})}));N.timeline.forEach(x=>{["lab","k","src"].forEach(f=>{if(!x[f])delete x[f]})});N.qa.forEach(x=>{["d","src"].forEach(f=>{if(!x[f])delete x[f]})});
   if(!N.thesis)delete N.thesis;if(k===cur&&$("touch").checked)N.updated=today();
   R[k]=N});return R}
 function out(){$("out").value=JSON.stringify(clean(),null,2)}
