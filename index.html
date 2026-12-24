@@ -515,7 +515,8 @@ function heatBox(H,up,dn,mut,ac){
     <div class="sub" style="margin:4px 0 0">${PS?"체크하면 그 지표의 점수 추이가 차트에 겹쳐 그려집니다. ":""}날짜는 각 지표의 최신 기준일입니다(한국 지표는 발표가 2~3일 늦음). <b>▼하한·▲상한</b>은 평균에서 표준편차 2배 이상 벗어나 점수가 0·100에서 멈춘 상태로, 그보다 더 벗어나도 구분하지 못합니다.</div>
     <div class="sub" style="margin:6px 0 0">네 지표를 각각 자기 평균과 비교해(표준편차 기준, ±2에서 자름) 0~100으로 바꾸고 똑같은 비중으로 평균 낸 값입니다. 비교 기준은 각 시점마다 그때까지의 최근 평균으로, 예탁금·신용융자는 직전 1년, VIX·하이일드는 직전 5년입니다(데이터가 짧으면 가능한 기간). 예탁금·신용융자는 많을수록, VIX·하이일드 스프레드는 낮을수록 점수가 올라갑니다. 50보다 높으면 평균보다 뜨겁다는 뜻이고, 투자 판단용 신호가 아니라 참고 지표입니다.</div></div>`;
 }
-function render(){
+function render(){const y=window.scrollY;render0();if(Math.abs(window.scrollY-y)>1)window.scrollTo({top:y,behavior:"instant"})}
+function render0(){
   HV.length=0;
   const up=C("--up"),dn=C("--dn"),ac=C("--ac"),mut=C("--mut"),bd=C("--bd"),tx=C("--tx");
   try{$("phase").innerHTML=phaseCard(up,dn,ac,mut)}catch(e){$("phase").innerHTML=""}
@@ -592,7 +593,7 @@ async function loadStocks(){
   }catch(e){stkState="data/stocks.json을 불러오지 못했습니다 ("+e.message+")"}
   renderStock();
 }
-function pickStock(k){try{ntClose()}catch(e){}curSym=k;NT_CAT="전체";NT_Q="";NT_QALL=false;newsTag="전체";secTag="전체";conTag="전체";renderStock()}
+function pickStock(k){try{ntClose()}catch(e){}curSym=k;NT_CAT="전체";NT_Q="";NT_QALL=false;newsTag="전체";secTag="전체";conTag="전체";renderStock();window.scrollTo({top:0,behavior:"instant"})}
 function setRange(r){curRange=r;renderStock()}
 function setNewsTag(t){newsTag=t;renderStock()}
 function setSecTag(t){secTag=t;renderStock()}
@@ -1677,7 +1678,9 @@ function slHtml(S,cur){
     <div style="margin-top:10px">${order}</div>${map}<div style="margin-top:14px">${edit}</div>${scen}${sim}`;
 }
 
-function renderStock(){
+/* 버튼을 눌러 카드를 다시 그릴 때 화면이 위로 튀지 않도록, 다시 그리기 전후의 스크롤 위치를 유지한다 */
+function renderStock(){const y=window.scrollY;renderStock0();try{document.querySelectorAll(".ntbar").forEach(b=>{if(!b._ro){b._ro=new ResizeObserver(()=>ntTlLayout(b));b._ro.observe(b)}ntTlLayout(b)})}catch(e){}try{if(document.getElementById("pf-det")){pfUpd();pfRowVis();pfDetVis()}}catch(e){}try{if(document.getElementById("sc-out"))scUpd(curSym)}catch(e){}if(Math.abs(window.scrollY-y)>1)window.scrollTo({top:y,behavior:"instant"})}
+function renderStock0(){
   RV.length=0;
   const el=$("v-stock");
   if(stkState==="idle"||stkState==="loading"){el.innerHTML=`<section class="card c12"><div class="sub">종목 데이터를 불러오는 중…</div></section>`;return}
