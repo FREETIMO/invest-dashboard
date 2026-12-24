@@ -1736,7 +1736,11 @@ function ntNav(d){const v=ntVis(),p=v.indexOf(NT_QI),n=p+d;if(p>=0&&n>=0&&n<v.le
 document.addEventListener("keydown",e=>{if(NT_QI<0)return;if(e.key==="Escape")ntClose();else if(e.key==="ArrowLeft")ntNav(-1);else if(e.key==="ArrowRight")ntNav(1)});
 function ntCats(){const c=NOTES&&Array.isArray(NOTES._cats)&&NOTES._cats.length?NOTES._cats:NT_DEF_CATS;return c.map(String)}
 function ntCol(cat){const i=ntCats().indexOf(cat);return i<0?"#8e99a8":NT_PAL[i%NT_PAL.length]}
-function ntSetCat(c){NT_CAT=c;const y=scrollY;renderStock();scrollTo(0,y)}
+function ntSetCat(c){NT_CAT=c;const el=document.getElementById("a-notes"),S=STK&&STK.stocks&&STK.stocks[curSym];
+  if(!el||!S){const y=scrollY;renderStock();scrollTo(0,y);return}
+  const top=el.getBoundingClientRect().top,h=ntCard(curSym,S);   // 카드만 다시 그려서 위쪽 화면은 건드리지 않음
+  if(!h)return;el.outerHTML=h;ntApply();
+  const n=document.getElementById("a-notes");if(n)scrollBy(0,n.getBoundingClientRect().top-top)}
 function ntCard(sym,S){
   const N=NOTES&&NOTES[sym];if(!N||typeof N!=="object"||sym==="_cats")return"";
   const C=(ntAll()[sym])||{},TY={buy:["계속 모으기","#3b6fd4"],stop:["멈춤 검토","#c9a227"],sell:["매도 검토","#d9742a"],watch:["점검","#8e99a8"]},CATS=ntCats();
