@@ -186,6 +186,7 @@ main#v-stock{align-items:start}
 .ntbar.v .ntgap{display:block;margin:2px 0 6px 2px}.ntbar.v .ntnowv{display:block;font-weight:700;color:var(--up);margin:0 0 4px 2px}
 .ntbar.v .ntev{position:relative;left:auto;top:auto;margin:0 0 6px}.ntbar.v .ntdot{left:-21px;top:9px}
 .ntbar.v .ntqc{border-radius:12px;white-space:normal;text-align:left}.ntbar.v .ntqc span{white-space:normal;overflow:visible;max-width:none}
+.ntsig{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:10px 0 0;font-size:12.5px}.ntsc{padding:2px 10px;border-radius:99px;border:1px solid var(--bd);color:var(--mut)}.ntsc.on{background:#2e9e6b;border-color:#2e9e6b;color:#fff}
 .ntf a.ntl{color:var(--ac);text-decoration:underline;text-underline-offset:2px;font-weight:600}.ntf{line-height:1.7}.ntf .h{font-weight:700;margin:16px 0 4px;padding-left:8px;border-left:3px solid var(--ac)}.ntf .p{margin:2px 0}.ntf .sp{height:6px}
 .ntf .li{display:flex;gap:7px;margin:3px 0;padding-left:4px}.ntf .li i{flex:none;font-style:normal;color:var(--mut);min-width:.9em}.ntf .li span{min-width:0}
 .ntstack{display:grid;gap:18px;margin-top:6px}.ntcol2{column-count:2;column-gap:22px}.ntcol2 .ntrow{break-inside:avoid}
@@ -1825,6 +1826,14 @@ function ntEval(sym,S,t){
   if(w.kind==="gain"){let P=null;try{P=bpPos(bpGet(sym).f)}catch(e){}
     if(!P||!(P.qty>0)||!(P.avg>0))return{st:"na",info:"보유 없음"};
     const g=(last/P.avg-1)*100;return{st:ntCmp(g,w.op||">=",Number(w.v))?"met":"no",info:`평단 대비 ${g>=0?"+":""}${g.toFixed(1)}%`}}
+  if(w.kind==="index"){const X=(typeof DATA!=="undefined"&&DATA&&DATA.idx)||null,nm=w.name||"나스닥 종합",x=X&&X[nm];
+    if(!x||x.dd==null)return{st:"na",info:"지수 데이터 없음"};
+    return{st:ntCmp(x.dd,w.op||"<=",Number(w.v))?"met":"no",info:`${nm} 최고점 대비 ${x.dd.toFixed(1)}%`}}
+  if(w.kind==="mood"){if(GAL===null)return{st:"na",info:"기록 불러오는 중"};
+    const it=(GAL||[]).filter(x=>x&&x.date&&okStar(x)&&okMood(x));if(!it.length)return{st:"na",info:"기록 없음"};
+    const mk=it.map(x=>x.date.slice(0,7)).sort().pop(),h={v:0},c={v:0};
+    it.filter(x=>x.date.slice(0,7)===mk).forEach(x=>{if(moodSide(x)==="h")h.v+=+x.star;else c.v+=+x.star});
+    const net=h.v-c.v;return{st:ntCmp(net,w.op||"<",Number(w.v==null?0:w.v))?"met":"no",info:`${mk} 순 분위기 ${net>0?"+":""}${net} (열기 ${h.v} · 위축 ${c.v})`}}
   if(w.kind==="drawdown"){const vs=S.px.v.filter(x=>isFinite(x)),hi=Math.max(...vs),dd=(last/hi-1)*100;
     return{st:ntCmp(dd,w.op||"<=",Number(w.v))?"met":"no",info:`종가 고점 ${fmN(hi)} 대비 ${dd.toFixed(1)}%`}}
   if(w.kind==="date"){const iso=ntIso(w.v);if(!iso)return{st:"na",info:"날짜 형식 오류"};const d=ntDays(iso);return{st:d<=0?"met":"no",info:d<=0?"기한 지남":`D-${d}`}}
@@ -1905,6 +1914,8 @@ function ntCard(sym,S){
   const nowT=T.filter(o=>o.on),soon=TL.filter(o=>o.dd!=null&&o.dd>=0&&o.dd<=60).sort((a,b)=>a.dd-b.dd);
   const now=(nowT.length||soon.length)?`<div class="ntnow"><b>지금 중요한 것</b>${nowT.map(o=>`<div class="ntnr"><span class="tg" style="background:#2e9e6b;color:#fff">충족</span> ${esc(o.t.cond)}${o.t.act?` <span class="sub" style="margin:0">→ ${esc(o.t.act)}</span>`:""}</div>`).join("")}${soon.map(o=>`<div class="ntnr"><span class="tg" style="background:#d99a00;color:#fff">${o.dd===0?"오늘":"D-"+o.dd}</span> <b>${esc(o.x.lab||o.x.d)}</b> ${esc(o.x.t)}</div>`).join("")}</div>`:"";
   const chips=present.length>1?`<div class="ntchips">${["전체",...present].map(c=>`<a href="#" class="chip" data-c="${esc(c)}" onclick="ntSetCat(this.dataset.c);return false" style="${c===NT_CAT?"background:var(--ac);color:#fff;border-color:var(--ac)":""}">${c!=="전체"?`<span style="display:inline-block;width:8px;height:8px;border-radius:2px;background:${ntCol(c)};margin-right:5px"></span>`:""}${esc(c)} <span style="opacity:.65">${c==="전체"?tot:cnt[c]}</span></a>`).join("")}</div>`:"";
+  const BUY=T.filter(o=>o.t.type==="buy"),nb=BUY.filter(o=>o.on).length;
+  const sig=BUY.length>=2?`<div class="ntsig"><b>계속 모으기 신호 ${nb} / ${BUY.length} 충족</b>${BUY.map(o=>`<span class="ntsc${o.on?" on":""}" title="${esc(o.t.cond)}${o.r.info?" · "+esc(o.r.info):""}">${o.on?"✓":"○"} ${esc(o.t.s||String(o.t.cond).slice(0,14))}${o.r.st==="manual"?'<i style="font-style:normal;opacity:.7"> (수동)</i>':""}</span>`).join("")}</div>`:"";
   const Tf=T.filter(F).sort(byStar),met=T.filter(o=>o.on).length;
   const trig=Tf.length?`<div><h3 class="nth">재검토 조건 ${met?`<span class="tg" style="background:#2e9e6b;color:#fff">충족 ${met}</span>`:""}</h3><div class="ntcol2">${Tf.map(o=>{const{t,r}=o,ty=TY[t.type]||TY.watch;
     const stat=r.st==="manual"?`<label style="cursor:pointer;white-space:nowrap"><input type="checkbox" ${o.on?"checked":""} onchange="ntToggle('${esc(sym)}','${esc(o.id)}',this.checked)"> 확인</label>`:`<span class="tg" style="background:${r.st==="met"?"#2e9e6b":"transparent"};color:${r.st==="met"?"#fff":"var(--mut)"};border:1px solid ${r.st==="met"?"#2e9e6b":"var(--bd)"}">${r.st==="met"?"충족":r.st==="no"?"미충족":"판정불가"}</span> <span class="sub" style="margin:0">${esc(r.info||"")}</span>`;
@@ -1935,7 +1946,7 @@ function ntCard(sym,S){
   let kq=0;QAs.forEach(o=>{o.ex=!o.star&&(++kq>12)});   // ★ + 최근 12개만 기본 표시
   const qa=QAs.length?`<div class="ntqa"><div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:4px"><h3 class="nth" style="margin:0">Q&amp;A <span class="sub" style="margin:0">${QAs.length}개</span></h3><input id="nt-q" type="search" placeholder="Q&A 검색 (질문·답변)" value="${esc(NT_Q)}" oninput="ntSearch(this.value)" style="flex:1;min-width:180px;max-width:360px;font:inherit;padding:5px 10px;border:1px solid var(--bd);border-radius:8px;background:transparent;color:var(--tx)"><span id="nt-qc" class="sub" style="margin:0"></span></div><div class="ntqw">${QAs.map(o=>{const x=o.x,i=NT_QS.length;NT_QS.push({x,cat:o.cat,star:o.star,col:ntCol(o.cat),g:"q"});const t=String(x.q||""),sh=t;return `<button class="ntqc" data-i="${i}" data-g="q" data-x="${o.ex?1:0}" data-s="${esc((t+" "+String(x.a||"")).toLowerCase())}" title="${esc(t)}" onclick="ntOpen(${i})">${showCat?`<b style="color:${ntCol(o.cat)};font-size:11.5px;flex:none">${esc(o.cat)}</b>`:""}${o.star?'<span style="color:#d99a00;overflow:visible">★</span>':""}<span>${esc(sh)}</span></button>`}).join("")}</div>${QAs.some(o=>o.ex)?`<button id="nt-more" onclick="ntMore()" style="margin-top:8px;padding:5px 14px;border:1px solid var(--bd);border-radius:6px;background:transparent;color:var(--tx);font:inherit;cursor:pointer"></button>`:""}</div>`:"";
   return `<section class="card c12" id="a-notes"><h2>내 메모 <span class="sub" style="margin:0">${esc(sym)}</span>${age}<a class="ghl" href="notes-tool.html" target="_blank" rel="noopener" style="float:right;font-weight:400;font-size:12px" title="메모 입력 도구 열기">✎ 편집 도구 ↗</a></h2>
-  ${N.thesis?`<div class="ntth">${esc(N.thesis)}</div>`:""}${now}${chips}
+  ${N.thesis?`<div class="ntth">${esc(N.thesis)}</div>`:""}${sig}${now}${chips}
   <div class="ntstack">${trig}${tl}</div>${qa}${(trig||tl||qa)?"":'<div class="sub" style="margin-top:8px">이 주제의 메모가 없습니다.</div>'}</section>`}
 // ===== 기록(사진·메모) 갤러리: gallery.json 에 {date, memo, img} 를 적으면 표시 =====
 let GIXOFF={};function gixT(n,on){GIXOFF[n]=!on;renderGallery()}let GMODE="mood",GPREV=null;
@@ -1946,11 +1957,12 @@ function gmPill(prev){const b=document.querySelector(".gseg button.on"),p=docume
 addEventListener("resize",()=>gmPill(null));
 let GAL=null,GALQ="",GALV=[],lbI=0,GALC=0,GALM="",GALS="";
 const okStar=x=>x&&[1,2,3,5].includes(+x.star),moodSide=x=>x?(["열기","과열"].includes(x.mood)?"h":["위축","폭락"].includes(x.mood)?"c":null):null,okMood=x=>!!moodSide(x);const moodLab=x=>({h:"열기",c:"위축"})[moodSide(x)]||"";
+function ntAfterGal(){try{if(typeof ntSetCat==="function"&&$("a-notes"))ntSetCat(NT_CAT)}catch(e){}}
 async function loadGallery(){
   const el=$("v-memo");el.innerHTML='<section class="card" style="grid-column:1/-1">불러오는 중…</section>';
   try{const r=await fetch("gallery.json",{cache:"no-store"});if(!r.ok)throw 0;const j=await r.json();
     GAL=(Array.isArray(j)?j:(j&&j.items)||[]).filter(x=>x&&x.img).sort((a,b)=>String(b.date||"")<String(a.date||"")?-1:1)}catch(e){GAL=[]}
-  renderGallery();
+  renderGallery();ntAfterGal();
 }
 function renderGallery(){try{return _renderGallery()}finally{const pv=GPREV;GPREV=null;try{gmPill(pv)}catch(e){}}}
 function _renderGallery(){
@@ -2097,7 +2109,7 @@ function applyFx(r){
   $("badge").textContent=note;
   $("diag").innerHTML=diag;
   render();
-  if(GAL&&GAL.length)renderGallery();   // 기록 탭이 데이터보다 먼저 그려졌으면 지수 선을 반영해 다시 그림
+  if(GAL===null)loadGallery();else if(GAL.length)renderGallery();   // 기록 탭이 데이터보다 먼저 그려졌으면 지수 선을 반영해 다시 그림
   checkHealth();
 })();
 // 갱신 중단·수집 실패 경고 배너 (data/health_*.json)
