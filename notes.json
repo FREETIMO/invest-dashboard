@@ -248,8 +248,14 @@
       {
         "id": "fly-buy-high",
         "type": "buy",
-        "cond": "FLY가 고점 대비 80% 이상 하락했는가",
-        "cat": "투자 계획"
+        "cond": "FLY가 고점(종가 기준) 대비 80% 이상 하락",
+        "cat": "투자 계획",
+        "when": {
+          "kind": "drawdown",
+          "op": "<=",
+          "v": -80
+        },
+        "act": "구간 매수 카드에서 계속 모으기 검토"
       },
       {
         "id": "fly-buy-mood",
