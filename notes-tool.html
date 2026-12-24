@@ -91,7 +91,7 @@ function draw(){
    ${N.qa.map((x,i)=>`<div class="row r-qa">
      <div><label class="l">질문</label><input type="text" value="${esc(x.q||"")}" oninput="D[cur].qa[${i}].q=this.value;out()"></div>
      <div><label class="l">작성일</label><input type="text" value="${esc(x.d||"")}" oninput="D[cur].qa[${i}].d=this.value;out()"></div>
-     <div class="full"><label class="l">답변 (줄바꿈 그대로 표시)</label><textarea style="min-height:110px" oninput="D[cur].qa[${i}].a=this.value;out()">${esc(x.a||"")}</textarea></div>
+     <div class="full"><label class="l">답변 (소제목은 ■ 로 시작, 항목은 · 로 시작, 다른 글 링크는 [[글 제목]])</label><textarea style="min-height:110px" oninput="D[cur].qa[${i}].a=this.value;out()">${esc(x.a||"")}</textarea></div>
      <div class="full"><label class="l">출처 링크 (선택)</label><input type="text" value="${esc(x.src||"")}" oninput="D[cur].qa[${i}].src=this.value;out()"></div>
      ${meta("qa",i,x)}<div class="full"><button class="x" onclick="D[cur].qa.splice(${i},1);draw()">삭제</button></div></div>`).join("")}
    <div style="margin-top:8px"><button onclick="D[cur].qa.push({q:'',a:'',d:today()});draw()">+ Q&amp;A 추가</button></div></div>`;
