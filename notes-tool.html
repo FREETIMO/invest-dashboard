@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>종목 메모 입력 도구</title>
+<style>
+:root{--bg:#f5f6f8;--card:#fff;--tx:#1d2330;--mut:#6b7585;--bd:#dde1e8;--ac:#b8860b}
+@media(prefers-color-scheme:dark){:root{--bg:#14171d;--card:#1d222b;--tx:#e8ebf0;--mut:#98a2b3;--bd:#323946}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:14px/1.6 system-ui,-apple-system,"Noto Sans KR",sans-serif;padding:16px}
+.wrap{max-width:1000px;margin:auto}h1{font-size:20px;margin:4px 0 2px}.sub{color:var(--mut);font-size:12.5px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:14px 16px;margin:12px 0}
+h2{font-size:15px;margin:0 0 8px}
+input,select,textarea{font:inherit;color:var(--tx);background:transparent;border:1px solid var(--bd);border-radius:7px;padding:6px 8px;max-width:100%}
+textarea{width:100%;min-height:64px;resize:vertical}input[type=text]{width:100%}
+button{font:inherit;color:var(--tx);background:transparent;border:1px solid var(--bd);border-radius:7px;padding:6px 12px;cursor:pointer}
+button.p{background:var(--ac);border-color:var(--ac);color:#fff;font-weight:700}button:hover{border-color:var(--ac)}
+.row{display:grid;gap:6px 8px;padding:8px 0;border-bottom:1px dashed var(--bd)}
+.r-tl{grid-template-columns:130px 130px 100px 1fr}.r-tr{grid-template-columns:90px 1fr 120px 70px 100px}
+.r-tl .full,.r-qa .full,.r-tr .full{grid-column:1/-1}.r-qa{grid-template-columns:1fr 130px}
+.x{color:#d9363e;justify-self:end}
+.bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+label.l{display:block;font-size:12px;color:var(--mut);margin-bottom:2px}
+.syms button.on{background:var(--ac);color:#fff;border-color:var(--ac)}
+@media(max-width:700px){.r-tl,.r-tr{grid-template-columns:1fr 1fr}.r-qa{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>종목 메모 입력 도구</h1>
+<div class="sub">여기서 쓴 내용은 아래 JSON으로 만들어집니다. 복사해서 저장소의 <code>notes.json</code> 전체를 바꿔 저장하면 사이트의 종목 화면에 "내 메모" 카드로 나타납니다. 이 도구는 서버로 아무것도 보내지 않습니다.</div>
+
+<div class="card">
+  <h2>1. 현재 notes.json 불러오기 (처음이면 건너뛰기)</h2>
+  <div class="bar"><button id="loadSite">사이트의 notes.json 불러오기</button><span class="sub">같은 주소(사이트)에서 연 경우에만 됩니다. 안 되면 아래 칸에 붙여 넣고 "적용"</span></div>
+  <textarea id="paste" placeholder="기존 notes.json 내용을 붙여 넣기" style="margin-top:8px"></textarea>
+  <div class="bar" style="margin-top:6px"><button id="applyPaste">적용</button><span id="msg" class="sub"></span></div>
+</div>
+
+<div class="card">
+  <h2>2. 종목 선택</h2>
+  <div class="bar syms" id="syms"></div>
+  <div class="bar" style="margin-top:8px"><input type="text" id="newSym" placeholder="종목 코드 (예: FLY)" style="width:180px"><button id="addSym">종목 추가</button><button id="delSym" class="x">현재 종목 메모 삭제</button></div>
+</div>
+
+<div id="ed"></div>
+
+<div class="card">
+  <h2>3. 결과 JSON</h2>
+  <div class="bar"><label><input type="checkbox" id="touch" checked> 현재 종목 작성일을 오늘로 갱신</label><button class="p" id="copy">JSON 복사</button><button id="dl">notes.json 다운로드</button><span id="cm" class="sub"></span></div>
+  <textarea id="out" readonly style="min-height:200px;margin-top:8px;font:12px/1.5 ui-monospace,Menlo,Consolas,monospace"></textarea>
+</div>
+</div>
+
+<script>
+let D={},cur=null;
+const $=id=>document.getElementById(id),esc=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const today=()=>{const d=new Date(Date.now()+9*36e5);return d.toISOString().slice(0,10)};
+const rid=()=>Math.random().toString(36).slice(2,7);
+function norm(N){N=N||{};N.timeline=N.timeline||[];N.qa=N.qa||[];N.triggers=N.triggers||[];return N}
+function setData(o){D={};Object.keys(o||{}).forEach(k=>D[k.toUpperCase()]=norm(o[k]));cur=Object.keys(D)[0]||null;draw()}
+function draw(){
+  $("syms").innerHTML=Object.keys(D).map(k=>`<button class="${k===cur?"on":""}" onclick="cur='${k}';draw()">${k}</button>`).join("")||'<span class="sub">종목이 없습니다. 아래에서 추가하세요.</span>';
+  const N=cur&&D[cur];if(!N){$("ed").innerHTML="";out();return}
+  $("ed").innerHTML=`
+  <div class="card"><h2>${cur} · 한 줄 논지</h2><textarea oninput="D[cur].thesis=this.value;out()" placeholder="이 종목을 왜 보는지 한두 문장">${esc(N.thesis||"")}</textarea></div>
+  <div class="card"><h2>${cur} · 매수·매도 트리거</h2><div class="sub" style="margin-bottom:6px">판정 방식을 "수동"으로 두면 사이트에서 직접 체크합니다. 가격·평단 대비 %·날짜는 사이트가 알아서 충족 여부를 보여 줍니다.</div>
+   ${N.triggers.map((t,i)=>`<div class="row r-tr">
+     <div><label class="l">종류</label><select onchange="D[cur].triggers[${i}].type=this.value;out()">${[["buy","매수"],["sell","매도"],["watch","경계"]].map(([v,l])=>`<option value="${v}" ${t.type===v?"selected":""}>${l}</option>`).join("")}</select></div>
+     <div><label class="l">조건 (문장)</label><input type="text" value="${esc(t.cond||"")}" oninput="D[cur].triggers[${i}].cond=this.value;out()"></div>
+     <div><label class="l">판정 방식</label><select onchange="setKind(${i},this.value)">${[["","수동 체크"],["price","가격"],["gain","평단 대비 %"],["date","날짜"]].map(([v,l])=>`<option value="${v}" ${((t.when&&t.when.kind)||"")===v?"selected":""}>${l}</option>`).join("")}</select></div>
+     <div>${t.when&&t.when.kind&&t.when.kind!=="date"?`<label class="l">기호</label><select onchange="D[cur].triggers[${i}].when.op=this.value;out()">${["<=","<",">=",">"].map(o=>`<option ${t.when.op===o?"selected":""}>${o}</option>`).join("")}</select>`:""}</div>
+     <div>${t.when&&t.when.kind?`<label class="l">${t.when.kind==="date"?"날짜 (YYYY-MM-DD)":t.when.kind==="gain"?"퍼센트":"가격"}</label><input type="text" value="${esc(t.when.v==null?"":t.when.v)}" oninput="setVal(${i},this.value)">`:""}</div>
+     <div class="full"><label class="l">충족되면 할 일 (선택)</label><input type="text" value="${esc(t.act||"")}" oninput="D[cur].triggers[${i}].act=this.value;out()"></div>
+     <div class="full"><button class="x" onclick="D[cur].triggers.splice(${i},1);draw()">삭제</button></div></div>`).join("")}
+   <div style="margin-top:8px"><button onclick="D[cur].triggers.push({id:rid(),type:'watch',cond:''});draw()">+ 트리거 추가</button></div></div>
+  <div class="card"><h2>${cur} · 타임라인</h2><div class="sub" style="margin-bottom:6px">날짜는 2027-06-30 / 2027-06 / 2027 중 하나로 쓰면 D-day가 계산됩니다. 표시 문구에 "2027년 중반"처럼 쓰면 카드에는 그 문구로 보입니다.</div>
+   ${N.timeline.map((x,i)=>`<div class="row r-tl">
+     <div><label class="l">날짜</label><input type="text" value="${esc(x.d||"")}" oninput="D[cur].timeline[${i}].d=this.value;out()"></div>
+     <div><label class="l">표시 문구 (선택)</label><input type="text" value="${esc(x.lab||"")}" oninput="D[cur].timeline[${i}].lab=this.value;out()"></div>
+     <div><label class="l">종류 (선택)</label><input type="text" value="${esc(x.k||"")}" placeholder="자금·계약·발사" oninput="D[cur].timeline[${i}].k=this.value;out()"></div>
+     <div><label class="l">출처 링크 (선택)</label><input type="text" value="${esc(x.src||"")}" oninput="D[cur].timeline[${i}].src=this.value;out()"></div>
+     <div class="full"><label class="l">내용</label><textarea oninput="D[cur].timeline[${i}].t=this.value;out()">${esc(x.t||"")}</textarea></div>
+     <div class="full"><button class="x" onclick="D[cur].timeline.splice(${i},1);draw()">삭제</button></div></div>`).join("")}
+   <div style="margin-top:8px"><button onclick="D[cur].timeline.push({d:'',t:''});draw()">+ 일정 추가</button></div></div>
+  <div class="card"><h2>${cur} · Q&amp;A</h2>
+   ${N.qa.map((x,i)=>`<div class="row r-qa">
+     <div><label class="l">질문</label><input type="text" value="${esc(x.q||"")}" oninput="D[cur].qa[${i}].q=this.value;out()"></div>
+     <div><label class="l">작성일</label><input type="text" value="${esc(x.d||"")}" oninput="D[cur].qa[${i}].d=this.value;out()"></div>
+     <div class="full"><label class="l">답변 (줄바꿈 그대로 표시)</label><textarea style="min-height:110px" oninput="D[cur].qa[${i}].a=this.value;out()">${esc(x.a||"")}</textarea></div>
+     <div class="full"><label class="l">출처 링크 (선택)</label><input type="text" value="${esc(x.src||"")}" oninput="D[cur].qa[${i}].src=this.value;out()"></div>
+     <div class="full"><button class="x" onclick="D[cur].qa.splice(${i},1);draw()">삭제</button></div></div>`).join("")}
+   <div style="margin-top:8px"><button onclick="D[cur].qa.push({q:'',a:'',d:today()});draw()">+ Q&amp;A 추가</button></div></div>`;
+  out()}
+function setKind(i,k){const t=D[cur].triggers[i];if(!k)delete t.when;else t.when={kind:k,op:k==="gain"?">=":"<=",v:t.when&&t.when.v!=null?t.when.v:""};if(k==="date")delete t.when.op;draw()}
+function setVal(i,v){const w=D[cur].triggers[i].when;w.v=w.kind==="date"?v.trim():(v.trim()===""?"":Number(v));out()}
+function clean(){const R={};Object.keys(D).forEach(k=>{const N=JSON.parse(JSON.stringify(D[k]));
+  N.timeline=N.timeline.filter(x=>(x.t||"").trim()||(x.d||"").trim());N.qa=N.qa.filter(x=>(x.q||"").trim());N.triggers=N.triggers.filter(x=>(x.cond||"").trim());
+  N.triggers.forEach(t=>{if(!t.id)t.id=rid();if(t.when&&(t.when.v===""||t.when.v==null||Number.isNaN(t.when.v)))delete t.when;if(!t.act)delete t.act});
+  N.timeline.forEach(x=>{["lab","k","src"].forEach(f=>{if(!x[f])delete x[f]})});N.qa.forEach(x=>{["d","src"].forEach(f=>{if(!x[f])delete x[f]})});
+  if(!N.thesis)delete N.thesis;if(k===cur&&$("touch").checked)N.updated=today();
+  R[k]=N});return R}
+function out(){$("out").value=JSON.stringify(clean(),null,2)}
+$("touch").onchange=out;
+$("addSym").onclick=()=>{const k=$("newSym").value.trim().toUpperCase();if(!k)return;if(!D[k])D[k]=norm({});cur=k;$("newSym").value="";draw()};
+$("delSym").onclick=()=>{if(cur&&confirm(cur+" 메모를 모두 지울까요?")){delete D[cur];cur=Object.keys(D)[0]||null;draw()}};
+$("applyPaste").onclick=()=>{try{setData(JSON.parse($("paste").value||"{}"));$("msg").textContent="적용했습니다."}catch(e){$("msg").textContent="JSON 형식 오류: "+e.message}};
+$("loadSite").onclick=async()=>{try{const r=await fetch("notes.json",{cache:"no-store"});if(!r.ok)throw new Error("HTTP "+r.status);setData(await r.json());$("msg").textContent="불러왔습니다."}catch(e){$("msg").textContent="불러오지 못했습니다("+e.message+"). 아래 칸에 붙여 넣어 주세요."}};
+$("copy").onclick=async()=>{try{await navigator.clipboard.writeText($("out").value);$("cm").textContent="복사했습니다."}catch(e){$("out").select();document.execCommand("copy");$("cm").textContent="복사했습니다."}};
+$("dl").onclick=()=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([$("out").value],{type:"application/json"}));a.download="notes.json";a.click()};
+draw();
+</script>
+</body>
+</html>
