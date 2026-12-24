@@ -1679,6 +1679,11 @@ function slHtml(S,cur){
 }
 
 /* 버튼을 눌러 카드를 다시 그릴 때 화면이 위로 튀지 않도록, 다시 그리기 전후의 스크롤 위치를 유지한다 */
+/* 종목 카드 X(트위터) 링크: 캐시태그 검색은 모든 종목에 자동, 공식 계정은 아래 X_ACC에 적은 종목만 (계정을 추가하려면 "티커":"계정이름" 으로 한 줄 추가) */
+const X_ACC={FLY:"FireflySpace"};
+function xLinks(sym){const s=String(sym||"").replace(/[^A-Za-z0-9.\-]/g,"");if(!s)return"";
+  const st='style="margin:0;padding:3px 12px;font-size:12px"',ac=X_ACC[s];
+  return `<span style="display:inline-flex;gap:6px;flex-wrap:wrap;margin-left:4px"><a class="lnk" ${st} href="https://x.com/search?q=${encodeURIComponent("$"+s)}&src=typed_query&f=live" target="_blank" rel="noopener noreferrer" title="X에서 $${s} 를 언급한 최신 글">𝕏 $${s} 검색 ↗</a>${ac?`<a class="lnk" ${st} href="https://x.com/${encodeURIComponent(ac)}" target="_blank" rel="noopener noreferrer" title="회사 공식 X 계정">𝕏 @${esc(ac)} ↗</a>`:""}</span>`}
 function renderStock(){const y=window.scrollY;renderStock0();try{document.querySelectorAll(".ntbar").forEach(b=>{if(!b._ro){b._ro=new ResizeObserver(()=>ntTlLayout(b));b._ro.observe(b)}ntTlLayout(b)})}catch(e){}try{if(document.getElementById("pf-det")){pfUpd();pfRowVis();pfDetVis()}}catch(e){}try{if(document.getElementById("sc-out"))scUpd(curSym)}catch(e){}if(Math.abs(window.scrollY-y)>1)window.scrollTo({top:y,behavior:"instant"})}
 function renderStock0(){
   RV.length=0;
@@ -1705,7 +1710,7 @@ function renderStock0(){
   const BL=S.bl,blOk=!!(BL&&BL.v!=null),blTile=blOk?(()=>{const ratio=VL.ttm>0?BL.v/VL.ttm:null,q=BL.prev>0?(BL.v/BL.prev-1)*100:null;
     return `<span title="${esc(BL.sn||"")}" style="cursor:help">${mny(BL.v,"USD")}</span>`+(ratio!=null?`<div class="sub" style="margin:2px 0 0;font-weight:400">연 매출의 ${fmN(ratio,1)}배</div>`:"")+`<div class="sub" style="margin:2px 0 0;font-weight:400">${q!=null?`직전 <span class="${q>=0?"up":"dn"}">${q>=0?"+":""}${q.toFixed(0)}%</span> · `:""}${esc(String(BL.d||"").slice(0,10))} 발표</div>`})():(BL?`-<div class="sub" style="margin:2px 0 0;font-weight:400">실적 발표문에서 찾지 못함</div>`:"-");
   const vt=(a,b)=>a!=null?fmN(a,1)+"배"+(b!=null?`<div class="sub" style="margin:2px 0 0;font-weight:400">연환산 ${fmN(b,1)}배</div>`:""):"-";
-  const head=`<section class="card c12" id="a-head"><div style="display:flex;align-items:baseline;gap:10px;flex-wrap:wrap"><h2 style="font-size:18px;margin:0">${esc(S.name)}</h2><span class="sub" style="margin:0">${esc(S.sym)}${I.sector?" · "+esc(I.sector):""}${I.industry?" · "+esc(I.industry):""}</span></div>
+  const head=`<section class="card c12" id="a-head"><div style="display:flex;align-items:baseline;gap:10px;flex-wrap:wrap"><h2 style="font-size:18px;margin:0">${esc(S.name)}</h2><span class="sub" style="margin:0">${esc(S.sym)}${I.sector?" · "+esc(I.sector):""}${I.industry?" · "+esc(I.industry):""}</span>${xLinks(S.sym)}</div>
     <div style="display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin-top:4px"><span class="big">${((!cur||cur==="USD")?"$":cur+" ")+fmN(last)}</span>${sgn((last/prev-1)*100,2)}<span class="sub" style="margin:0">전일 대비 · 종가 기준 ${esc(S.asof)}</span></div>
     <div class="sub" style="margin:10px 0 0">52주 범위 (${sd(D[i52])} ~ ${sd(D[n-1])}) · ${HX?"종가·장중 고가·저가":"종가 기준"}</div>
     ${rangeBar(L52,H52,[{v:L52,c:dn,t:(HX?"장중 저 ":"저 ")+fmN(L52),pos:"b"},{v:H52,c:up,t:(HX?"장중 고 ":"고 ")+fmN(H52),pos:"b"},...(HX?[{v:LC,c:"var(--mut)",t:"",pos:"b"},{v:HC,c:"var(--mut)",t:"",pos:"b"}]:[]),{v:last,c:ac,t:"현재 "+fmN(last),pos:"a"}])}${HX?`<div class="sub" style="margin:0 0 8px">종가 기준 ${fmN(LC)} ~ ${fmN(HC)} (회색 눈금) · 장중 기준 ${fmN(L52)} ~ ${fmN(H52)}</div>`:""}
