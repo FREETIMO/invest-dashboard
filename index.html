@@ -1957,8 +1957,8 @@ function ntCard(sym,S){
     if(P&&C&&FL){let k,t,d;
       if(P.lv<1){k="w";t="대기";d="아직 충분히 싸지지 않았습니다"}
       else if(C.lv<0){k="r";t="매수 보류 · 함정 가능성";d="싸졌지만 회사 상태가 '위험'입니다"}
-      else if(C.lv===2&&FL.lv>=1){k="g";t="매수 시작";d=P.lv>=2?"공포 구간이라 구간을 더 내려 나눠 매수":"구간 매수 첫 구간부터 나눠 시작"}
-      else{k="y";t="관심 구간 · 첫 구간 준비";d=C.lv!==2?"회사 상태가 '주의'라 확인할 항목이 남아 있습니다":"회사는 안전하지만 수급이 아직 '하락 중'입니다"}
+      else if(FL.lv>=1){k="g";t=C.lv===2?"매수 시작":"매수 시작 · 회사 상태 주의";d=(P.lv>=2?"공포 구간이라 구간을 더 내려 나눠 매수":"구간 매수 첫 구간부터 나눠 시작")+(C.lv===2?"":" · 회사 상태 확인 항목이 남아 있어 소액으로")}
+      else{k="y";t="관심 구간 · 첫 구간 준비";d="수급이 아직 '하락 중'입니다"+(C.lv===2?"":" · 회사 상태도 '주의'")}
       vd=`<div class="ntvd ${k}"><b>종합 판정 · ${t}</b><span>${d}</span></div>`}
     sig=`<div class="ntsig2">${vd}${G.map(x=>`<div class="ntg"><span class="ntgn">${esc(x.g.name||x.g.id)}</span><span class="ntgs ${x.cls}">${esc(x.name)}</span><span class="ntgc">${x.n} / ${x.tot}</span><span class="ntgl">${x.items.map(chip).join("")}</span></div>`).join("")}</div>`;
   }else sig=BUY.length>=2?`<div class="ntsig"><b>계속 모으기 신호 ${nb} / ${BUY.length} 충족</b>${BUY.map(chip).join("")}<span class="ntgo${go?" on":""}">${go?(more?"▲ 매수 시작 기준 도달 · 구간을 더 내려 매수":"▲ 매수 시작 기준 도달 (첫 구간)"):`${need}개 충족 시 매수 시작 · ${need-nb}개 더 필요`}</span></div>`:"";
