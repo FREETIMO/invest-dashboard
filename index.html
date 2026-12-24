@@ -1848,6 +1848,10 @@ function ntCard(sym,S){
   const PLAN=CATS.includes("투자 계획")?"투자 계획":CATS.includes("매매 전략")?"매매 전략":"기타",tcat=t=>t.cat?String(t.cat):(["buy","sell","stop"].includes(t.type)?PLAN:"기타");
   const T=(Array.isArray(N.triggers)?N.triggers:[]).map(t=>{const r=ntEval(sym,S,t),id=ntId(t);return{t,r,id,cat:tcat(t),star:!!t.star,on:r.st==="manual"?!!C[id]:r.st==="met"}});
   const TL=(Array.isArray(N.timeline)?N.timeline:[]).map((x,i)=>{const iso=ntIso(x.d);return{x,i,iso,dd:iso?ntDays(iso):null,cat:x.cat?String(x.cat):"기타",star:!!x.star}});
+  // 다음 실적 발표일은 데이터에서 자동으로 타임라인에 추가 (메모에 같은 일정이 이미 있으면 생략)
+  try{const ne=S&&S.next_earn,ni=ne?ntIso(ne):null;
+    if(ni&&ntDays(ni)>=0&&!TL.some(o=>(String(o.x.d||"").length===10&&o.iso&&Math.abs(Date.parse(o.iso)-Date.parse(ni))<=3*864e5)||/실적/.test(String(o.x.title||"")+String(o.x.lab||""))))
+      TL.push({x:{d:ne,lab:sd(ne),title:"실적 발표 예정",t:"다음 분기 실적 발표 예정일입니다(데이터 기준이며 회사 공지에 따라 바뀔 수 있음). 확인할 항목은 Q&A 「분기 실적 때 볼 것」을 참고하세요.",k:"자동"},i:TL.length,iso:ni,dd:ntDays(ni),cat:CATS.includes("투자 계획")?"투자 계획":"기타",star:false})}catch(e){}
   const QA=(Array.isArray(N.qa)?N.qa:[]).map(x=>({x,cat:x.cat?String(x.cat):"기타",star:!!x.star}));
   if(!N.thesis&&!T.length&&!TL.length&&!QA.length)return"";
   const cnt={};[...T,...TL,...QA].forEach(o=>cnt[o.cat]=(cnt[o.cat]||0)+1);
