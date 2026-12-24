@@ -143,6 +143,11 @@ main#v-stock{align-items:start}
 [id^="a-"],#dca-box,#bp-box,#sl-box{scroll-margin-top:calc(var(--navh,66px) + 58px)}
 @keyframes flashk{0%{box-shadow:0 0 0 3px var(--ac)}100%{box-shadow:0 0 0 0 transparent}}
 .flash{animation:flashk 1.6s ease-out}
+.nth{margin:0 0 6px;font-size:14px}.ntth{margin:8px 0 12px;padding:10px 14px;border-left:4px solid var(--ac);background:rgba(127,127,127,.08);border-radius:6px;font-size:15px;line-height:1.7;font-weight:600;white-space:pre-wrap}
+.ntgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(360px,1fr));gap:18px;margin-top:6px}
+.ntrow{display:flex;gap:10px;align-items:flex-start;padding:7px 8px;border-bottom:1px dashed var(--bd);font-size:13.5px;line-height:1.55}.ntrow.on{background:rgba(46,158,107,.08)}
+.ntq{border-bottom:1px dashed var(--bd);padding:7px 4px;font-size:13.5px}.ntq summary{cursor:pointer}
+@media(max-width:560px){.ntgrid{grid-template-columns:1fr}}
 .tg{display:inline-block;font-size:11px;border:1px solid var(--bd);border-radius:99px;padding:0 7px;margin-left:4px;color:var(--mut)}
 .tg.k{color:var(--ac);border-color:var(--ac)}.tg.r{color:var(--str);border-color:var(--str)}
 #sc-rd{font-size:13px;min-height:20px}
@@ -524,7 +529,7 @@ function mny(a,cur){if(a==null)return"-";const p=(!cur||cur==="USD")?"$":cur+" "
   return(a<0?"-":"")+p+t}
 function cutIdx(d,months){if(!months)return 0;const e=new Date(d[d.length-1]);e.setMonth(e.getMonth()-months);const cs=e.toISOString().slice(0,10);const i=d.findIndex(x=>x>=cs);return i<0?0:i}
 async function loadStocks(){
-  if(stkState!=="idle")return;stkState="loading";renderStock();
+  if(stkState!=="idle")return;stkState="loading";renderStock();loadNotes().then(()=>{if(stkState==="ok")renderStock()});
   try{const r=await fetch("data/stocks.json",{cache:"no-store"});if(!r.ok)throw new Error("HTTP "+r.status);
     try{const hr=await fetch("data/history.json",{cache:"no-store"});if(hr.ok){const hj=await hr.json();if(hj&&Array.isArray(hj.days))HIST=hj}}catch(e){}
     STK=await r.json();stkState="ok";const o=(STK.order||Object.keys(STK.stocks)).filter(k=>STK.stocks[k]);
@@ -780,8 +785,8 @@ function chgItems(order){
 }
 (function(){const f=()=>{const n=document.querySelector("nav");document.documentElement.style.setProperty("--navh",(n?n.offsetHeight:66)+"px")},init=()=>{f();addEventListener("resize",f);try{const n=document.querySelector("nav");if(n&&window.ResizeObserver)new ResizeObserver(f).observe(n)}catch(e){}};
   if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init);else init()})();
-const STK_NAV=[["오늘","a-today"],["포트폴리오","a-pf"],["차트","a-chart"],["지표","a-tech"],["변동성","a-vol"],["추세","a-trend"],["매크로","a-macro"],["이벤트","a-event"],["적립식","dca-box"],["구간매수","bp-box"],["구간매도","sl-box"],["시나리오","a-scn"],["비교","a-cmp"],["재무","a-fin"],["내부자","a-ins"],["기관","a-inst"],["수익","a-earn"],["목표주가","a-analyst"],["리스크","a-risk"],["뉴스","a-news"],["공시","a-sec"],["계약","a-con"]];
-const STK_H2=[["오늘 바뀐 것","a-today"],["내 포트폴리오","a-pf"],["가격 차트","a-chart"],["기술·상대","a-tech"],["변동성·낙폭","a-vol"],["추세","a-trend"],["매크로 민감도","a-macro"],["이벤트 스터디","a-event"],["시나리오 계산기","a-scn"],["종목 비교","a-cmp"],["현금·희석","a-fin"],["내부자 거래","a-ins"],["주요 기관 보유자","a-inst"],["수익","a-earn"],["애널리스트 목표주가","a-analyst"],["리스크","a-risk"],["뉴스","a-news"],["SEC 공시","a-sec"],["계약","a-con"]];
+const STK_NAV=[["오늘","a-today"],["포트폴리오","a-pf"],["차트","a-chart"],["메모","a-notes"],["지표","a-tech"],["변동성","a-vol"],["추세","a-trend"],["매크로","a-macro"],["이벤트","a-event"],["적립식","dca-box"],["구간매수","bp-box"],["구간매도","sl-box"],["시나리오","a-scn"],["비교","a-cmp"],["재무","a-fin"],["내부자","a-ins"],["기관","a-inst"],["수익","a-earn"],["목표주가","a-analyst"],["리스크","a-risk"],["뉴스","a-news"],["공시","a-sec"],["계약","a-con"]];
+const STK_H2=[["오늘 바뀐 것","a-today"],["내 포트폴리오","a-pf"],["가격 차트","a-chart"],["내 메모","a-notes"],["기술·상대","a-tech"],["변동성·낙폭","a-vol"],["추세","a-trend"],["매크로 민감도","a-macro"],["이벤트 스터디","a-event"],["시나리오 계산기","a-scn"],["종목 비교","a-cmp"],["현금·희석","a-fin"],["내부자 거래","a-ins"],["주요 기관 보유자","a-inst"],["수익","a-earn"],["애널리스트 목표주가","a-analyst"],["리스크","a-risk"],["뉴스","a-news"],["SEC 공시","a-sec"],["계약","a-con"]];
 function stkAnchors(el){
   el.querySelectorAll("section.card").forEach(sec=>{if(sec.id)return;const h=sec.querySelector("h2,summary");if(!h)return;
     const t=((h.firstChild&&h.firstChild.textContent)||h.textContent).trim(),m=STK_H2.find(x=>t===x[0]||t.startsWith(x[0]+" "));if(m&&!el.querySelector("#"+m[1]))sec.id=m[1]});
@@ -789,6 +794,7 @@ function stkAnchors(el){
 }
 function stkNav(sym){
   let dot={};try{chgItems([sym]).forEach(x=>{const id=CHG_ANC[x.k];if(id&&(!dot[id]||x.lv>dot[id].lv))dot[id]={lv:x.lv}})}catch(e){}
+  try{if(ntMet(sym)>0)dot["a-notes"]={lv:2}}catch(e){}
   const col={2:"#d9363e",1:"#d99a00"};
   return `<section class="card c12 stknav">${STK_NAV.map(([t,id])=>`<a href="#" class="chip" data-t="${id}" onclick="goTo('${id}');return false">${t}${dot[id]?`<span title="오늘 새 내용" style="display:inline-block;width:7px;height:7px;border-radius:50%;background:${col[dot[id].lv]};margin-left:5px;vertical-align:middle"></span>`:""}</a>`).join("")}</section>`;
 }
@@ -1628,7 +1634,7 @@ function renderStock(){
   const w=(STK.meta&&STK.meta.warnings||[]).filter(x=>String(x).startsWith(curSym+":")||String(x).startsWith(curSym+" "));
   const techCard=techRel(S,tile,up,dn,ac,mut),msC=msCard(S,order,up,dn,ac,mut),cmpCard=compCard(order),finC=finCard(S,tile,cur),evC=evCard(S),scC=scCard(S),hiC=hiCard(S,cur,up,dn,ac,mut),volC=volCard(S,tile,up,dn,ac,mut),blC=blCard(S,up,dn,ac,mut);
   let top="";try{top=chgCard(order)+pfCard(order)}catch(e){top=""}
-  el.innerHTML=stkNav(curSym)+top+tabs+head+chart+techCard+volC+hiC+msC+evC+`<section class="card c12" id="dca-box">${dcaHtml(S,cur)}</section><section class="card c12" id="bp-box">${bpSafe(S,cur)}</section><section class="card c12" id="sl-box">${slSafe(S,cur)}</section>`+scC+cmpCard+blC+finC+insCard+instCard
+  el.innerHTML=stkNav(curSym)+top+tabs+head+chart+ntCard(curSym,S)+techCard+volC+hiC+msC+evC+`<section class="card c12" id="dca-box">${dcaHtml(S,cur)}</section><section class="card c12" id="bp-box">${bpSafe(S,cur)}</section><section class="card c12" id="sl-box">${slSafe(S,cur)}</section>`+scC+cmpCard+blC+finC+insCard+instCard
     +`<section class="card c6"><h2>수익</h2><p class="sub">분기 매출·순이익·EPS</p>${earn}</section>`
     +`<div class="c6" style="display:flex;flex-direction:column;gap:14px;min-width:0"><section class="card"><h2>애널리스트 목표주가</h2><p class="sub">월가 평균 목표가와 현재가 비교</p>${an}</section>${riskCard}</div>`
     +newsCard+secCard+conCard
@@ -1672,6 +1678,45 @@ function movePill(anim){const b=document.querySelector(".seg button.on"),p=docum
   if(!anim){void p.offsetWidth;p.classList.remove("noanim")}}
 window.addEventListener("resize",()=>movePill(false));
 if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>movePill(false));
+// ===== 내 메모: notes.json (논지·타임라인·Q&A·매수/매도 트리거) =====
+let NOTES=null;
+async function loadNotes(){try{const r=await fetch("notes.json",{cache:"no-store"});NOTES=r.ok?(await r.json()||{}):{}}catch(e){NOTES={}}if(typeof NOTES!=="object")NOTES={}}
+const NT_KEY="nt_v1";
+function ntAll(){try{return JSON.parse(localStorage.getItem(NT_KEY))||{}}catch(e){return{}}}
+function ntToggle(sym,id,on){const A=ntAll();(A[sym]=A[sym]||{})[id]=!!on;try{localStorage.setItem(NT_KEY,JSON.stringify(A))}catch(e){}const y=scrollY;renderStock();scrollTo(0,y)}
+function ntDays(iso){return Math.round((Date.parse(iso)-Date.parse(bpToday()))/864e5)}
+function ntIso(d){const x=String(d||"");return/^\d{4}-\d{2}-\d{2}$/.test(x)?x:/^\d{4}-\d{2}$/.test(x)?x+"-15":/^\d{4}$/.test(x)?x+"-06-30":null}
+function ntId(t){if(t.id)return String(t.id);let h=0;const x=String(t.cond||"");for(let i=0;i<x.length;i++)h=(h*31+x.charCodeAt(i))|0;return"h"+(h>>>0).toString(36)}
+function ntCmp(v,op,x){return op==="<"?v<x:op==="<="?v<=x:op===">"?v>x:v>=x}
+function ntEval(sym,S,t){
+  const w=t.when;if(!w||!w.kind)return{st:"manual"};
+  const last=S.px.v[S.px.v.length-1];
+  if(w.kind==="price"){return{st:ntCmp(last,w.op||"<=",Number(w.v))?"met":"no",info:`현재 ${fmN(last)}`}}
+  if(w.kind==="gain"){let P=null;try{P=bpPos(bpGet(sym).f)}catch(e){}
+    if(!P||!(P.qty>0)||!(P.avg>0))return{st:"na",info:"보유 없음"};
+    const g=(last/P.avg-1)*100;return{st:ntCmp(g,w.op||">=",Number(w.v))?"met":"no",info:`평단 대비 ${g>=0?"+":""}${g.toFixed(1)}%`}}
+  if(w.kind==="date"){const iso=ntIso(w.v);if(!iso)return{st:"na",info:"날짜 형식 오류"};const d=ntDays(iso);return{st:d<=0?"met":"no",info:d<=0?"기한 지남":`D-${d}`}}
+  return{st:"manual"}}
+function ntMet(sym){const N=NOTES&&NOTES[sym],S=STK&&STK.stocks[sym];if(!N||!S||!Array.isArray(N.triggers))return 0;const C=(ntAll()[sym])||{};
+  return N.triggers.filter(t=>{const r=ntEval(sym,S,t);return r.st==="manual"?!!C[ntId(t)]:r.st==="met"}).length}
+function ntCard(sym,S){
+  const N=NOTES&&NOTES[sym];if(!N||typeof N!=="object")return"";
+  const C=(ntAll()[sym])||{},TY={buy:["매수","#3b6fd4"],sell:["매도","#d9742a"],watch:["경계","#8e99a8"]};
+  const upd=N.updated?ntDays(N.updated):null,age=upd==null?"":(-upd>90?`<span class="tg" style="background:#d99a00;color:#fff;margin-left:8px">오래된 메모 · ${-upd}일 전</span>`:`<span class="sub" style="margin:0 0 0 8px">작성 ${-upd<=0?"오늘":-upd+"일 전"}</span>`);
+  const T=Array.isArray(N.triggers)?N.triggers:[],R=T.map(t=>({t,r:ntEval(sym,S,t)}));
+  const met=R.filter(x=>x.r.st==="manual"?!!C[ntId(x.t)]:x.r.st==="met").length;
+  const trig=R.length?`<div><h3 class="nth">매수·매도 트리거 ${met?`<span class="tg" style="background:#2e9e6b;color:#fff">충족 ${met}</span>`:""}</h3>${R.map(({t,r})=>{
+    const ty=TY[t.type]||TY.watch,id=ntId(t),on=r.st==="manual"?!!C[id]:r.st==="met";
+    const stat=r.st==="manual"?`<label style="cursor:pointer;white-space:nowrap"><input type="checkbox" ${on?"checked":""} onchange="ntToggle('${esc(sym)}','${esc(id)}',this.checked)"> 확인</label>`:`<span class="tg" style="background:${r.st==="met"?"#2e9e6b":"transparent"};color:${r.st==="met"?"#fff":"var(--mut)"};border:1px solid ${r.st==="met"?"#2e9e6b":"var(--bd)"}">${r.st==="met"?"충족":r.st==="no"?"미충족":"판정불가"}</span> <span class="sub" style="margin:0">${esc(r.info||"")}</span>`;
+    return `<div class="ntrow${on?" on":""}"><span class="tg" style="background:${ty[1]};color:#fff">${ty[0]}</span><div style="flex:1;min-width:0"><b>${esc(t.cond)}</b>${t.act?` <span class="sub" style="margin:0">→ ${esc(t.act)}</span>`:""}</div><div style="text-align:right">${stat}</div></div>`}).join("")}</div>`:"";
+  const TL=(Array.isArray(N.timeline)?N.timeline:[]).map((x,i)=>({x,i,iso:ntIso(x.d)})).sort((a,b)=>(a.iso&&b.iso)?a.iso.localeCompare(b.iso):(a.iso?-1:b.iso?1:a.i-b.i));
+  const tl=TL.length?`<div><h3 class="nth">타임라인</h3>${TL.map(({x,iso})=>{const d=iso?ntDays(iso):null,past=d!=null&&d<0;
+    return `<div class="ntrow" style="${past?"opacity:.6":""}"><div style="min-width:92px"><b>${esc(x.lab||x.d||"")}</b><div class="sub" style="margin:0">${d==null?"":d>0?"D-"+d:d===0?"오늘":(-d)+"일 지남"}</div></div><div style="flex:1;min-width:0">${x.k?`<span class="tg" style="background:var(--bd);color:var(--tx);margin-right:6px">${esc(x.k)}</span>`:""}${esc(x.t)}${x.src?` <a href="${esc(x.src)}" target="_blank" rel="noopener" class="sub" style="margin:0">출처 ↗</a>`:""}</div></div>`}).join("")}</div>`:"";
+  const QA=Array.isArray(N.qa)?N.qa:[],qa=QA.length?`<div><h3 class="nth">Q&amp;A</h3>${QA.map(x=>`<details class="ntq"><summary><b>${esc(x.q)}</b>${x.d?` <span class="sub" style="margin:0">${esc(sd(x.d))}</span>`:""}</summary><div style="white-space:pre-wrap;margin:6px 0 4px;line-height:1.7">${esc(x.a)}</div>${x.src?`<a href="${esc(x.src)}" target="_blank" rel="noopener" class="sub" style="margin:0">출처 ↗</a>`:""}</details>`).join("")}</div>`:"";
+  if(!N.thesis&&!trig&&!tl&&!qa)return"";
+  return `<section class="card c12" id="a-notes"><h2>내 메모 <span class="sub" style="margin:0">${esc(sym)}</span>${age}</h2>
+  ${N.thesis?`<div class="ntth">${esc(N.thesis)}</div>`:""}
+  <div class="ntgrid">${trig}${tl}${qa}</div></section>`}
 // ===== 기록(사진·메모) 갤러리: gallery.json 에 {date, memo, img} 를 적으면 표시 =====
 let GIXOFF={};function gixT(n,on){GIXOFF[n]=!on;renderGallery()}let GMODE="mood";function gmT(m){GMODE=m;renderGallery()}
 let GAL=null,GALQ="",GALV=[],lbI=0,GALC=0,GALM="",GALS="";
