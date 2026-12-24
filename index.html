@@ -821,8 +821,8 @@ function chgItems(order){
     const S=STK.stocks[sym];if(!S||!S.px||S.px.v.length<3)return;const V=S.px.v,D=S.px.d,n=V.length,I=S.info||{},sy=(!I.cur||I.cur==="USD")?"$":I.cur+" ";
     const add=(k,t,lv,s)=>items.push({sym,k,t,lv,s});
     const dr=(V[n-1]/V[n-2]-1)*100;if(Math.abs(dr)>=5)add("가격",`종가 ${pc(dr)} (전일 대비)`,Math.abs(dr)>=10?2:1,pc(dr));
-    if(n>60){const i1=cutIdx(D,12);let hi=-1e18,lo=1e18;for(let i=i1;i<n-1;i++){hi=Math.max(hi,V[i]);lo=Math.min(lo,V[i])}
-      if(V[n-1]>hi)add("가격","52주 신고가 경신",1,"52주 신고가");else if(V[n-1]<lo)add("가격","52주 신저가 경신",2,"52주 신저가")}
+    if(n>60){const i1=cutIdx(D,12),HI=pxHi(S),LO=pxLo(S);let hi=-1e18,lo=1e18;for(let i=i1;i<n-1;i++){hi=Math.max(hi,HI[i]);lo=Math.min(lo,LO[i])}
+      if(HI[n-1]>hi)add("가격","52주 신고가 경신",1,"52주 신고가");else if(LO[n-1]<lo)add("가격","52주 신저가 경신",2,"52주 신저가")}
     const vr=S.avgvol?S.vol/S.avgvol:null;if(vr&&vr>=2)add("거래량",`거래량 20일 평균의 ${vr.toFixed(1)}배`,vr>=3?2:1,vr.toFixed(1)+"배");
     const h=H.filter(x=>x.s&&x.s[sym]);
     if(h.length>=2){const a=h[h.length-2].s[sym],b=h[h.length-1].s[sym],dd=`(${sd(h[h.length-2].d)} → ${sd(h[h.length-1].d)})`;
@@ -1672,8 +1672,8 @@ function renderStock(){
   if(!S||!S.px||!S.px.v||S.px.v.length<2){el.innerHTML=tabs+`<section class="card c12"><div class="sub">${esc(curSym)} 가격 데이터가 없습니다. 수집 경고를 확인하세요.</div></section>`;return}
   const D=S.px.d,V=S.px.v,n=V.length,last=V[n-1],prev=V[n-2],I=S.info||{},cur=I.cur,A=S.analyst||{};
   // 헤더 + 지표 타일
-  const i52=cutIdx(D,12);let h52=i52,l52=i52;for(let i=i52;i<n;i++){if(V[i]>V[h52])h52=i;if(V[i]<V[l52])l52=i}
-  const H52=V[h52],L52=V[l52],fromHi=(last/H52-1)*100;
+  const i52=cutIdx(D,12);const HI=pxHi(S),LO=pxLo(S);let h52=i52,l52=i52;for(let i=i52;i<n;i++){if(HI[i]>HI[h52])h52=i;if(LO[i]<LO[l52])l52=i}
+  const H52=HI[h52],L52=LO[l52],fromHi=(last/H52-1)*100;
   let ne="-";if(S.next_earn){const dd=Math.round((Date.parse(S.next_earn+"T00:00:00")-new Date().setHours(0,0,0,0))/864e5);ne=sd(S.next_earn)+` <span class="sub" style="margin:0">(${dd>0?"D-"+dd:dd===0?"오늘":"D+"+(-dd)})</span>`}
   const vr=S.avgvol?S.vol/S.avgvol:null;
   const tile=(k,v)=>`<div class="tile"><div class="k">${k}</div><div class="v">${v}</div></div>`;
@@ -1687,7 +1687,7 @@ function renderStock(){
   const vt=(a,b)=>a!=null?fmN(a,1)+"배"+(b!=null?`<div class="sub" style="margin:2px 0 0;font-weight:400">연환산 ${fmN(b,1)}배</div>`:""):"-";
   const head=`<section class="card c12" id="a-head"><div style="display:flex;align-items:baseline;gap:10px;flex-wrap:wrap"><h2 style="font-size:18px;margin:0">${esc(S.name)}</h2><span class="sub" style="margin:0">${esc(S.sym)}${I.sector?" · "+esc(I.sector):""}${I.industry?" · "+esc(I.industry):""}</span></div>
     <div style="display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin-top:4px"><span class="big">${((!cur||cur==="USD")?"$":cur+" ")+fmN(last)}</span>${sgn((last/prev-1)*100,2)}<span class="sub" style="margin:0">전일 대비 · 종가 기준 ${esc(S.asof)}</span></div>
-    <div class="sub" style="margin:10px 0 0">52주 범위 (${sd(D[i52])} ~ ${sd(D[n-1])})</div>
+    <div class="sub" style="margin:10px 0 0">52주 범위 (${sd(D[i52])} ~ ${sd(D[n-1])}) · ${pxIn(S)?"장중 고가·저가 기준":"종가 기준"}</div>
     ${rangeBar(L52,H52,[{v:L52,c:dn,t:"저 "+fmN(L52),pos:"b"},{v:H52,c:up,t:"고 "+fmN(H52),pos:"b"},{v:last,c:ac,t:"현재 "+fmN(last),pos:"a"}])}
     <div class="stats">${tile("시가총액",mny(I.mcap,cur))}${tile("52주 고점 대비",`<span class="${fromHi>=0?'up':'dn'}">${fromHi.toFixed(1)}%</span>`)}${tile("PER (후행 / 선행)",(I.pe!=null?fmN(I.pe,1):"적자·없음")+" / "+(I.fpe!=null?fmN(I.fpe,1):"-"))}${tile("PSR (시총÷매출)",vt(VL.psr,VL.psr_a))}${tile("EV/Sales",vt(VL.evs,VL.evs_a))}${tile("회사 발표 백로그",blTile)}${tile("회계상 수주잔고 (RPO)",rpoTile)}${tile("거래량 (20일 평균 대비)",S.vol!=null?fmN(S.vol/1e6,2)+"M"+(vr?` <span class="sub" style="margin:0">${vr.toFixed(1)}배</span>`:""):"-")}${tile("공매도 비율 (유통주식)",I.short!=null?I.short.toFixed(1)+"%":"-")}${tile("베타",I.beta!=null?fmN(I.beta,2):"-")}${tile("다음 실적 발표",ne)}</div>${(rpoOk||blOk)?`<div class="sub" style="margin:8px 0 0"><b>회사 발표 백로그</b>는 실적 보도자료의 문장에서 자동으로 읽은 값입니다(값에 마우스를 올리면 원문 문장이 보입니다). 회사마다 문장 형식이 달라 틀리거나 비어 있을 수 있습니다. <b>회계상 수주잔고(RPO)</b>는 분기·연간 보고서 기준으로 이미 계약했지만 아직 매출로 잡히지 않은 금액입니다. 두 숫자는 정의가 달라(백로그는 옵션·미확정 금액이 들어갈 수 있음) 크게 다를 수 있으며, 어느 쪽이든 계약이 취소되거나 지연되면 줄어들 수 있고 분기마다 한 번 갱신됩니다.</div>`:""}${(VL.ttm!=null||VL.ann!=null)?`<div class="sub" style="margin:8px 0 0">PSR = 시가총액 ÷ 최근 4분기 매출(연환산 = 최신 분기 매출 × 4, 빠르게 성장 중일 때 참고). EV/Sales = (시가총액 + 총부채 − 현금·단기투자) ÷ 매출. 적자 기업은 PER 대신 매출 대비로 비교하며, 같은 업종끼리 비교해야 의미가 있습니다. 분기 재무제표 기준이라 최근 증자·차입은 반영되지 않을 수 있습니다.</div>`:""}</section>`;
   // 차트
@@ -1826,6 +1826,10 @@ function ntDays(iso){return Math.round((Date.parse(iso)-Date.parse(bpToday()))/8
 function ntIso(d){const x=String(d||"");return/^\d{4}-\d{2}-\d{2}$/.test(x)?x:/^\d{4}-\d{2}$/.test(x)?x+"-15":/^\d{4}$/.test(x)?x+"-06-30":null}
 function ntId(t){if(t.id)return String(t.id);let h=0;const x=String(t.cond||"");for(let i=0;i<x.length;i++)h=(h*31+x.charCodeAt(i))|0;return"h"+(h>>>0).toString(36)}
 function ntCmp(v,op,x){return op==="<"?v<x:op==="<="?v<=x:op===">"?v>x:v>=x}
+/* 장중 고가·저가(px.hi/px.lo)가 있으면 그것을, 없으면(수집 전) 종가를 쓴다 */
+function pxIn(S){return!!(S&&S.px&&Array.isArray(S.px.hi)&&Array.isArray(S.px.lo)&&S.px.hi.length===S.px.v.length&&S.px.lo.length===S.px.v.length)}
+function pxHi(S){return pxIn(S)?S.px.hi:S.px.v}
+function pxLo(S){return pxIn(S)?S.px.lo:S.px.v}
 function ntEval(sym,S,t){
   const w=t.when;if(!w||!w.kind)return{st:"manual"};
   const last=S.px.v[S.px.v.length-1];
@@ -1841,8 +1845,8 @@ function ntEval(sym,S,t){
     const mk=it.map(x=>x.date.slice(0,7)).sort().pop(),h={v:0},c={v:0};
     it.filter(x=>x.date.slice(0,7)===mk).forEach(x=>{if(moodSide(x)==="h")h.v+=+x.star;else c.v+=+x.star});
     const net=h.v-c.v;return{st:ntCmp(net,w.op||"<",Number(w.v==null?0:w.v))?"met":"no",info:`${mk} 순 분위기 ${net>0?"+":""}${net} (열기 ${h.v} · 위축 ${c.v})`}}
-  if(w.kind==="drawdown"){const vs=S.px.v.filter(x=>isFinite(x)),hi=Math.max(...vs),dd=(last/hi-1)*100;
-    return{st:ntCmp(dd,w.op||"<=",Number(w.v))?"met":"no",info:`종가 고점 ${fmN(hi)} 대비 ${dd.toFixed(1)}%`}}
+  if(w.kind==="drawdown"){const vs=pxHi(S).filter(x=>isFinite(x)),hi=Math.max(...vs),dd=(last/hi-1)*100;
+    return{st:ntCmp(dd,w.op||"<=",Number(w.v))?"met":"no",info:`${pxIn(S)?"장중":"종가"} 고점 ${fmN(hi)} 대비 ${dd.toFixed(1)}%`}}
   if(w.kind==="mkt"){const M=(typeof DATA!=="undefined"&&DATA&&DATA.market)||[],nm=w.name||"VIX",m=M.find(x=>String(x.name||"").includes(nm));
     if(!m||m.cur==null)return{st:"na",info:"시장 지표 없음"};
     const nd=m.nd==null?1:m.nd,u=m.unit||"";let val=m.cur,info=`${nm} ${(+m.cur).toFixed(nd)}${u}`;
@@ -1857,9 +1861,9 @@ function ntEval(sym,S,t){
     const a=+H[H.length-1].v,b=+H[H.length-2].v;if(!(b>0))return{st:"na",info:"비교할 이전 값 없음"};
     const ch=(a/b-1)*100,ok=ntCmp(ch,w.op||">=",Number(w.v==null?0:w.v));
     return{st:ok?"met":"no",lv:ok?"ok":"warn",info:`수주잔고 직전 대비 ${ch>=0?"+":""}${ch.toFixed(1)}%`}}
-  if(w.kind==="nolow"){const vs=S.px.v.filter(x=>isFinite(x)),n=+w.n||20;if(vs.length<n+5)return{st:"na",info:"가격 이력 부족"};
+  if(w.kind==="nolow"){const vs=pxLo(S).filter(x=>isFinite(x)),n=+w.n||20;if(vs.length<n+5)return{st:"na",info:"가격 이력 부족"};
     const lo=Math.min(...vs),ago=vs.length-1-vs.lastIndexOf(lo),ok=ago>=n;
-    return{st:ok?"met":"no",info:ok?`최근 ${n}거래일 신저가 없음 (저점 ${ago}거래일 전)`:`${ago===0?"오늘":ago+"거래일 전"} 신저가 ${fmN(lo)}`}}
+    return{st:ok?"met":"no",info:ok?`최근 ${n}거래일 신저가 없음 (저점 ${ago}거래일 전)`:`${ago===0?"오늘":ago+"거래일 전"} ${pxIn(S)?"장중 ":""}신저가 ${fmN(lo)}`}}
   if(w.kind==="vol"){const v=S.vol,a=S.avgvol;if(!(v>0)||!(a>0))return{st:"na",info:"거래량 데이터 없음"};
     const r=v/a*100;return{st:ntCmp(r,w.op||"<=",Number(w.v))?"met":"no",info:`최근 거래량 평균의 ${r.toFixed(0)}%`}}
   if(w.kind==="ret"){const vs=S.px.v.filter(x=>isFinite(x)),n=+w.n||20;if(vs.length<=n)return{st:"na",info:"가격 이력 부족"};
