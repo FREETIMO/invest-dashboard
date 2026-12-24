@@ -160,10 +160,11 @@ main#v-stock{align-items:start}
 @media(max-width:560px){.ntqc span{max-width:15em}}
 @media(max-width:560px){#ntm{align-items:flex-end;padding:0}#ntm .box{border-radius:16px 16px 0 0;max-height:88vh;width:100%}}
 .nth{margin:0 0 6px;font-size:14px}.ntth{margin:8px 0 12px;padding:10px 14px;border-left:4px solid var(--ac);background:rgba(127,127,127,.08);border-radius:6px;font-size:15px;line-height:1.7;font-weight:600;white-space:pre-wrap}
+.ntstack{display:grid;gap:18px;margin-top:6px}.ntcol2{column-count:2;column-gap:22px}.ntcol2 .ntrow{break-inside:avoid}
 .ntgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(360px,1fr));gap:18px;margin-top:6px}
 .ntrow{display:flex;gap:10px;align-items:flex-start;padding:7px 8px;border-bottom:1px dashed var(--bd);font-size:13.5px;line-height:1.55}.ntrow.on{background:rgba(46,158,107,.08)}
 .ntq{border-bottom:1px dashed var(--bd);padding:7px 4px;font-size:13.5px}.ntq summary{cursor:pointer}
-@media(max-width:560px){.ntgrid{grid-template-columns:1fr}}
+@media(max-width:760px){.ntcol2{column-count:1}}@media(max-width:560px){.ntgrid{grid-template-columns:1fr}}
 .tg{display:inline-block;font-size:11px;border:1px solid var(--bd);border-radius:99px;padding:0 7px;margin-left:4px;color:var(--mut)}
 .tg.k{color:var(--ac);border-color:var(--ac)}.tg.r{color:var(--str);border-color:var(--str)}
 #sc-rd{font-size:13px;min-height:20px}
@@ -1761,9 +1762,9 @@ function ntCard(sym,S){
   const now=(nowT.length||soon.length)?`<div class="ntnow"><b>지금 중요한 것</b>${nowT.map(o=>`<div class="ntnr"><span class="tg" style="background:#2e9e6b;color:#fff">충족</span> ${esc(o.t.cond)}${o.t.act?` <span class="sub" style="margin:0">→ ${esc(o.t.act)}</span>`:""}</div>`).join("")}${soon.map(o=>`<div class="ntnr"><span class="tg" style="background:#d99a00;color:#fff">${o.dd===0?"오늘":"D-"+o.dd}</span> <b>${esc(o.x.lab||o.x.d)}</b> ${esc(o.x.t)}</div>`).join("")}</div>`:"";
   const chips=present.length>1?`<div class="ntchips">${["전체",...present].map(c=>`<a href="#" class="chip" data-c="${esc(c)}" onclick="ntSetCat(this.dataset.c);return false" style="${c===NT_CAT?"background:var(--ac);color:#fff;border-color:var(--ac)":""}">${c!=="전체"?`<span style="display:inline-block;width:8px;height:8px;border-radius:2px;background:${ntCol(c)};margin-right:5px"></span>`:""}${esc(c)} <span style="opacity:.65">${c==="전체"?tot:cnt[c]}</span></a>`).join("")}</div>`:"";
   const Tf=T.filter(F).sort(byStar),met=T.filter(o=>o.on).length;
-  const trig=Tf.length?`<div><h3 class="nth">재검토 조건 ${met?`<span class="tg" style="background:#2e9e6b;color:#fff">충족 ${met}</span>`:""}</h3>${Tf.map(o=>{const{t,r}=o,ty=TY[t.type]||TY.watch;
+  const trig=Tf.length?`<div><h3 class="nth">재검토 조건 ${met?`<span class="tg" style="background:#2e9e6b;color:#fff">충족 ${met}</span>`:""}</h3><div class="ntcol2">${Tf.map(o=>{const{t,r}=o,ty=TY[t.type]||TY.watch;
     const stat=r.st==="manual"?`<label style="cursor:pointer;white-space:nowrap"><input type="checkbox" ${o.on?"checked":""} onchange="ntToggle('${esc(sym)}','${esc(o.id)}',this.checked)"> 확인</label>`:`<span class="tg" style="background:${r.st==="met"?"#2e9e6b":"transparent"};color:${r.st==="met"?"#fff":"var(--mut)"};border:1px solid ${r.st==="met"?"#2e9e6b":"var(--bd)"}">${r.st==="met"?"충족":r.st==="no"?"미충족":"판정불가"}</span> <span class="sub" style="margin:0">${esc(r.info||"")}</span>`;
-    return `<div class="ntrow${o.on?" on":""}" style="${stripe(o)}"><span class="tg" style="background:${ty[1]};color:#fff">${ty[0]}</span><div style="flex:1;min-width:0">${ctag(o)}${star(o)}<b>${esc(t.cond)}</b>${t.act?` <span class="sub" style="margin:0">→ ${esc(t.act)}</span>`:""}</div><div style="text-align:right">${stat}</div></div>`}).join("")}</div>`:"";
+    return `<div class="ntrow${o.on?" on":""}" style="${stripe(o)}"><span class="tg" style="background:${ty[1]};color:#fff">${ty[0]}</span><div style="flex:1;min-width:0">${ctag(o)}${star(o)}<b>${esc(t.cond)}</b>${t.act?` <span class="sub" style="margin:0">→ ${esc(t.act)}</span>`:""}</div><div style="text-align:right">${stat}</div></div>`}).join("")}</div></div>`:"";
   const TLf=TL.filter(F).sort((a,b)=>byStar(a,b)||((a.iso&&b.iso)?a.iso.localeCompare(b.iso):(a.iso?-1:b.iso?1:a.i-b.i)));
   NT_QS=[];
   const tl=TLf.length?`<div><h3 class="nth">타임라인</h3><div class="ntqw">${TLf.map(o=>{const{x,dd}=o,past=dd!=null&&dd<0,i=NT_QS.length,lab=x.lab||x.d||"",tt=String(x.title||"").trim()||(String(x.t||"").length>22?String(x.t).slice(0,22)+"…":String(x.t||""));
@@ -1774,7 +1775,7 @@ function ntCard(sym,S){
   const qa=QAs.length?`<div class="ntqa"><div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:4px"><h3 class="nth" style="margin:0">Q&amp;A <span class="sub" style="margin:0">${QAs.length}개</span></h3><input id="nt-q" type="search" placeholder="Q&A 검색 (질문·답변)" value="${esc(NT_Q)}" oninput="ntSearch(this.value)" style="flex:1;min-width:180px;max-width:360px;font:inherit;padding:5px 10px;border:1px solid var(--bd);border-radius:8px;background:transparent;color:var(--tx)"><span id="nt-qc" class="sub" style="margin:0"></span></div><div class="ntqw">${QAs.map(o=>{const x=o.x,i=NT_QS.length;NT_QS.push({x,cat:o.cat,star:o.star,col:ntCol(o.cat),g:"q"});const t=String(x.q||""),sh=t;return `<button class="ntqc" data-i="${i}" data-g="q" data-x="${o.ex?1:0}" data-s="${esc((t+" "+String(x.a||"")).toLowerCase())}" title="${esc(t)}" onclick="ntOpen(${i})">${showCat?`<b style="color:${ntCol(o.cat)};font-size:11.5px;flex:none">${esc(o.cat)}</b>`:""}${o.star?'<span style="color:#d99a00;overflow:visible">★</span>':""}<span>${esc(sh)}</span></button>`}).join("")}</div>${QAs.some(o=>o.ex)?`<button id="nt-more" onclick="ntMore()" style="margin-top:8px;padding:5px 14px;border:1px solid var(--bd);border-radius:6px;background:transparent;color:var(--tx);font:inherit;cursor:pointer"></button>`:""}</div>`:"";
   return `<section class="card c12" id="a-notes"><h2>내 메모 <span class="sub" style="margin:0">${esc(sym)}</span>${age}<a class="ghl" href="notes-tool.html" target="_blank" rel="noopener" style="float:right;font-weight:400;font-size:12px" title="메모 입력 도구 열기">✎ 편집 도구 ↗</a></h2>
   ${N.thesis?`<div class="ntth">${esc(N.thesis)}</div>`:""}${now}${chips}
-  <div class="ntgrid">${trig}${tl}</div>${qa}${(trig||tl||qa)?"":'<div class="sub" style="margin-top:8px">이 주제의 메모가 없습니다.</div>'}</section>`}
+  <div class="ntstack">${trig}${tl}</div>${qa}${(trig||tl||qa)?"":'<div class="sub" style="margin-top:8px">이 주제의 메모가 없습니다.</div>'}</section>`}
 // ===== 기록(사진·메모) 갤러리: gallery.json 에 {date, memo, img} 를 적으면 표시 =====
 let GIXOFF={};function gixT(n,on){GIXOFF[n]=!on;renderGallery()}let GMODE="mood";function gmT(m){GMODE=m;renderGallery()}
 let GAL=null,GALQ="",GALV=[],lbI=0,GALC=0,GALM="",GALS="";
