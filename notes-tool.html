@@ -54,7 +54,7 @@ label.l{display:block;font-size:12px;color:var(--mut);margin-bottom:2px}
 </div>
 
 <script>
-let D={},cur=null,CATS=["자금·재무","사업·계약","기술·발사","시장·경쟁","리스크","매매 전략"];
+let D={},cur=null,CATS=["자금·재무","사업·계약","기술·발사","시장·경쟁","리스크","투자 계획"];
 const $=id=>document.getElementById(id),esc=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const today=()=>{const d=new Date(Date.now()+9*36e5);return d.toISOString().slice(0,10)};
 const rid=()=>Math.random().toString(36).slice(2,7);
@@ -67,16 +67,16 @@ function draw(){
   const N=cur&&D[cur];if(!N){$("ed").innerHTML="";out();return}
   $("ed").innerHTML=`
   <div class="card"><h2>${cur} · 한 줄 논지</h2><textarea oninput="D[cur].thesis=this.value;out()" placeholder="이 종목을 왜 보는지 한두 문장">${esc(N.thesis||"")}</textarea></div>
-  <div class="card"><h2>${cur} · 매수·매도 트리거</h2><div class="sub" style="margin-bottom:6px">판정 방식을 "수동"으로 두면 사이트에서 직접 체크합니다. 가격·평단 대비 %·날짜는 사이트가 알아서 충족 여부를 보여 줍니다.</div>
+  <div class="card"><h2>${cur} · 재검토 조건</h2><div class="sub" style="margin-bottom:6px">"이 일이 생기면 계획이나 논지를 다시 본다"를 미리 적어 두는 칸입니다. 판정 방식을 "수동"으로 두면 사이트에서 직접 체크하고, 날짜·가격·평단 대비 %는 사이트가 충족 여부를 보여 줍니다. 가격은 공개 저장소에 올라가니 구체적인 매수 가격은 넣지 않는 것을 권합니다.</div>
    ${N.triggers.map((t,i)=>`<div class="row r-tr">
-     <div><label class="l">종류</label><select onchange="D[cur].triggers[${i}].type=this.value;out()">${[["buy","매수"],["sell","매도"],["watch","경계"]].map(([v,l])=>`<option value="${v}" ${t.type===v?"selected":""}>${l}</option>`).join("")}</select></div>
+     <div><label class="l">성격</label><select onchange="D[cur].triggers[${i}].type=this.value;out()">${[["buy","계속 모으기"],["stop","멈춤 검토"],["sell","매도 검토"],["watch","점검"]].map(([v,l])=>`<option value="${v}" ${t.type===v?"selected":""}>${l}</option>`).join("")}</select></div>
      <div><label class="l">조건 (문장)</label><input type="text" value="${esc(t.cond||"")}" oninput="D[cur].triggers[${i}].cond=this.value;out()"></div>
      <div><label class="l">판정 방식</label><select onchange="setKind(${i},this.value)">${[["","수동 체크"],["price","가격"],["gain","평단 대비 %"],["date","날짜"]].map(([v,l])=>`<option value="${v}" ${((t.when&&t.when.kind)||"")===v?"selected":""}>${l}</option>`).join("")}</select></div>
      <div>${t.when&&t.when.kind&&t.when.kind!=="date"?`<label class="l">기호</label><select onchange="D[cur].triggers[${i}].when.op=this.value;out()">${["<=","<",">=",">"].map(o=>`<option ${t.when.op===o?"selected":""}>${o}</option>`).join("")}</select>`:""}</div>
      <div>${t.when&&t.when.kind?`<label class="l">${t.when.kind==="date"?"날짜 (YYYY-MM-DD)":t.when.kind==="gain"?"퍼센트":"가격"}</label><input type="text" value="${esc(t.when.v==null?"":t.when.v)}" oninput="setVal(${i},this.value)">`:""}</div>
      <div class="full"><label class="l">충족되면 할 일 (선택)</label><input type="text" value="${esc(t.act||"")}" oninput="D[cur].triggers[${i}].act=this.value;out()"></div>
      ${meta("triggers",i,t)}<div class="full"><button class="x" onclick="D[cur].triggers.splice(${i},1);draw()">삭제</button></div></div>`).join("")}
-   <div style="margin-top:8px"><button onclick="D[cur].triggers.push({id:rid(),type:'watch',cond:''});draw()">+ 트리거 추가</button></div></div>
+   <div style="margin-top:8px"><button onclick="D[cur].triggers.push({id:rid(),type:'watch',cond:''});draw()">+ 조건 추가</button></div></div>
   <div class="card"><h2>${cur} · 타임라인</h2><div class="sub" style="margin-bottom:6px">날짜는 2027-06-30 / 2027-06 / 2027 중 하나로 쓰면 D-day가 계산됩니다. 표시 문구에 "2027년 중반"처럼 쓰면 카드에는 그 문구로 보입니다.</div>
    ${N.timeline.map((x,i)=>`<div class="row r-tl">
      <div><label class="l">날짜</label><input type="text" value="${esc(x.d||"")}" oninput="D[cur].timeline[${i}].d=this.value;out()"></div>
