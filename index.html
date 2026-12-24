@@ -154,7 +154,7 @@ main#v-stock{align-items:start}
 [id^="a-"],#dca-box,#bp-box,#sl-box{scroll-margin-top:calc(var(--navh,66px) + 58px)}
 @keyframes flashk{0%{box-shadow:0 0 0 3px var(--ac)}100%{box-shadow:0 0 0 0 transparent}}
 .flash{animation:flashk 1.6s ease-out}
-.ntnow{margin:8px 0 10px;padding:9px 12px;border:1px solid rgba(217,154,0,.55);background:rgba(217,154,0,.08);border-radius:8px;font-size:13.5px;line-height:1.6}.ntnr{padding:2px 0}
+.ntnow{margin:8px 0 10px;padding:9px 12px;border:1px solid rgba(217,154,0,.55);background:rgba(217,154,0,.08);border-radius:8px;font-size:13.5px;line-height:1.6}.ntnow{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center}.ntnow>b{flex:0 0 100%}.ntnr{padding:2px 0}.ntnr.c{padding:2px 10px 2px 4px;border:1px solid rgba(46,158,107,.5);border-radius:99px;background:rgba(46,158,107,.08);font-size:13px}.ntnr.w{flex:0 0 100%}
 .ntchips{display:flex;flex-wrap:wrap;gap:2px;margin:6px 0 4px}.ntc{font-size:11.5px;font-weight:700;margin-right:6px}
 .ntqa{margin-top:18px}
 .ntqw{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
@@ -1940,7 +1940,7 @@ function ntCard(sym,S){
   const byStar=(a,b)=>(b.star?1:0)-(a.star?1:0);
   // 지금 중요한 것: 충족된 트리거 + 60일 이내 일정 (주제 필터와 무관하게 항상 표시)
   const nowT=T.filter(o=>o.on),soon=TL.filter(o=>o.dd!=null&&o.dd>=0&&o.dd<=60).sort((a,b)=>a.dd-b.dd);
-  const now=(nowT.length||soon.length)?`<div class="ntnow"><b>지금 중요한 것</b>${nowT.map(o=>`<div class="ntnr"><span class="tg" style="background:#2e9e6b;color:#fff">충족</span> ${esc(o.t.cond)}${o.t.act?` <span class="sub" style="margin:0">→ ${esc(o.t.act)}</span>`:""}</div>`).join("")}${soon.map(o=>`<div class="ntnr"><span class="tg" style="background:#d99a00;color:#fff">${o.dd===0?"오늘":"D-"+o.dd}</span> <b>${esc(o.x.lab||o.x.d)}</b> ${esc(o.x.t)}</div>`).join("")}</div>`:"";
+  const now=(nowT.length||soon.length)?`<div class="ntnow"><b>지금 중요한 것</b>${nowT.map(o=>`<div class="ntnr c" title="${esc(o.t.cond)}${o.t.act?" → "+esc(o.t.act):""}"><span class="tg" style="background:#2e9e6b;color:#fff">충족</span> ${esc(o.t.s||o.t.cond)}</div>`).join("")}${soon.map(o=>`<div class="ntnr w"><span class="tg" style="background:#d99a00;color:#fff">${o.dd===0?"오늘":"D-"+o.dd}</span> <b>${esc(o.x.lab||o.x.d)}</b> ${esc(o.x.t)}</div>`).join("")}</div>`:"";
   const chips=present.length>1?`<div class="ntchips">${["전체",...present].map(c=>`<a href="#" class="chip" data-c="${esc(c)}" onclick="ntSetCat(this.dataset.c);return false" style="${c===NT_CAT?"background:var(--ac);color:#fff;border-color:var(--ac)":""}">${c!=="전체"?`<span style="display:inline-block;width:8px;height:8px;border-radius:2px;background:${ntCol(c)};margin-right:5px"></span>`:""}${esc(c)} <span style="opacity:.65">${c==="전체"?tot:cnt[c]}</span></a>`).join("")}</div>`:"";
   const BUY=T.filter(o=>o.t.type==="buy"),nb=BUY.filter(o=>o.on).length;
   const need=Math.max(1,Math.min(BUY.length,+(N.signal&&N.signal.need)||3)),go=nb>=need,more=BUY.length>need&&nb>need;
