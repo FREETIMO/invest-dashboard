@@ -94,6 +94,10 @@ main[hidden]{display:none}
 h1{font-size:22px;margin:0}
 .rt{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .ghl{font-size:12px;color:var(--mut);text-decoration:none;border:1px solid var(--bd);border-radius:99px;padding:2px 10px}
+button.ghl{background:transparent;font:inherit;font-size:12px;cursor:pointer}
+.bkp{position:absolute;right:0;top:calc(100% + 6px);width:300px;max-width:86vw;background:var(--card,#fff);color:var(--tx);border:1px solid var(--bd);border-radius:12px;padding:12px;box-shadow:0 8px 28px rgba(0,0,0,.18);z-index:60;font-size:12px;line-height:1.5;text-align:left}
+@media (max-width:760px){.bkp{position:fixed;left:8px;right:8px;width:auto;max-width:none;top:var(--bkt,120px)}}
+.bkp .r{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
 .ghl:hover{color:var(--tx);border-color:var(--mut)}
 .badge{font-size:12px;color:var(--ac);border:1px solid var(--ac);border-radius:99px;padding:2px 10px}
 main{max-width:1500px;margin:auto;padding:14px 16px 40px;display:grid;grid-template-columns:repeat(12,1fr);gap:14px}
@@ -178,7 +182,7 @@ main#v-stock{align-items:start}
 <nav><div class="navin">
   <div class="l"><h1><img class="logo" src="apple-touch-icon.png" alt="" onerror="this.replaceWith(document.createTextNode('📊 '))">나만의 투자 대시보드</h1>
     <div class="seg" role="tablist"><span class="pill" id="pill"></span><button id="tb-macro" class="on" role="tab" onclick="setView('macro')">🌐 매크로</button><button id="tb-stock" role="tab" onclick="setView('stock')">🔎 주식</button><button id="tb-memo" role="tab" onclick="setView('memo')">📷 기록</button></div></div>
-  <span class="rt"><a class="ghl" href="notes-tool.html" target="_blank" rel="noopener" title="종목 메모 입력 도구 열기">메모 입력 ↗</a><a class="ghl" href="https://github.com/FREETIMO/invest-dashboard" target="_blank" rel="noopener" title="GitHub 저장소 열기">GitHub ↗</a><a class="ghl" href="https://github.com/FREETIMO/invest-dashboard/actions/workflows/update.yml" target="_blank" rel="noopener" title="데이터 갱신 실행 목록 · Run workflow">갱신 실행 ↗</a><span class="badge" id="badge">샘플 데이터</span></span>
+  <span class="rt"><span id="bkw" style="position:relative"><button type="button" class="ghl" id="bkb" onclick="bkTog(event)" title="이 브라우저에만 저장된 데이터 백업·복원">백업<span id="bkd" style="display:none;width:7px;height:7px;border-radius:50%;background:#e08a2b;margin-left:5px;vertical-align:middle"></span></button><div id="bkp" class="bkp" hidden></div></span><a class="ghl" href="notes-tool.html" target="_blank" rel="noopener" title="종목 메모 입력 도구 열기">메모 입력 ↗</a><a class="ghl" href="https://github.com/FREETIMO/invest-dashboard" target="_blank" rel="noopener" title="GitHub 저장소 열기">GitHub ↗</a><a class="ghl" href="https://github.com/FREETIMO/invest-dashboard/actions/workflows/update.yml" target="_blank" rel="noopener" title="데이터 갱신 실행 목록 · Run workflow">갱신 실행 ↗</a><span class="badge" id="badge">샘플 데이터</span></span>
 </div></nav>
 <aside class="postit" id="postit" hidden aria-label="투자 명언"><span class="mn">📌 명언</span><ul class="ql" id="pq"></ul><div class="ft"><button type="button" id="pm" title="접기">▁ 접기</button></div></aside>
 <div id="alert" class="alert" hidden></div>
@@ -1309,12 +1313,27 @@ function bpSpEdit(i,v){
   if(!n)B.sp.splice(i,1);else B.sp[i]=n;bpSaveAll();bpDraw();
 }
 function bpSpDel(i){const B=bpGet(bpSym());B.sp.splice(i,1);bpSaveAll();bpDraw()}
+/* ===== 백업 메뉴 (상단) ===== */
+function bkInfo(){let bk=0;try{bk=+localStorage.getItem("bp_bk")||0}catch(e){}
+  const has=Object.values(bpAll()).some(b=>b&&((b.b&&b.b.length)||(b.sb&&b.sb.length)||(b.f&&b.f.length)||b.bud))||Object.keys(pfLoad()).length>0||Object.keys(ntAll()).length>0||Object.keys(rwAll()).length>0;
+  return{has,bk,days:bk?Math.floor((Date.now()-bk)/864e5):null}}
+function bkRender(){const p=$("bkp"),d=$("bkd");if(!p)return;const I=bkInfo(),warn=I.has&&(!I.bk||I.days>=7);
+  if(d)d.style.display=warn?"inline-block":"none";
+  const st=!I.has?"아직 저장된 데이터가 없습니다.":!I.bk?'<span style="color:#e08a2b">⚠ 아직 백업한 적이 없습니다. 브라우저 데이터를 지우면 사라지므로 내보내기로 백업해 두세요.</span>':I.days>=7?`<span style="color:#e08a2b">⚠ 마지막 백업이 ${I.days}일 전입니다.</span>`:`마지막 백업: ${I.days?I.days+"일 전":"오늘"}`;
+  p.innerHTML=`<b>백업 · 복원</b><div class="sub" style="margin:4px 0 0">구간 매수 규칙·체결 기록, 포트폴리오 입력, 메모 확인 체크, 런웨이 가정이 이 브라우저에만 저장됩니다. 파일 하나에 모두 담깁니다.</div>
+   <div class="r"><button class="bpb" onclick="bpExport()">내보내기(전체 백업)</button><label class="bpb" style="cursor:pointer">불러오기<input type="file" accept="application/json,.json" style="display:none" onchange="bpImport(this)"></label></div>
+   <div>${st}</div>${typeof BPMSG==="string"&&BPMSG?`<div style="margin-top:4px">${esc(BPMSG)}</div>`:""}
+   <div class="sub" style="margin:6px 0 0">파일에는 가격·금액이 들어 있으니 GitHub에는 올리지 마세요. 이전 buy-plan-backup.json도 불러올 수 있습니다.</div>`}
+window.addEventListener("load",()=>{try{bkRender()}catch(e){}});
+function bkTog(e){if(e)e.stopPropagation();const p=$("bkp");if(!p)return;if(p.hidden){bkRender();p.hidden=false;const r=$("bkb").getBoundingClientRect();p.style.setProperty("--bkt",Math.round(r.bottom+6)+"px")}else p.hidden=true}
+document.addEventListener("click",e=>{const p=$("bkp");if(p&&!p.hidden&&!p.contains(e.target))p.hidden=true});
+document.addEventListener("keydown",e=>{if(e.key==="Escape"){const p=$("bkp");if(p&&!p.hidden)p.hidden=true}});
 function bpExport(){
   const A=bpAll(),o={};Object.keys(A).forEach(k=>{const B=A[k];if(B.b.length||B.f.length||B.bud||(B.sb&&B.sb.length))o[k]=B});
   const out={v:2,saved:new Date().toISOString(),plans:o,pf:pfLoad(),nt:ntAll(),rw:rwAll()};
   const blob=new Blob([JSON.stringify(out,null,1)],{type:"application/json"}),a=document.createElement("a");
   a.href=URL.createObjectURL(blob);a.download="dashboard-backup.json";document.body.appendChild(a);a.click();a.remove();
-  setTimeout(()=>URL.revokeObjectURL(a.href),3000);try{localStorage.setItem("bp_bk",String(Date.now()))}catch(e){}BPMSG="내려받았습니다(dashboard-backup.json). 가격과 금액이 들어 있으니 공개 저장소에는 올리지 마세요.";bpDraw();
+  setTimeout(()=>URL.revokeObjectURL(a.href),3000);try{localStorage.setItem("bp_bk",String(Date.now()))}catch(e){}BPMSG="내려받았습니다(dashboard-backup.json).";bpDraw();bkRender();
 }
 function bpImport(inp){
   const f=inp.files&&inp.files[0];if(!f)return;const r=new FileReader();
@@ -1331,7 +1350,7 @@ function bpImport(inp){
       try{localStorage.setItem("bp_bk",String(Date.now()))}catch(e){}
       BPMSG=n+"개 종목의 계획"+(extra.length?", "+extra.join(", "):"")+"을(를) 불러왔습니다";
     }catch(e){BPMSG="파일을 읽지 못했습니다"}
-    bpAfterFills();
+    bkRender();bpAfterFills();
   };
   r.readAsText(f);inp.value="";
 }
@@ -1435,14 +1454,8 @@ function bpHtml(S,cur){
     <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><label class="sub" style="margin:0">가정 가격 ${sy}<input id="bp-sp" type="number" min="0" step="any" ${IN(84)}></label><button class="bpb" onclick="bpSpAdd()">추가</button></div>
     ${spRows?`<div style="overflow-x:auto;margin-top:6px"><table class="bpt"><thead><tr><th>가정 가격</th><th>적용 구간</th><th>하루 매수</th><th>소진까지</th><th>소진 예정일</th><th>추가 수량</th><th>최종 수량</th><th>평균 단가</th><th>그 가격 손익</th><th></th></tr></thead><tbody>${spRows}</tbody></table></div>
     <div class="sub" style="margin:6px 0 0">그 가격이 계속된다고 가정한 대략적인 계산입니다(주말만 제외, 휴장일 미반영). 최종 수량·평균 단가에는 위 체결 기록이 포함됩니다.</div>`:""}`;
-  let bk=0;try{bk=+localStorage.getItem("bp_bk")||0}catch(e){}
-  const hasData=Object.values(bpAll()).some(b=>b&&((b.b&&b.b.length)||(b.sb&&b.sb.length)||(b.f&&b.f.length)||b.bud))||Object.keys(pfLoad()).length>0||Object.keys(ntAll()).length>0||Object.keys(rwAll()).length>0,bdays=bk?Math.floor((Date.now()-bk)/864e5):null;
-  const bkNote=!hasData?"":(bk?(bdays>=7?`<span style="color:${OR}">⚠ 마지막 백업이 ${bdays}일 전입니다. 내보내기로 새로 백업해 두세요.</span>`:`마지막 백업: ${bdays?bdays+"일 전":"오늘"}`):`<span style="color:${OR}">⚠ 아직 백업한 적이 없습니다. 브라우저 데이터를 지우면 사라지므로 내보내기로 백업해 두세요.</span>`);
-  const tools=`<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:14px;padding-top:10px;border-top:1px solid var(--bd)"><button class="bpb" onclick="bpExport()">내보내기(전체 백업)</button>
-    <label class="bpb" style="cursor:pointer">불러오기<input type="file" accept="application/json,.json" style="display:none" onchange="bpImport(this)"></label>
-    <span class="sub" style="margin:0">${BPMSG?esc(BPMSG):"구간 매수 규칙·체결 기록, 포트폴리오 입력, 메모 확인 체크, 런웨이 가정이 이 브라우저에만 저장됩니다. 서버나 GitHub로 전송되지 않으며, 내보내기 파일 하나에 모두 담깁니다. 이전 buy-plan-backup.json도 불러올 수 있습니다."}</span></div>${bkNote?`<div class="sub" style="margin:6px 0 0">${bkNote}</div>`:""}`;
   return `<div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap"><h2 style="margin:0">구간 매수 규칙 <span class="sub" style="margin:0">${esc(sym)} · 현재가가 속한 구간에 따라 하루 매수액이 정해집니다</span></h2></div>
-    <div style="margin-top:10px">${order}</div>${map}<div style="margin-top:14px">${edit}</div>${scen}${sim}${fills}${tools}`;
+    <div style="margin-top:10px">${order}</div>${map}<div style="margin-top:14px">${edit}</div>${scen}${sim}${fills}`;
 }
 
 /* ===== 구간 매도 규칙 (체결 기록 f에서 t==="s"가 매도, 나머지는 매수 · 이 브라우저에만 저장) ===== */
