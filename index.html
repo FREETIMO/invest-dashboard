@@ -161,7 +161,7 @@ main#v-stock{align-items:start}
 <nav><div class="navin">
   <div class="l"><h1><img class="logo" src="apple-touch-icon.png" alt="" onerror="this.replaceWith(document.createTextNode('📊 '))">나만의 투자 대시보드</h1>
     <div class="seg" role="tablist"><span class="pill" id="pill"></span><button id="tb-macro" class="on" role="tab" onclick="setView('macro')">🌐 매크로</button><button id="tb-stock" role="tab" onclick="setView('stock')">🔎 주식</button><button id="tb-memo" role="tab" onclick="setView('memo')">📷 기록</button></div></div>
-  <span class="rt"><a class="ghl" href="https://github.com/FREETIMO/invest-dashboard" target="_blank" rel="noopener" title="GitHub 저장소 열기">GitHub ↗</a><a class="ghl" href="https://github.com/FREETIMO/invest-dashboard/actions/workflows/update.yml" target="_blank" rel="noopener" title="데이터 갱신 실행 목록 · Run workflow">갱신 실행 ↗</a><span class="badge" id="badge">샘플 데이터</span></span>
+  <span class="rt"><a class="ghl" href="notes-tool.html" target="_blank" rel="noopener" title="종목 메모 입력 도구 열기">메모 입력 ↗</a><a class="ghl" href="https://github.com/FREETIMO/invest-dashboard" target="_blank" rel="noopener" title="GitHub 저장소 열기">GitHub ↗</a><a class="ghl" href="https://github.com/FREETIMO/invest-dashboard/actions/workflows/update.yml" target="_blank" rel="noopener" title="데이터 갱신 실행 목록 · Run workflow">갱신 실행 ↗</a><span class="badge" id="badge">샘플 데이터</span></span>
 </div></nav>
 <aside class="postit" id="postit" hidden aria-label="투자 명언"><span class="mn">📌 명언</span><ul class="ql" id="pq"></ul><div class="ft"><button type="button" id="pm" title="접기">▁ 접기</button></div></aside>
 <div id="alert" class="alert" hidden></div>
@@ -1714,7 +1714,7 @@ function ntCard(sym,S){
     return `<div class="ntrow" style="${past?"opacity:.6":""}"><div style="min-width:92px"><b>${esc(x.lab||x.d||"")}</b><div class="sub" style="margin:0">${d==null?"":d>0?"D-"+d:d===0?"오늘":(-d)+"일 지남"}</div></div><div style="flex:1;min-width:0">${x.k?`<span class="tg" style="background:var(--bd);color:var(--tx);margin-right:6px">${esc(x.k)}</span>`:""}${esc(x.t)}${x.src?` <a href="${esc(x.src)}" target="_blank" rel="noopener" class="sub" style="margin:0">출처 ↗</a>`:""}</div></div>`}).join("")}</div>`:"";
   const QA=Array.isArray(N.qa)?N.qa:[],qa=QA.length?`<div><h3 class="nth">Q&amp;A</h3>${QA.map(x=>`<details class="ntq"><summary><b>${esc(x.q)}</b>${x.d?` <span class="sub" style="margin:0">${esc(sd(x.d))}</span>`:""}</summary><div style="white-space:pre-wrap;margin:6px 0 4px;line-height:1.7">${esc(x.a)}</div>${x.src?`<a href="${esc(x.src)}" target="_blank" rel="noopener" class="sub" style="margin:0">출처 ↗</a>`:""}</details>`).join("")}</div>`:"";
   if(!N.thesis&&!trig&&!tl&&!qa)return"";
-  return `<section class="card c12" id="a-notes"><h2>내 메모 <span class="sub" style="margin:0">${esc(sym)}</span>${age}</h2>
+  return `<section class="card c12" id="a-notes"><h2>내 메모 <span class="sub" style="margin:0">${esc(sym)}</span>${age}<a class="ghl" href="notes-tool.html" target="_blank" rel="noopener" style="float:right;font-weight:400;font-size:12px" title="메모 입력 도구 열기">✎ 편집 도구 ↗</a></h2>
   ${N.thesis?`<div class="ntth">${esc(N.thesis)}</div>`:""}
   <div class="ntgrid">${trig}${tl}${qa}</div></section>`}
 // ===== 기록(사진·메모) 갤러리: gallery.json 에 {date, memo, img} 를 적으면 표시 =====
