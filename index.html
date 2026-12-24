@@ -196,7 +196,8 @@ main#v-stock{align-items:start}
 .tg{display:inline-block;font-size:11px;border:1px solid var(--bd);border-radius:99px;padding:0 7px;margin-left:4px;color:var(--mut)}
 .tg.k{color:var(--ac);border-color:var(--ac)}.tg.r{color:var(--str);border-color:var(--str)}
 #sc-rd{font-size:13px;min-height:20px}
-#diag{max-width:1500px;margin:0 auto;padding:0 16px 40px;font-size:12px;color:var(--mut)}
+#diag{max-width:1500px;margin:0 auto;padding:0 16px 6px;font-size:12px;color:var(--mut)}
+#bkfoot{max-width:1500px;margin:0 auto;padding:0 16px 40px;font-size:12px;color:var(--mut)}#bkfoot b{color:var(--tx)}#bkfoot button{font:inherit;font-size:11.5px;border:1px solid var(--bd);border-radius:99px;background:transparent;color:var(--mut);padding:1px 9px;margin-left:6px;cursor:pointer}#bkfoot button:hover{color:var(--tx);border-color:var(--mut)}
 #diag b{color:var(--tx)}
 .bar{height:6px;background:var(--bd);border-radius:4px;position:relative}
 .bar i{position:absolute;left:0;top:0;bottom:0;border-radius:4px;background:var(--ac)}
@@ -232,6 +233,7 @@ main#v-stock{align-items:start}
 <main id="v-memo" hidden></main>
 <div id="lb" hidden role="dialog" aria-modal="true"><button class="x" onclick="lbClose()" aria-label="닫기">✕</button><button class="pv" onclick="lbGo(-1)" aria-label="이전">‹</button><button class="nx" onclick="lbGo(1)" aria-label="다음">›</button><div class="bx"><img id="lbi" alt=""><div class="cp" id="lbc"></div></div></div>
 <div id="diag"></div>
+<div id="bkfoot"></div>
 <script>
 /* ===== 여기만 실제 데이터로 교체하면 됩니다 (현재는 전부 샘플) ===== */
 function rng(s){return()=>(s=(s*16807)%2147483647)/2147483647}
@@ -1354,7 +1356,14 @@ function bpSpDel(i){const B=bpGet(bpSym());B.sp.splice(i,1);bpSaveAll();bpDraw()
 function bkInfo(){let bk=0;try{bk=+localStorage.getItem("bp_bk")||0}catch(e){}
   const has=Object.values(bpAll()).some(b=>b&&((b.b&&b.b.length)||(b.sb&&b.sb.length)||(b.f&&b.f.length)||b.bud))||Object.keys(pfLoad()).length>0||Object.keys(ntAll()).length>0||Object.keys(rwAll()).length>0;
   return{has,bk,days:bk?Math.floor((Date.now()-bk)/864e5):null}}
-function bkRender(){const p=$("bkp"),d=$("bkd");if(!p)return;const I=bkInfo(),warn=I.has&&(!I.bk||I.days>=7);
+function bkFoot(){const f=$("bkfoot");if(!f)return;const I=bkInfo(),OR="#e08a2b";let t;
+  if(!I.has)t="저장된 데이터가 없습니다.";
+  else if(!I.bk)t=`<span style="color:${OR}">⚠ 아직 백업한 적이 없습니다</span>`;
+  else{const d=new Date(I.bk),z=n=>String(n).padStart(2,"0"),ds=`${d.getFullYear()}-${z(d.getMonth()+1)}-${z(d.getDate())} ${z(d.getHours())}:${z(d.getMinutes())}`,
+    h=Math.floor((Date.now()-I.bk)/36e5),ago=I.days>=1?`${I.days}일 전`:h>=1?`${h}시간 전`:"방금 전";
+    t=`마지막 백업 ${ds} · <b>${ago}</b>${I.days>=7?` <span style="color:${OR}">⚠ ${I.days}일이 지났습니다. 새로 백업해 두세요</span>`:""}`}
+  f.innerHTML=`<b>내 데이터 백업</b> · ${t}${I.has?'<button type="button" onclick="bpExport()">지금 백업</button>':""}`}
+function bkRender(){bkFoot();const p=$("bkp"),d=$("bkd");if(!p)return;const I=bkInfo(),warn=I.has&&(!I.bk||I.days>=7);
   if(d)d.style.display=warn?"inline-block":"none";
   const st=!I.has?"아직 저장된 데이터가 없습니다.":!I.bk?'<span style="color:#e08a2b">⚠ 아직 백업한 적이 없습니다. 브라우저 데이터를 지우면 사라지므로 내보내기로 백업해 두세요.</span>':I.days>=7?`<span style="color:#e08a2b">⚠ 마지막 백업이 ${I.days}일 전입니다.</span>`:`마지막 백업: ${I.days?I.days+"일 전":"오늘"}`;
   p.innerHTML=`<b>백업 · 복원</b><div class="sub" style="margin:4px 0 0">구간 매수 규칙·체결 기록, 포트폴리오 입력, 메모 확인 체크, 런웨이 가정이 이 브라우저에만 저장됩니다. 파일 하나에 모두 담깁니다.</div>
