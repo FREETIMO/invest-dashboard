@@ -925,7 +925,7 @@ function pfUpd(){
   }else h=`<div class="sub">수량을 입력하면 평가금액·손익·비중이 계산됩니다.</div>`;
   document.getElementById("pf-sum").innerHTML=h;
   const sl=document.getElementById("pf-sl");
-  if(sl)sl.innerHTML=tot>0?`<b>총 자산 ${usd(tot)}</b>${krw(tot)?` <span style="font-weight:400">(${krw(tot).trim()})</span>`:""}${cash>0?` · 달러 ${(cashU/tot*100).toFixed(1)}% · 원화 ${(cashK/tot*100).toFixed(1)}%`:""}${cost>0?` · 손익 ${pc(vc/cost-1)}`:""}`:"";
+  if(sl)sl.innerHTML=tot>0?`<b>총 자산 ${usd(tot)}</b>${krw(tot)?` <span style="font-weight:400">(${krw(tot).trim().replace('class="sub" ',"")})</span>`:""}${cash>0?` · 달러 ${(cashU/tot*100).toFixed(1)}% · 원화 ${(cashK/tot*100).toFixed(1)}%`:""}${cost>0?` · 손익 ${pc(vc/cost-1)}`:""}`:"";
   const bar=document.getElementById("pf-bar");
   if(bar){
     const seg=H.slice().sort((a,b)=>b.val-a.val).map(r=>({n:r.sym,v:r.val,bond:(STK.stocks[r.sym]||{}).kind==="bond"}));
