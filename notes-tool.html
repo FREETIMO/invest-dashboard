@@ -83,7 +83,8 @@ function draw(){
      <div><label class="l">표시 문구 (선택)</label><input type="text" value="${esc(x.lab||"")}" oninput="D[cur].timeline[${i}].lab=this.value;out()"></div>
      <div><label class="l">종류 (선택)</label><input type="text" value="${esc(x.k||"")}" placeholder="자금·계약·발사" oninput="D[cur].timeline[${i}].k=this.value;out()"></div>
      <div><label class="l">출처 링크 (선택)</label><input type="text" value="${esc(x.src||"")}" oninput="D[cur].timeline[${i}].src=this.value;out()"></div>
-     <div class="full"><label class="l">내용</label><textarea oninput="D[cur].timeline[${i}].t=this.value;out()">${esc(x.t||"")}</textarea></div>
+     <div class="full"><label class="l">제목 (버튼에 짧게 표시, 비우면 내용 앞부분)</label><input type="text" value="${esc(x.title||"")}" oninput="D[cur].timeline[${i}].title=this.value;out()"></div>
+    <div class="full"><label class="l">설명 (버튼을 누르면 표시)</label><textarea oninput="D[cur].timeline[${i}].t=this.value;out()">${esc(x.t||"")}</textarea></div>
      ${meta("timeline",i,x)}<div class="full"><button class="x" onclick="D[cur].timeline.splice(${i},1);draw()">삭제</button></div></div>`).join("")}
    <div style="margin-top:8px"><button onclick="D[cur].timeline.push({d:'',t:''});draw()">+ 일정 추가</button></div></div>
   <div class="card"><h2>${cur} · Q&amp;A</h2>
@@ -100,7 +101,7 @@ function setVal(i,v){const w=D[cur].triggers[i].when;w.v=w.kind==="date"?v.trim(
 function clean(){const R={_cats:CATS.slice()};Object.keys(D).forEach(k=>{const N=JSON.parse(JSON.stringify(D[k]));
   N.timeline=N.timeline.filter(x=>(x.t||"").trim()||(x.d||"").trim());N.qa=N.qa.filter(x=>(x.q||"").trim());N.triggers=N.triggers.filter(x=>(x.cond||"").trim());
   N.triggers.forEach(t=>{if(!t.id)t.id=rid();if(t.when&&(t.when.v===""||t.when.v==null||Number.isNaN(t.when.v)))delete t.when;if(!t.act)delete t.act});
-  [N.timeline,N.qa,N.triggers].forEach(L=>L.forEach(x=>{["cat","star"].forEach(f=>{if(!x[f])delete x[f]})}));N.timeline.forEach(x=>{["lab","k","src"].forEach(f=>{if(!x[f])delete x[f]})});N.qa.forEach(x=>{["d","src"].forEach(f=>{if(!x[f])delete x[f]})});
+  [N.timeline,N.qa,N.triggers].forEach(L=>L.forEach(x=>{["cat","star"].forEach(f=>{if(!x[f])delete x[f]})}));N.timeline.forEach(x=>{["title","lab","k","src"].forEach(f=>{if(!x[f])delete x[f]})});N.qa.forEach(x=>{["d","src"].forEach(f=>{if(!x[f])delete x[f]})});
   if(!N.thesis)delete N.thesis;if(k===cur&&$("touch").checked)N.updated=today();
   R[k]=N});return R}
 function out(){$("out").value=JSON.stringify(clean(),null,2)}
