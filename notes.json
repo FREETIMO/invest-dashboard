@@ -269,7 +269,7 @@
    {
     "id": "fly-buy-high",
     "type": "buy",
-    "cond": "FLY가 고점(종가 기준) 대비 80% 이상 하락",
+    "cond": "FLY가 고점(장중 고가 기준) 대비 80% 이상 하락",
     "cat": "투자 계획",
     "when": {
      "kind": "drawdown",
@@ -356,7 +356,7 @@
     "id": "fly-fl-nolow",
     "type": "buy",
     "g": "fl",
-    "cond": "최근 20거래일 동안 종가 기준 신저가가 없음",
+    "cond": "최근 20거래일 동안 장중 기준 신저가가 없음",
     "s": "20일 신저가 없음",
     "when": {
      "kind": "nolow",
