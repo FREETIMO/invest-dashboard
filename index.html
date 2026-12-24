@@ -597,20 +597,26 @@ function setRange(r){curRange=r;renderStock()}
 function setNewsTag(t){newsTag=t;renderStock()}
 function setSecTag(t){secTag=t;renderStock()}
 function setConTag(t){conTag=t;renderStock()}
-function stkChart(d,v,evs,ma){
+function stkChart(d,v,evs,ma,hl){
   const up=C("--up"),dn=C("--dn"),ac=C("--ac"),mut=C("--mut"),bd=C("--bd"),n=v.length;
   if(n<2)return `<div class="sub">차트 데이터가 부족합니다.</div>`;
   const W=Math.max(300,Math.min(1210,($("v-stock").clientWidth||640)-68)),H=W<520?190:230,PL=6,PR=48,PT=16,PB=22;
   let hi=0,lo=0;v.forEach((a,i)=>{if(a>v[hi])hi=i;if(a<v[lo])lo=i});
-  const BF=bpFillsFor(curSym);let vmax=v[hi],vmin=v[lo];
+  let ih=0,il=0;if(hl){hl.hi.forEach((a,i)=>{if(a>hl.hi[ih])ih=i});hl.lo.forEach((a,i)=>{if(a<hl.lo[il])il=i})}
+  const BF=bpFillsFor(curSym);let vmax=hl?Math.max(v[hi],hl.hi[ih]):v[hi],vmin=hl?Math.min(v[lo],hl.lo[il]):v[lo];
   if(BF){vmax=Math.max(vmax,BF.avg);vmin=Math.min(vmin,BF.avg)}
   const pad=((vmax-vmin)*.08)||1,top=vmax+pad,bot=vmin-pad,t0=Date.parse(d[0]),t1=Date.parse(d[n-1]);
   const X=i=>PL+(Date.parse(d[i])-t0)/((t1-t0)||1)*(W-PL-PR),Y=a=>PT+(top-a)/(top-bot)*(H-PT-PB);
   const xs=v.map((_,i)=>X(i)),ys=v.map(Y),pts=xs.map((x,i)=>x.toFixed(1)+","+ys[i].toFixed(1)).join(" ");
   const ch=(v[n-1]/v[0]-1)*100;
-  STKV={W,xs,ys,d,v,rd:`${sd(d[0])} ~ ${sd(d[n-1])} · 기간 시작 대비 ${sgn(ch)}`};
+  STKV={W,xs,ys,d,v,hl:hl||null,rd:`${sd(d[0])} ~ ${sd(d[n-1])} · 기간 시작 대비 ${sgn(ch)}`};
   let g="";for(let i=0;i<4;i++){const val=bot+(top-bot)*i/3,y=Y(val);g+=`<line x1="${PL}" x2="${W-PR}" y1="${y}" y2="${y}" stroke="${bd}" stroke-width=".8"/><text x="${W-PR+5}" y="${y+4}" font-size="11" fill="${mut}">${fmN(val,val>=100?0:2)}</text>`}
   const cl=x=>Math.min(W-PR-18,Math.max(PL+18,x));
+  // 장중 고가·저가: 점선 + 속이 빈 점. 종가 기준 선 차트에 꼬리 끝값을 같이 보여 줌
+  const hlS=hl?(()=>{const yh=Y(hl.hi[ih]),yl=Y(hl.lo[il]),t=a=>sd(d[a]);
+    return `<g pointer-events="none"><line x1="${PL}" x2="${W-PR}" y1="${yh.toFixed(1)}" y2="${yh.toFixed(1)}" stroke="${up}" stroke-width=".9" stroke-dasharray="2 3" opacity=".8"/><line x1="${PL}" x2="${W-PR}" y1="${yl.toFixed(1)}" y2="${yl.toFixed(1)}" stroke="${dn}" stroke-width=".9" stroke-dasharray="2 3" opacity=".8"/>
+    <circle cx="${xs[ih]}" cy="${yh}" r="3.4" fill="var(--card)" stroke="${up}" stroke-width="1.5"/><circle cx="${xs[il]}" cy="${yl}" r="3.4" fill="var(--card)" stroke="${dn}" stroke-width="1.5"/>
+    <text x="${xs[ih]>(PL+W-PR)/2?PL+4:W-PR-4}" y="${yh-5}" font-size="11" text-anchor="${xs[ih]>(PL+W-PR)/2?"start":"end"}" fill="${up}">▲ 장중 ${fmN(hl.hi[ih])} (${t(ih)})</text><text x="${xs[il]>(PL+W-PR)/2?PL+4:W-PR-4}" y="${yl+14}" font-size="11" text-anchor="${xs[il]>(PL+W-PR)/2?"start":"end"}" fill="${dn}">▼ 장중 ${fmN(hl.lo[il])} (${t(il)})</text></g>`})():"";
   const bfS=BF?`<g><line x1="${PL}" x2="${W-PR}" y1="${Y(BF.avg).toFixed(1)}" y2="${Y(BF.avg).toFixed(1)}" stroke="var(--tx)" stroke-width="1" stroke-dasharray="5 3" opacity=".75" pointer-events="none"/><text x="${PL+4}" y="${(Y(BF.avg)-4).toFixed(1)}" font-size="11" font-weight="700" fill="var(--tx)" pointer-events="none">내 평단 ${fmN(BF.avg)}</text></g>`:"";
   // 이벤트 마커: 각 날짜 이후 첫 거래일의 가격 위치에 점을 찍음(차트 구간 밖은 제외)
   const MK={"실적":["#f59e0b","실적 발표"],"계약":["#16a34a","중요 계약(8-K 1.01)"],"발행":["#8b5cf6","증권 발행(S-1·S-3·424B)"],"리스크":["#dc2626","리스크 공시"],"거래량":["#0ea5e9","거래량 급증(20일 평균의 3배↑)"]};
@@ -627,8 +633,8 @@ function stkChart(d,v,evs,ma){
   <svg viewBox="0 0 ${W} ${H}" style="touch-action:pan-y;cursor:crosshair" onpointermove="stkHover(event)" onpointerleave="stkLeave()">${g}
     <path d="M${xs[0].toFixed(1)},${H-PB} L${pts.replace(/ /g," L")} L${xs[n-1].toFixed(1)},${H-PB} Z" fill="${ac}" opacity=".12"/>
     <polyline fill="none" stroke="${ac}" stroke-width="1.8" points="${pts}"/>${maS}
-    <circle cx="${xs[hi]}" cy="${ys[hi]}" r="3.2" fill="${up}"/><text x="${cl(xs[hi])}" y="${ys[hi]-7}" font-size="11" text-anchor="middle" fill="${up}">▲ ${fmN(v[hi])}</text>
-    <circle cx="${xs[lo]}" cy="${ys[lo]}" r="3.2" fill="${dn}"/><text x="${cl(xs[lo])}" y="${ys[lo]+16}" font-size="11" text-anchor="middle" fill="${dn}">▼ ${fmN(v[lo])}</text>
+    ${hlS}<circle cx="${xs[hi]}" cy="${ys[hi]}" r="3.2" fill="${up}"/><text x="${cl(xs[hi])}" y="${ys[hi]-7}" font-size="11" text-anchor="middle" fill="${up}">▲ ${hl?"종가 ":""}${fmN(v[hi])}</text>
+    <circle cx="${xs[lo]}" cy="${ys[lo]}" r="3.2" fill="${dn}"/><text x="${cl(xs[lo])}" y="${ys[lo]+16}" font-size="11" text-anchor="middle" fill="${dn}">▼ ${hl?"종가 ":""}${fmN(v[lo])}</text>
     <text x="${PL}" y="${H-6}" font-size="11" fill="${mut}">${sd(d[0])}</text><text x="${(PL+W-PR)/2}" y="${H-6}" font-size="11" text-anchor="middle" fill="${mut}">${sd(d[n>>1])}</text><text x="${W-PR}" y="${H-6}" font-size="11" text-anchor="end" fill="${mut}">${sd(d[n-1])}</text>
     ${bfS}${mkS}<line id="sc-x" pointer-events="none" y1="${PT}" y2="${H-PB}" stroke="${mut}" stroke-dasharray="3" visibility="hidden"/><circle id="sc-dot" pointer-events="none" r="4" fill="${ac}" stroke="var(--card)" stroke-width="1.5" visibility="hidden"/></svg>
   <div class="sub" style="margin:6px 0 0">${maLg}${bfLg}${lg}</div><div id="sc-mk" class="sub" style="margin:4px 0 0;min-height:18px">점을 누르면 내용이 보입니다 (같은 날 여러 건이면 겹쳐 보일 수 있습니다)</div>`;
@@ -640,7 +646,7 @@ function stkHover(e){
   x.setAttribute("x1",g.xs[k]);x.setAttribute("x2",g.xs[k]);x.setAttribute("visibility","visible");
   dot.setAttribute("cx",g.xs[k]);dot.setAttribute("cy",g.ys[k]);dot.setAttribute("visibility","visible");
   const ch=(g.v[k]/g.v[0]-1)*100;
-  $("sc-rd").innerHTML=`${g.d[k]} · <b>${fmN(g.v[k])}</b> · 기간 시작 대비 <b class="${ch>=0?'up':'dn'}">${ch>=0?'+':''}${ch.toFixed(1)}%</b>`;
+  $("sc-rd").innerHTML=`${g.d[k]} · 종가 <b>${fmN(g.v[k])}</b>${g.hl?` <span class="sub" style="margin:0">(장중 고 ${fmN(g.hl.hi[k])} · 저 ${fmN(g.hl.lo[k])})</span>`:""} · 기간 시작 대비 <b class="${ch>=0?'up':'dn'}">${ch>=0?'+':''}${ch.toFixed(1)}%</b>`;
 }
 function stkMk(i){const e=STKV&&STKV.mk&&STKV.mk[i],b=$("sc-mk");if(!e||!b)return;
   const u=/^https?:\/\//.test(e.u||"")?e.u:null;
@@ -691,7 +697,7 @@ function techRel(S,tile,up,dn,ac,mut){
   let cross="-";if(a!=null&&b!=null){let k=-1;for(let i=n-1;i>=Math.max(1,n-120);i--){if(m50[i]!=null&&m200[i]!=null&&m50[i-1]!=null&&m200[i-1]!=null&&(m50[i]>m200[i])!==(m50[i-1]>m200[i-1])){k=i;break}}
     cross=`<span class="${a>b?'up':'dn'}">${a>b?"50일선 > 200일선":"50일선 < 200일선"}</span>`+(k>=0?`<div class="sub" style="margin:2px 0 0;font-weight:400">${a>b?"골든크로스":"데드크로스"} ${n-1-k}거래일 전</div>`:"")}
   let vol="-";if(n>62){const r=[];for(let i=n-60;i<n;i++)r.push(Math.log(V[i]/V[i-1]));const mu=r.reduce((x,y)=>x+y,0)/r.length,sdv=Math.sqrt(r.reduce((x,y)=>x+(y-mu)**2,0)/r.length);vol=(sdv*Math.sqrt(252)*100).toFixed(0)+"%"}
-  let mdd="-";{const i0=cutIdx(D,12);let pk=V[i0],m=0;for(let i=i0;i<n;i++){if(V[i]>pk)pk=V[i];m=Math.min(m,V[i]/pk-1)}mdd=`<span class="dn">${(m*100).toFixed(1)}%</span>`}
+  let mdd="-";{const i0=cutIdx(D,12),HI=pxHi(S),LO=pxLo(S);let pk=HI[i0],m=0;for(let i=i0+1;i<n;i++){m=Math.min(m,LO[i]/pk-1);if(HI[i]>pk)pk=HI[i]}mdd=`<span class="dn">${(m*100).toFixed(1)}%</span><div class="sub" style="margin:2px 0 0;font-weight:400">${pxIn(S)?"장중 고가·저가 기준":"종가 기준"}</div>`}
   const rl=rs==null?"-":`${rs.toFixed(0)} <span class="sub" style="margin:0;font-weight:400">${rs>=70?"과매수 구간":rs<=30?"과매도 구간":"중립"}</span>`;
   const tiles=`<div class="stats">${tile("50일선 대비",a==null?"-":pcell(pctS(last,a)))}${tile("200일선 대비",b==null?"-":pcell(pctS(last,b)))}${tile("이동평균 추세",cross)}${tile("RSI(14일)",rl)}${tile("변동성 (60일, 연환산)",vol)}${tile("최근 1년 최대 낙폭",mdd)}</div>`;
   // 상대강도
@@ -1696,7 +1702,7 @@ function renderStock(){
   const SP=[];if(S.vh&&S.vh.length===n){let sm=0;for(let i=0;i<n;i++){if(i>=20){const av=sm/20;if(av>0&&S.vh[i]>=3*av)SP.push({d:D[i],k:"거래량",ti:`거래량 급증 (20일 평균의 ${(S.vh[i]/av).toFixed(1)}배 · ${fmN(S.vh[i],0)}주)`,u:null,r:S.vh[i]/av})}sm+=S.vh[i];if(i>=20)sm-=S.vh[i-20]}SP.sort((a,b)=>b.r-a.r);SP.length=Math.min(SP.length,12)}
   const MA50=sma(V,50),MA200=sma(V,200);
   const MEV=[...SP,...(S.edates||[]).filter(e=>e.act!=null||e.d<=new Date().toISOString().slice(0,10)).map(e=>({d:e.d,k:"실적",ti:"실적 발표"+(e.sur!=null?` (EPS 서프라이즈 ${e.sur>=0?"+":""}${e.sur}%)`:e.act!=null?` (EPS ${e.act})`:""),u:null})),...((S.filings&&S.filings.ev)||[])];
-  const chart=`<section class="card c12"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><h2 style="margin:0">가격 차트 <span class="sub" style="margin:0">일별 종가${short?" · 상장 이후 가용 구간":""} · 마우스를 올리면 값이 보입니다</span></h2><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><a class="lnk" style="margin:0;padding:3px 12px;font-size:12px" href="https://www.investing.com/search/?q=${encodeURIComponent(S.sym)}" target="_blank" rel="noopener noreferrer">investing.com 차트 ↗</a><div class="tabs" style="margin:0">${RANGES.map(r=>`<button class="${r[0]===curRange?'on':''}" onclick="setRange('${r[0]}')">${r[0]}</button>`).join("")}</div></div></div></div><div style="margin-top:8px">${stkChart(D.slice(st),V.slice(st),MEV,maOn?{a:MA50.slice(st),b:MA200.slice(st)}:null)}</div></section>`;
+  const chart=`<section class="card c12"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><h2 style="margin:0">가격 차트 <span class="sub" style="margin:0">일별 종가${pxIn(S)?" · 점선은 장중 고가·저가":""}${short?" · 상장 이후 가용 구간":""} · 마우스를 올리면 값이 보입니다</span></h2><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><a class="lnk" style="margin:0;padding:3px 12px;font-size:12px" href="https://www.investing.com/search/?q=${encodeURIComponent(S.sym)}" target="_blank" rel="noopener noreferrer">investing.com 차트 ↗</a><div class="tabs" style="margin:0">${RANGES.map(r=>`<button class="${r[0]===curRange?'on':''}" onclick="setRange('${r[0]}')">${r[0]}</button>`).join("")}</div></div></div></div><div style="margin-top:8px">${stkChart(D.slice(st),V.slice(st),MEV,maOn?{a:MA50.slice(st),b:MA200.slice(st)}:null,pxIn(S)?{hi:S.px.hi.slice(st),lo:S.px.lo.slice(st)}:null)}</div></section>`;
   // 수익
   const E=S.earn||[];let earn;
   if(E.length){const rows=E.map((e,i)=>({...e,g:(i>0&&E[i-1].rev>0&&e.rev!=null)?(e.rev/E[i-1].rev-1)*100:null})).reverse();
