@@ -179,6 +179,8 @@ main#v-stock{align-items:start}
 .ntbar.v .ntgap{display:block;margin:2px 0 6px 2px}.ntbar.v .ntnowv{display:block;font-weight:700;color:var(--up);margin:0 0 4px 2px}
 .ntbar.v .ntev{position:relative;left:auto;top:auto;margin:0 0 6px}.ntbar.v .ntdot{left:-21px;top:9px}
 .ntbar.v .ntqc{border-radius:12px;white-space:normal;text-align:left}.ntbar.v .ntqc span{white-space:normal;overflow:visible;max-width:none}
+.ntf a.ntl{color:var(--ac);text-decoration:underline;text-underline-offset:2px;font-weight:600}.ntf{line-height:1.7}.ntf .h{font-weight:700;margin:16px 0 4px;padding-left:8px;border-left:3px solid var(--ac)}.ntf .p{margin:2px 0}.ntf .sp{height:6px}
+.ntf .li{display:flex;gap:7px;margin:3px 0;padding-left:4px}.ntf .li i{flex:none;font-style:normal;color:var(--mut);min-width:.9em}.ntf .li span{min-width:0}
 .ntstack{display:grid;gap:18px;margin-top:6px}.ntcol2{column-count:2;column-gap:22px}.ntcol2 .ntrow{break-inside:avoid}
 .ntgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(360px,1fr));gap:18px;margin-top:6px}
 .ntrow{display:flex;gap:10px;align-items:flex-start;padding:7px 8px;border-bottom:1px dashed var(--bd);font-size:13.5px;line-height:1.55}.ntrow.on{background:rgba(46,158,107,.08)}
@@ -1826,12 +1828,21 @@ function ntTlLayout(bar){
   bar.style.height=(Y0+Math.max(1,lanes.length)*PITCH-6)+"px";bar.dataset.ok="1"}
 (function(){let to=0;const run=()=>{document.querySelectorAll(".ntbar").forEach(b=>{if(!b._ro){b._ro=new ResizeObserver(()=>ntTlLayout(b));b._ro.observe(b)}if(!b.dataset.ok)ntTlLayout(b)})};
   new MutationObserver(()=>{cancelAnimationFrame(to);to=requestAnimationFrame(run)}).observe(document.body,{childList:true,subtree:true})})();
-function ntOpen(i){const o=NT_QS[i];if(!o)return;NT_QI=i;let m=document.getElementById("ntm");
+function ntLk(t){return esc(t).replace(/\[\[([^\[\]]+)\]\]/g,(_,n)=>{const q=n.trim(),k=NT_QS.findIndex(o=>o.g==="q"&&String(o.x.q||"").trim()===q);return k<0?q:`<a href="#" class="ntl" onclick="ntGo(${k});return false">${q}</a>`})}
+function ntFmt(t){return String(t||"").split("\n").map(l=>{l=l.replace(/\s+$/,"");if(!l.trim())return'<div class="sp"></div>';let m;
+  if(m=l.match(/^■\s*(.*)$/))return`<div class="h">${ntLk(m[1])}</div>`;
+  if(m=l.match(/^[·•]\s*(.*)$/))return`<div class="li"><i>•</i><span>${ntLk(m[1])}</span></div>`;
+  if(m=l.match(/^(\d+\))\s*(.*)$/))return`<div class="li"><i>${esc(m[1])}</i><span>${ntLk(m[2])}</span></div>`;
+  return`<div class="p">${ntLk(l)}</div>`}).join("")}
+let NT_H=[],NT_KEEP=false;
+function ntGo(i){NT_H.push(NT_QI);NT_KEEP=true;ntOpen(i)}
+function ntBack(){const i=NT_H.pop();if(i!=null){NT_KEEP=true;ntOpen(i)}}
+function ntOpen(i){const o=NT_QS[i];if(!o)return;if(!NT_KEEP)NT_H=[];NT_KEEP=false;NT_QI=i;let m=document.getElementById("ntm");
   if(!m){m=document.createElement("div");m.id="ntm";m.onclick=e=>{if(e.target===m)ntClose()};document.body.appendChild(m)}
   const v=ntVis(),p=v.indexOf(i),x=o.x;
-  m.innerHTML=`<div class="box" role="dialog" aria-modal="true"><div class="hd"><span style="color:${o.col};font-weight:700">${esc(o.cat)}</span>${o.star?'<span style="color:#d99a00">★ 핵심</span>':""}${o.kind?`<span class="tg">${esc(o.kind)}</span>`:""}${o.meta?`<span>${esc(o.meta)}</span>`:x.d?`<span>${esc(sd(x.d))}</span>`:""}<span style="flex:1"></span><span>${p>=0?(p+1)+" / "+v.length:""}</span><button class="bt" onclick="ntNav(-1)" ${p<=0?"disabled":""} title="이전 (←)">◀</button><button class="bt" onclick="ntNav(1)" ${p<0||p>=v.length-1?"disabled":""} title="다음 (→)">▶</button><button class="bt" onclick="ntClose()" title="닫기 (Esc)">✕</button></div><div class="bd"><h4>${esc(x.q)}</h4><div style="white-space:pre-wrap">${esc(x.a)}</div>${x.src?`<div style="margin-top:12px"><a href="${esc(x.src)}" target="_blank" rel="noopener" class="sub" style="margin:0">출처 ↗</a></div>`:""}</div></div>`;
+  m.innerHTML=`<div class="box" role="dialog" aria-modal="true"><div class="hd"><span style="color:${o.col};font-weight:700">${esc(o.cat)}</span>${o.star?'<span style="color:#d99a00">★ 핵심</span>':""}${o.kind?`<span class="tg">${esc(o.kind)}</span>`:""}${o.meta?`<span>${esc(o.meta)}</span>`:x.d?`<span>${esc(sd(x.d))}</span>`:""}<span style="flex:1"></span>${NT_H.length?'<button class="bt" onclick="ntBack()" title="이전에 보던 글">↩ 돌아가기</button>':""}<span>${p>=0?(p+1)+" / "+v.length:""}</span><button class="bt" onclick="ntNav(-1)" ${p<=0?"disabled":""} title="이전 (←)">◀</button><button class="bt" onclick="ntNav(1)" ${p<0||p>=v.length-1?"disabled":""} title="다음 (→)">▶</button><button class="bt" onclick="ntClose()" title="닫기 (Esc)">✕</button></div><div class="bd"><h4>${esc(x.q)}</h4><div class="ntf">${ntFmt(x.a)}</div>${x.src?`<div style="margin-top:12px"><a href="${esc(x.src)}" target="_blank" rel="noopener" class="sub" style="margin:0">출처 ↗</a></div>`:""}</div></div>`;
   m.classList.add("on");document.body.style.overflow="hidden";m.querySelector(".bd").scrollTop=0}
-function ntClose(){const m=document.getElementById("ntm");if(m)m.classList.remove("on");document.body.style.overflow="";NT_QI=-1}
+function ntClose(){const m=document.getElementById("ntm");if(m)m.classList.remove("on");document.body.style.overflow="";NT_QI=-1;NT_H=[]}
 function ntNav(d){const v=ntVis(),p=v.indexOf(NT_QI),n=p+d;if(p>=0&&n>=0&&n<v.length)ntOpen(v[n])}
 document.addEventListener("keydown",e=>{if(NT_QI<0)return;if(e.key==="Escape")ntClose();else if(e.key==="ArrowLeft")ntNav(-1);else if(e.key==="ArrowRight")ntNav(1)});
 function ntCats(){const c=NOTES&&Array.isArray(NOTES._cats)&&NOTES._cats.length?NOTES._cats:NT_DEF_CATS;return c.map(String)}
@@ -1851,7 +1862,7 @@ function ntCard(sym,S){
   // 다음 실적 발표일은 데이터에서 자동으로 타임라인에 추가 (메모에 같은 일정이 이미 있으면 생략)
   try{const ne=S&&S.next_earn,ni=ne?ntIso(ne):null;
     if(ni&&ntDays(ni)>=0&&!TL.some(o=>(String(o.x.d||"").length===10&&o.iso&&Math.abs(Date.parse(o.iso)-Date.parse(ni))<=3*864e5)||/실적/.test(String(o.x.title||"")+String(o.x.lab||""))))
-      TL.push({x:{d:ne,lab:sd(ne),title:"실적 발표 예정",t:"다음 분기 실적 발표 예정일입니다(데이터 기준이며 회사 공지에 따라 바뀔 수 있음). 확인할 항목은 Q&A 「분기 실적 때 볼 것」을 참고하세요.",k:"자동"},i:TL.length,iso:ni,dd:ntDays(ni),cat:CATS.includes("투자 계획")?"투자 계획":"기타",star:false})}catch(e){}
+      TL.push({x:{d:ne,lab:sd(ne),title:"실적 발표 예정",t:"다음 분기 실적 발표 예정일입니다(데이터 기준이며 회사 공지에 따라 바뀔 수 있음). 확인할 항목은 [[분기 실적 때 볼 것]]을 참고하세요.",k:"자동"},i:TL.length,iso:ni,dd:ntDays(ni),cat:CATS.includes("투자 계획")?"투자 계획":"기타",star:false})}catch(e){}
   const QA=(Array.isArray(N.qa)?N.qa:[]).map(x=>({x,cat:x.cat?String(x.cat):"기타",star:!!x.star}));
   if(!N.thesis&&!T.length&&!TL.length&&!QA.length)return"";
   const cnt={};[...T,...TL,...QA].forEach(o=>cnt[o.cat]=(cnt[o.cat]||0)+1);
