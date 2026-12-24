@@ -17,27 +17,6 @@
         "cat": "자금·재무",
         "star": true,
         "t": "추가 자금이 없고 3분기 소진 속도가 이어지면 런웨이가 4분기 안팎으로 줄어드는 때입니다. 증자 가능성이 커지는 만큼, 좋은 매수 기회가 나올 수도 있습니다."
-      },
-      {
-        "d": "2023-06-08",
-        "k": "인수",
-        "cat": "사업·계약",
-        "t": "Spaceflight Inc. 인수 — 궤도 수송선과 벨뷰 제조 시설 확보 (대금 비공개)",
-        "src": "https://fireflyspace.com/news/firefly-aerospace-announces-strategic-acquisition-of-spaceflight-inc-to-bolster-on-orbit-services/"
-      },
-      {
-        "d": "2025-10-31",
-        "k": "인수",
-        "cat": "사업·계약",
-        "t": "SciTec 인수 완료 — 국방 소프트웨어·빅데이터 (발표 8.55억 달러, 회계상 약 5.5억 달러)",
-        "src": "https://investors.fireflyspace.com/news-releases/news-release-details/firefly-aerospace-closes-acquisition-scitec-national-security"
-      },
-      {
-        "d": "2026-06-25",
-        "k": "인수",
-        "cat": "사업·계약",
-        "t": "Space-ng 인수 — AI 비전 항법·자율 유도 (대금 비공개)",
-        "src": "https://fireflyspace.com/news/firefly-aerospace-acquires-space-ng-to-advance-future-of-autonomous-space-operations/"
       }
     ],
     "qa": [
