@@ -77,7 +77,10 @@ def get_price(t, old_asof=None):
         raise ValueError(f"야후 최신 일봉 누락(받은 기준 {day(h.index[-1])} < 기존 {old_asof})")
     vol = [int(x) for x in h["Volume"].fillna(0)]
     return {
-        "px": {"d": [day(i) for i in h.index], "v": [round(float(x), 2) for x in h["Close"]]},
+        "px": {"d": [day(i) for i in h.index], "v": [round(float(x), 2) for x in h["Close"]],
+               # 장중 고가·저가(일봉 꼬리): 52주 범위·고점 대비 판정용. 값이 비어 있으면 종가로 대체
+               "hi": [round(float(x), 2) for x in h["High"].fillna(h["Close"])],
+               "lo": [round(float(x), 2) for x in h["Low"].fillna(h["Close"])]},
         "vol": vol[-1],
         "vh": vol,                                        # 일별 거래량(가격과 같은 날짜 순서): 거래량 급증 표시용
         "avgvol": int(sum(vol[-20:]) / len(vol[-20:])),
