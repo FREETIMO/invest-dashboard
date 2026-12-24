@@ -71,9 +71,9 @@ function draw(){
    ${N.triggers.map((t,i)=>`<div class="row r-tr">
      <div><label class="l">성격</label><select onchange="D[cur].triggers[${i}].type=this.value;out()">${[["buy","계속 모으기"],["stop","멈춤 검토"],["sell","매도 검토"],["watch","점검"]].map(([v,l])=>`<option value="${v}" ${t.type===v?"selected":""}>${l}</option>`).join("")}</select></div>
      <div><label class="l">조건 (문장)</label><input type="text" value="${esc(t.cond||"")}" oninput="D[cur].triggers[${i}].cond=this.value;out()"></div>
-     <div><label class="l">판정 방식</label><select onchange="setKind(${i},this.value)">${[["","수동 체크"],["price","가격"],["gain","평단 대비 %"],["date","날짜"]].map(([v,l])=>`<option value="${v}" ${((t.when&&t.when.kind)||"")===v?"selected":""}>${l}</option>`).join("")}</select></div>
+     <div><label class="l">판정 방식</label><select onchange="setKind(${i},this.value)">${[["","수동 체크"],["price","가격"],["gain","평단 대비 %"],["drawdown","고점 대비 하락 %"],["date","날짜"]].map(([v,l])=>`<option value="${v}" ${((t.when&&t.when.kind)||"")===v?"selected":""}>${l}</option>`).join("")}</select></div>
      <div>${t.when&&t.when.kind&&t.when.kind!=="date"?`<label class="l">기호</label><select onchange="D[cur].triggers[${i}].when.op=this.value;out()">${["<=","<",">=",">"].map(o=>`<option ${t.when.op===o?"selected":""}>${o}</option>`).join("")}</select>`:""}</div>
-     <div>${t.when&&t.when.kind?`<label class="l">${t.when.kind==="date"?"날짜 (YYYY-MM-DD)":t.when.kind==="gain"?"퍼센트":"가격"}</label><input type="text" value="${esc(t.when.v==null?"":t.when.v)}" oninput="setVal(${i},this.value)">`:""}</div>
+     <div>${t.when&&t.when.kind?`<label class="l">${t.when.kind==="date"?"날짜 (YYYY-MM-DD)":t.when.kind==="gain"?"퍼센트":t.when.kind==="drawdown"?"퍼센트 (예: -80)":"가격"}</label><input type="text" value="${esc(t.when.v==null?"":t.when.v)}" oninput="setVal(${i},this.value)">`:""}</div>
      <div class="full"><label class="l">충족되면 할 일 (선택)</label><input type="text" value="${esc(t.act||"")}" oninput="D[cur].triggers[${i}].act=this.value;out()"></div>
      ${meta("triggers",i,t)}<div class="full"><button class="x" onclick="D[cur].triggers.splice(${i},1);draw()">삭제</button></div></div>`).join("")}
    <div style="margin-top:8px"><button onclick="D[cur].triggers.push({id:rid(),type:'watch',cond:''});draw()">+ 조건 추가</button></div></div>
