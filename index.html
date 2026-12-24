@@ -1701,16 +1701,16 @@ function ntEval(sym,S,t){
   return{st:"manual"}}
 function ntMet(sym){const N=NOTES&&NOTES[sym],S=STK&&STK.stocks[sym];if(!N||!S||!Array.isArray(N.triggers))return 0;const C=(ntAll()[sym])||{};
   return N.triggers.filter(t=>{const r=ntEval(sym,S,t);return r.st==="manual"?!!C[ntId(t)]:r.st==="met"}).length}
-const NT_DEF_CATS=["자금·재무","사업·계약","기술·발사","시장·경쟁","리스크","매매 전략"],NT_PAL=["#3b6fd4","#2e9e6b","#8a5cc7","#d9742a","#d9363e","#c9a227","#3aa5b8","#d1477a"];
+const NT_DEF_CATS=["자금·재무","사업·계약","기술·발사","시장·경쟁","리스크","투자 계획"],NT_PAL=["#3b6fd4","#2e9e6b","#8a5cc7","#d9742a","#d9363e","#c9a227","#3aa5b8","#d1477a"];
 let NT_CAT="전체";
 function ntCats(){const c=NOTES&&Array.isArray(NOTES._cats)&&NOTES._cats.length?NOTES._cats:NT_DEF_CATS;return c.map(String)}
 function ntCol(cat){const i=ntCats().indexOf(cat);return i<0?"#8e99a8":NT_PAL[i%NT_PAL.length]}
 function ntSetCat(c){NT_CAT=c;const y=scrollY;renderStock();scrollTo(0,y)}
 function ntCard(sym,S){
   const N=NOTES&&NOTES[sym];if(!N||typeof N!=="object"||sym==="_cats")return"";
-  const C=(ntAll()[sym])||{},TY={buy:["매수","#3b6fd4"],sell:["매도","#d9742a"],watch:["경계","#8e99a8"]},CATS=ntCats();
+  const C=(ntAll()[sym])||{},TY={buy:["계속 모으기","#3b6fd4"],stop:["멈춤 검토","#c9a227"],sell:["매도 검토","#d9742a"],watch:["점검","#8e99a8"]},CATS=ntCats();
   const upd=N.updated?ntDays(N.updated):null,age=upd==null?"":(-upd>90?`<span class="tg" style="background:#d99a00;color:#fff;margin-left:8px">오래된 메모 · ${-upd}일 전</span>`:`<span class="sub" style="margin:0 0 0 8px">작성 ${-upd<=0?"오늘":-upd+"일 전"}</span>`);
-  const tcat=t=>t.cat?String(t.cat):((t.type==="buy"||t.type==="sell")&&CATS.includes("매매 전략")?"매매 전략":"기타");
+  const PLAN=CATS.includes("투자 계획")?"투자 계획":CATS.includes("매매 전략")?"매매 전략":"기타",tcat=t=>t.cat?String(t.cat):(["buy","sell","stop"].includes(t.type)?PLAN:"기타");
   const T=(Array.isArray(N.triggers)?N.triggers:[]).map(t=>{const r=ntEval(sym,S,t),id=ntId(t);return{t,r,id,cat:tcat(t),star:!!t.star,on:r.st==="manual"?!!C[id]:r.st==="met"}});
   const TL=(Array.isArray(N.timeline)?N.timeline:[]).map((x,i)=>{const iso=ntIso(x.d);return{x,i,iso,dd:iso?ntDays(iso):null,cat:x.cat?String(x.cat):"기타",star:!!x.star}});
   const QA=(Array.isArray(N.qa)?N.qa:[]).map(x=>({x,cat:x.cat?String(x.cat):"기타",star:!!x.star}));
@@ -1726,7 +1726,7 @@ function ntCard(sym,S){
   const now=(nowT.length||soon.length)?`<div class="ntnow"><b>지금 중요한 것</b>${nowT.map(o=>`<div class="ntnr"><span class="tg" style="background:#2e9e6b;color:#fff">충족</span> ${esc(o.t.cond)}${o.t.act?` <span class="sub" style="margin:0">→ ${esc(o.t.act)}</span>`:""}</div>`).join("")}${soon.map(o=>`<div class="ntnr"><span class="tg" style="background:#d99a00;color:#fff">${o.dd===0?"오늘":"D-"+o.dd}</span> <b>${esc(o.x.lab||o.x.d)}</b> ${esc(o.x.t)}</div>`).join("")}</div>`:"";
   const chips=present.length>1?`<div class="ntchips">${["전체",...present].map(c=>`<a href="#" class="chip" data-c="${esc(c)}" onclick="ntSetCat(this.dataset.c);return false" style="${c===NT_CAT?"background:var(--ac);color:#fff;border-color:var(--ac)":""}">${c!=="전체"?`<span style="display:inline-block;width:8px;height:8px;border-radius:2px;background:${ntCol(c)};margin-right:5px"></span>`:""}${esc(c)} <span style="opacity:.65">${c==="전체"?tot:cnt[c]}</span></a>`).join("")}</div>`:"";
   const Tf=T.filter(F).sort(byStar),met=T.filter(o=>o.on).length;
-  const trig=Tf.length?`<div><h3 class="nth">매수·매도 트리거 ${met?`<span class="tg" style="background:#2e9e6b;color:#fff">충족 ${met}</span>`:""}</h3>${Tf.map(o=>{const{t,r}=o,ty=TY[t.type]||TY.watch;
+  const trig=Tf.length?`<div><h3 class="nth">재검토 조건 ${met?`<span class="tg" style="background:#2e9e6b;color:#fff">충족 ${met}</span>`:""}</h3>${Tf.map(o=>{const{t,r}=o,ty=TY[t.type]||TY.watch;
     const stat=r.st==="manual"?`<label style="cursor:pointer;white-space:nowrap"><input type="checkbox" ${o.on?"checked":""} onchange="ntToggle('${esc(sym)}','${esc(o.id)}',this.checked)"> 확인</label>`:`<span class="tg" style="background:${r.st==="met"?"#2e9e6b":"transparent"};color:${r.st==="met"?"#fff":"var(--mut)"};border:1px solid ${r.st==="met"?"#2e9e6b":"var(--bd)"}">${r.st==="met"?"충족":r.st==="no"?"미충족":"판정불가"}</span> <span class="sub" style="margin:0">${esc(r.info||"")}</span>`;
     return `<div class="ntrow${o.on?" on":""}" style="${stripe(o)}"><span class="tg" style="background:${ty[1]};color:#fff">${ty[0]}</span><div style="flex:1;min-width:0">${ctag(o)}${star(o)}<b>${esc(t.cond)}</b>${t.act?` <span class="sub" style="margin:0">→ ${esc(t.act)}</span>`:""}</div><div style="text-align:right">${stat}</div></div>`}).join("")}</div>`:"";
   const TLf=TL.filter(F).sort((a,b)=>byStar(a,b)||((a.iso&&b.iso)?a.iso.localeCompare(b.iso):(a.iso?-1:b.iso?1:a.i-b.i)));
