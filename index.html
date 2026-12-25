@@ -198,7 +198,7 @@ main#v-stock{align-items:start}
 .ntf .li{display:flex;gap:7px;margin:3px 0;padding-left:4px}.ntf .li i{flex:none;font-style:normal;color:var(--mut);min-width:.9em}.ntf .li span{min-width:0}
 .ntstack{display:grid;gap:18px;margin-top:6px}.ntcol2{column-count:2;column-gap:22px}.ntcol2 .ntrow{break-inside:avoid}
 .ntgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(360px,1fr));gap:18px;margin-top:6px}
-.ntrow{display:flex;gap:10px;align-items:flex-start;padding:7px 8px;border-bottom:1px dashed var(--bd);font-size:13.5px;line-height:1.55}.ntrow.on{background:rgba(46,158,107,.08)}
+.ntrow{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:flex-start;padding:7px 8px;border-bottom:1px dashed var(--bd);font-size:13.5px;line-height:1.55}.ntrow.on{background:rgba(46,158,107,.08)}.ntrow>.tg{white-space:nowrap;flex:none}
 .ntq{border-bottom:1px dashed var(--bd);padding:7px 4px;font-size:13.5px}.ntq summary{cursor:pointer}
 @media(max-width:760px){.ntcol2{column-count:1}}@media(max-width:560px){.ntgrid{grid-template-columns:1fr}}
 .tg{display:inline-block;font-size:11px;border:1px solid var(--bd);border-radius:99px;padding:0 7px;margin-left:4px;color:var(--mut)}
@@ -1997,7 +1997,7 @@ function ntCard(sym,S){
   const Tf=T.filter(F).sort(byStar),met=T.filter(o=>o.on).length;
   const trig=Tf.length?`<div><h3 class="nth">재검토 조건 ${met?`<span class="tg" style="background:#2e9e6b;color:#fff">충족 ${met}</span>`:""}</h3><div class="ntcol2">${Tf.map(o=>{const{t,r}=o,ty=TY[t.type]||TY.watch;
     const stat=r.st==="manual"?`<label style="cursor:pointer;white-space:nowrap"><input type="checkbox" ${o.on?"checked":""} onchange="ntToggle('${esc(sym)}','${esc(o.id)}',this.checked)"> 확인</label>`:`<span class="tg" style="background:${r.st==="met"?"#2e9e6b":"transparent"};color:${r.st==="met"?"#fff":"var(--mut)"};border:1px solid ${r.st==="met"?"#2e9e6b":"var(--bd)"}">${r.st==="met"?"충족":r.st==="no"?"미충족":"판정불가"}</span> <span class="sub" style="margin:0">${esc(r.info||"")}</span>`;
-    return `<div class="ntrow${o.on?" on":""}" style="${stripe(o)}"><span class="tg" style="background:${ty[1]};color:#fff">${ty[0]}</span><div style="flex:1;min-width:0">${ctag(o)}${star(o)}<b>${esc(t.cond)}</b>${t.act?` <span class="sub" style="margin:0">→ ${esc(t.act)}</span>`:""}</div><div style="text-align:right">${stat}</div></div>`}).join("")}</div></div>`:"";
+    return `<div class="ntrow${o.on?" on":""}" style="${stripe(o)}"><span class="tg" style="background:${ty[1]};color:#fff">${ty[0]}</span><div style="flex:1 1 190px;min-width:0">${ctag(o)}${star(o)}<b>${esc(t.cond)}</b>${t.act?` <span class="sub" style="margin:0">→ ${esc(t.act)}</span>`:""}</div><div style="text-align:right;margin-left:auto;max-width:100%">${stat}</div></div>`}).join("")}</div></div>`:"";
   const TLf=TL.filter(F).sort((a,b)=>byStar(a,b)||((a.iso&&b.iso)?a.iso.localeCompare(b.iso):(a.iso?-1:b.iso?1:a.i-b.i)));
   NT_QS=[];
   const tlBtn=(o,i,lab,tt,past)=>`<button class="ntqc" data-i="${i}" data-g="t" title="${esc(tt)}" style="${past?"opacity:.6":""}" onclick="ntOpen(${i})">${showCat?`<b style="color:${ntCol(o.cat)};font-size:11.5px;flex:none">${esc(o.cat)}</b>`:""}${o.star?'<span style="color:#d99a00;overflow:visible">★</span>':""}<b style="flex:none;color:var(--mut);font-weight:600">${esc(lab)}</b><span>${esc(tt)}</span></button>`;
