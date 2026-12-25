@@ -1870,9 +1870,7 @@ function ntEval(sym,S,t){
     const mk=it.map(x=>x.date.slice(0,7)).sort().pop(),h={v:0},c={v:0};
     it.filter(x=>x.date.slice(0,7)===mk).forEach(x=>{if(moodSide(x)==="h")h.v+=+x.star;else c.v+=+x.star});
     const net=h.v-c.v;return{st:ntCmp(net,w.op||"<",Number(w.v==null?0:w.v))?"met":"no",info:`${mk} 순 분위기 ${net>0?"+":""}${net} (열기 ${h.v} · 위축 ${c.v})`}}
-  if(w.kind==="drawdown"){const vs=pxHi(S).filter(x=>isFinite(x)),hi=Math.max(...vs),dd=(last/hi-1)*100;let more="";
-    if(pxIn(S)){const hc=Math.max(...S.px.v.filter(x=>isFinite(x)));more=` · 종가 고점 ${fmN(hc)} 대비 ${((last/hc-1)*100).toFixed(1)}%`}
-    return{st:ntCmp(dd,w.op||"<=",Number(w.v))?"met":"no",info:`${pxIn(S)?"장중":"종가"} 고점 ${fmN(hi)} 대비 ${dd.toFixed(1)}%${more}`}}
+  if(w.kind==="drawdown"){const vs=pxHi(S).filter(x=>isFinite(x)),hi=Math.max(...vs),dd=(last/hi-1)*100;return{st:ntCmp(dd,w.op||"<=",Number(w.v))?"met":"no",info:`${pxIn(S)?"장중":"종가"} 고점 ${fmN(hi)} 대비 ${dd.toFixed(1)}%`}}
   if(w.kind==="mkt"){const M=(typeof DATA!=="undefined"&&DATA&&DATA.market)||[],nm=w.name||"VIX",m=M.find(x=>String(x.name||"").includes(nm));
     if(!m||m.cur==null)return{st:"na",info:"시장 지표 없음"};
     const nd=m.nd==null?1:m.nd,u=m.unit||"";let val=m.cur,info=`${nm} ${(+m.cur).toFixed(nd)}${u}`;
