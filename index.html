@@ -260,9 +260,9 @@ function line(vals,w,h,col,min,max){min=min??Math.min(...vals);max=max??Math.max
 function spark(v,col){return `<svg viewBox="0 0 200 50" preserveAspectRatio="none"><polyline fill="none" stroke="${col}" stroke-width="2" points="${line(v,200,46,col)}"/></svg>`}
 /* ===== 작은 차트 공통 호버(날짜·값) ===== */
 const HV=[];
-function hv(d,v,xf,yf,f,H,mut,ac){
+function hv(d,v,xf,yf,f,H,mut,ac,x){
   if(!d||!v||d.length!==v.length||!v.length)return["",""];
-  const i=HV.push({d,v,xs:v.map((_,k)=>xf(k)),ys:v.map(a=>yf(a)),f})-1;
+  const i=HV.push({d,v,xs:v.map((_,k)=>xf(k)),ys:v.map(a=>yf(a)),f,x})-1;
   return[` data-hv="${i}"`,`<line class="hvl" y1="0" y2="${H}" stroke="${mut}" stroke-dasharray="2" stroke-width=".8" pointer-events="none" visibility="hidden"/><circle class="hvd" r="3" fill="${ac}" stroke="var(--card)" stroke-width="1" pointer-events="none" visibility="hidden"/>`];
 }
 (function(){
@@ -282,7 +282,7 @@ function hv(d,v,xf,yf,f,H,mut,ac){
     const L=sv.querySelector(".hvl"),D=sv.querySelector(".hvd");
     if(L){L.setAttribute("x1",c.xs[lo]);L.setAttribute("x2",c.xs[lo]);L.setAttribute("visibility","visible")}
     if(D&&sv.getAttribute("preserveAspectRatio")!=="none"){D.setAttribute("cx",c.xs[lo]);D.setAttribute("cy",c.ys[lo]);D.setAttribute("visibility","visible")}
-    tip.innerHTML=`<b>${c.d[lo]}</b> · ${c.f(c.v[lo])}`;tip.style.display="block";
+    tip.innerHTML=`<b>${c.d[lo]}</b> · ${c.f(c.v[lo])}${c.x?` · ${c.x(lo)}`:""}`;tip.style.display="block";
     const tw=tip.offsetWidth;let tx=e.clientX+12;if(tx+tw>innerWidth-8)tx=e.clientX-tw-12;
     tip.style.left=tx+"px";tip.style.top=Math.max(4,e.clientY-36)+"px";
   });
@@ -822,9 +822,9 @@ function volCard(S,tile,up,dn,ac,mut){
   // 낙폭 차트
   const W=Math.max(300,Math.min(1210,($("v-stock").clientWidth||640)-68)),H=140,PL=6,PR=44,PT=8,PB=20,mn=Math.min(mdd,IN?mddI:0,-.05),t0=Date.parse(D[0]),t1=Date.parse(D[n-1]);
   const X=k=>PL+(Date.parse(D[k])-t0)/((t1-t0)||1)*(W-PL-PR),Y=a=>PT+(a/mn)*(H-PT-PB),bd=C("--bd");
-  const hh=hv(D,dd,X,Y,x=>(x*100).toFixed(1)+"%",H,mut,ac);
+  const hh=hv(D,dd,X,Y,x=>(IN?"종가 기준 ":"")+(x*100).toFixed(1)+"%",H,mut,ac,IN?k=>`장중 저가 기준 ${(ddI[k]*100).toFixed(1)}%`:null);
   const area=`${X(0).toFixed(1)},${Y(0)} ${dd.map((a,k)=>X(k).toFixed(1)+","+Y(a).toFixed(1)).join(" ")} ${X(n-1).toFixed(1)},${Y(0)}`;
-  const chart=`<div class="sub" style="margin:14px 0 2px"><b style="color:var(--tx)">고점 대비 낙폭 추이</b> (0% = 신고가, 아래로 갈수록 많이 빠진 상태) · 마우스를 올리면 ${IN?"종가 기준 ":""}값이 보입니다${IN?" · <span style=\"color:var(--dn)\">점선 = 장중 저가 기준</span>":""}</div><svg viewBox="0 0 ${W} ${H}"${hh[0]} style="cursor:crosshair;touch-action:pan-y"><line x1="${PL}" x2="${W-PR}" y1="${Y(0)}" y2="${Y(0)}" stroke="${mut}" stroke-width=".8"/><line x1="${PL}" x2="${W-PR}" y1="${Y(-.2)<H-PB?Y(-.2):-9}" y2="${Y(-.2)<H-PB?Y(-.2):-9}" stroke="${bd}" stroke-dasharray="3 3"/><text x="${W-PR+5}" y="${Y(0)+4}" font-size="11" fill="${mut}">0%</text><text x="${W-PR+5}" y="${Y(mn)+4}" font-size="11" fill="${mut}">${(mn*100).toFixed(0)}%</text><polygon points="${area}" fill="${dn}" opacity=".22"/><polyline fill="none" stroke="${dn}" stroke-width="1.5" points="${dd.map((a,k)=>X(k).toFixed(1)+","+Y(a).toFixed(1)).join(" ")}"/>${IN?`<polyline fill="none" stroke="${dn}" stroke-width="1.1" stroke-dasharray="3 2" opacity=".85" pointer-events="none" points="${ddI.map((a,k)=>X(k).toFixed(1)+","+Y(a).toFixed(1)).join(" ")}"/>`:""}<text x="${PL}" y="${H-5}" font-size="11" fill="${mut}">${sd(D[0])}</text><text x="${W-PR}" y="${H-5}" font-size="11" text-anchor="end" fill="${mut}">${sd(D[n-1])}</text>${hh[1]}</svg>`;
+  const chart=`<div class="sub" style="margin:14px 0 2px"><b style="color:var(--tx)">고점 대비 낙폭 추이</b> (0% = 신고가, 아래로 갈수록 많이 빠진 상태) · 마우스를 올리면 ${IN?"종가·장중 값이 모두 ":"값이 "}보입니다${IN?" · <span style=\"color:var(--dn)\">점선 = 장중 저가 기준</span>":""}</div><svg viewBox="0 0 ${W} ${H}"${hh[0]} style="cursor:crosshair;touch-action:pan-y"><line x1="${PL}" x2="${W-PR}" y1="${Y(0)}" y2="${Y(0)}" stroke="${mut}" stroke-width=".8"/><line x1="${PL}" x2="${W-PR}" y1="${Y(-.2)<H-PB?Y(-.2):-9}" y2="${Y(-.2)<H-PB?Y(-.2):-9}" stroke="${bd}" stroke-dasharray="3 3"/><text x="${W-PR+5}" y="${Y(0)+4}" font-size="11" fill="${mut}">0%</text><text x="${W-PR+5}" y="${Y(mn)+4}" font-size="11" fill="${mut}">${(mn*100).toFixed(0)}%</text><polygon points="${area}" fill="${dn}" opacity=".22"/><polyline fill="none" stroke="${dn}" stroke-width="1.5" points="${dd.map((a,k)=>X(k).toFixed(1)+","+Y(a).toFixed(1)).join(" ")}"/>${IN?`<polyline fill="none" stroke="${dn}" stroke-width="1.1" stroke-dasharray="3 2" opacity=".85" pointer-events="none" points="${ddI.map((a,k)=>X(k).toFixed(1)+","+Y(a).toFixed(1)).join(" ")}"/>`:""}<text x="${PL}" y="${H-5}" font-size="11" fill="${mut}">${sd(D[0])}</text><text x="${W-PR}" y="${H-5}" font-size="11" text-anchor="end" fill="${mut}">${sd(D[n-1])}</text>${hh[1]}</svg>`;
   const et=eps.length?`<div class="sub" style="margin:14px 0 2px"><b style="color:var(--tx)">−20% 이상 빠진 구간</b> (직전 고점 → 최저점 → 고점 회복)</div><div class="scroll"><table><tr><th>고점</th><th>최저점</th><th>낙폭</th><th>고점→저점</th><th>저점→회복</th><th>회복일</th></tr>${eps.slice(-6).reverse().map(e=>`<tr><td>${sd(e.pk)}</td><td>${sd(e.tr)}</td><td>${pct(e.dd)}${IN?`<div class="sub" style="margin:0;font-weight:400">장중 ${pct(epI(e))}</div>`:""}</td><td>${mo(e.pk,e.tr)}</td><td>${e.rec?mo(e.tr,e.rec):'<span class="sub" style="margin:0">아직 회복 못 함</span>'}</td><td>${e.rec?sd(e.rec):"-"}</td></tr>`).join("")}</table></div>`:`<div class="sub" style="margin:14px 0 0">데이터 구간에서 고점 대비 −20% 이상 빠진 적이 없습니다.</div>`;
   return `<section class="card c12">${head}<div class="sub" style="margin:2px 0 0">연환산 변동성 = 일간 등락의 표준편차 × √252. 수치가 클수록 하루하루 크게 흔들린다는 뜻입니다. 낙폭은 가격 데이터 전체 구간 기준입니다(오래된 구간은 주 단위·월 단위 종가라 실제 최저점보다 덜 깊게 보일 수 있습니다).</div>${tiles}${chart}${et}<div class="sub" style="margin:10px 0 0">과거 낙폭과 회복 기간은 미래를 보장하지 않습니다. 상장한 지 오래되지 않은 종목은 겪은 하락 구간이 적어 위험이 과소평가되기 쉽습니다.</div></section>`;
 }
