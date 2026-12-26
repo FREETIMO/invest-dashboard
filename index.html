@@ -1536,7 +1536,7 @@ let CMS=null,CMPO=null,CMP_OPEN=false;
 function cmLoad(){if(CMS)return CMS;let o=null;try{o=JSON.parse(localStorage.getItem("cmp_v1")||"null")}catch(e){}
   CMS=Object.assign({hide:[],s:null,col:true},o||{});if(!Array.isArray(CMS.hide))CMS.hide=[];return CMS}
 function cmSave(){try{localStorage.setItem("cmp_v1",JSON.stringify({hide:CMS.hide,s:CMS.s,col:CMS.col}))}catch(e){}}
-function cmRe(){const e=document.getElementById("cmp-sec");if(e&&CMPO){const h=compCard(CMPO);if(h)e.outerHTML=h}}
+function cmRe(){const e=document.getElementById("a-cmp");if(e&&CMPO){const h=compCard(CMPO);if(h)e.outerHTML=h}}
 function cmTog(id){const S=cmLoad(),i=S.hide.indexOf(id);if(i>=0)S.hide.splice(i,1);else S.hide.push(id);if(S.s&&S.s.k===id&&i<0)S.s=null;cmSave();cmRe()}
 function cmSort(id){const S=cmLoad();if(!S.s||S.s.k!==id)S.s={k:id,o:"b"};else if(S.s.o==="b")S.s.o="w";else S.s=null;cmSave();cmRe()}
 function cmColor(){const S=cmLoad();S.col=!S.col;cmSave();cmRe()}
@@ -1568,7 +1568,7 @@ function compCard(order){
   const chip=(on,fn,txt)=>`<button type="button" onclick="${fn}" style="padding:2px 9px;font-size:12px;border-radius:14px;border:1px solid var(--bd);cursor:pointer;font:inherit;font-size:12px;background:${on?"var(--tx)":"transparent"};color:${on?"var(--bg,#fff)":"var(--tx)"}">${txt}</button>`;
   const ctl=`<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:8px 0 6px">${chip(CMP_OPEN,"cmPanel()","열 선택 "+(CMP_OPEN?"▴":"▾"))}${chip(S0.col,"cmColor()","순위 색 "+(S0.col?"켜짐":"꺼짐"))}${(S0.hide.length||S0.s||!S0.col)?chip(false,"cmReset()","초기화"):""}<span class="sub" style="margin:0">열 제목을 누르면 정렬${S0.col?" · 칸 색: 초록 = 그 열에서 상대적으로 좋은 쪽, 주황 = 나쁜 쪽":""}</span></div>`
     +(CMP_OPEN?`<div style="display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px;padding:8px;border:1px solid var(--bd);border-radius:8px">${CMC.map(c=>chip(!S0.hide.includes(c.id),`cmTog('${c.id}')`,c.t)).join("")}</div>`:"");
-  return `<section class="card c12" id="cmp-sec"><h2>종목 비교 <span class="sub" style="margin:0">관심종목끼리 한눈에 · 행을 누르면 해당 종목으로 이동</span></h2>${ctl}<div class="scroll"><table><tr><th>종목</th>${th}</tr>${body}</table></div>
+  return `<section class="card c12" id="a-cmp"><h2>종목 비교 <span class="sub" style="margin:0">관심종목끼리 한눈에 · 행을 누르면 해당 종목으로 이동</span></h2>${ctl}<div class="scroll"><table><tr><th>종목</th>${th}</tr>${body}</table></div>
     <div class="sub" style="margin:8px 0 0">* 상장 1년 미만 종목은 상장 이후 수익률입니다. 52주 고점 대비는 종가 기준이고, 작은 글씨는 장중 고가 기준입니다. 비교 지표는 야후 파이낸스 값이라 종목별 수집 기준이 조금씩 다를 수 있습니다. 수주잔고는 두 기준을 함께 보여 줍니다. "백로그"는 회사가 실적 발표에서 밝힌 값(정의가 넓음), "RPO"는 SEC 공시의 회계상 수주잔고(확정 계약만)입니다. 두 값은 정의가 달라 같은 줄끼리 비교하세요. 한쪽만 있으면 그 줄만 나옵니다. 시총÷수주잔고는 낮을수록 시가총액이 계약 물량 대비 작다는 뜻이고, 수주잔고÷연매출은 계약 물량이 연 매출의 몇 배인지 보여 줍니다. 수주잔고가 없거나 미국 외 종목은 -로 나옵니다. PSR은 낮을수록 매출 대비 싸다는 뜻이지만 성장률·적자 규모와 함께 봐야 합니다.<br><b>순위 색</b>은 같은 열 안에서 종목끼리 매긴 상대 순위일 뿐 절대적인 좋고 나쁨이 아닙니다. 채권 ETF(SGOV)는 순위에서 빼고, 값이 3개 이상일 때만 칠하며, 현재가·시가총액·수주잔고 금액은 좋고 나쁨이 없어 칠하지 않습니다. 방향은 높을수록 좋음(매출 성장·1년 수익률·52주 고점 대비·수주잔고÷연매출·현금 런웨이), 낮을수록 좋음(시총÷수주잔고·PSR·공매도·주식 수 증가)으로 정했습니다.</div></section>`;
 }
 // ── 적립식 투자 시뮬레이터: 과거 종가로 "매달 같은 금액을 샀다면"을 계산 (배당·세금·수수료 제외, 소수점 매수 가정) ──
