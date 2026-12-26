@@ -530,7 +530,7 @@ function phaseCard(up,dn,ac,mut){
   const hs0=m=>m&&(m.hist||(m.dates?{d:m.dates,v:m.series}:null));
   const SRF={"장단기 금리차 (10Y−3M)":D.yh&&D.yh.spread,"하이일드 스프레드":hyH,"VIX (공포지수)":hs0(mI(/VIX/)),"CPI (전년 대비)":cp&&cp.h,"근원 PCE (전년 대비)":pc&&pc.h,"10년 실질금리":rr&&rr.h,"M2 통화량 (전년 대비)":m2&&m2.h};
   const posTd=x=>{const ser=SRF[x.n],s=ser&&ser.v?ser.v.filter(v=>v!=null&&isFinite(v)):null;if(!s||s.length<24||x.val==null||!isFinite(x.val))return`<td class="sub" style="margin:0;white-space:nowrap">-</td>`;
-    const p=Math.round(s.filter(v=>v<=x.val).length/s.length*100),y0=ser.d&&ser.d[0]?String(ser.d[0]).slice(0,4):"",lab=p>=50?`상위 ${Math.max(1,100-p)}%`:`하위 ${Math.max(1,p)}%`;
+    const p=Math.round(s.filter(v=>v<=x.val).length/s.length*100),y0=ser.d&&ser.d[0]?String(ser.d[0]).slice(0,4):"",lab=`${p}% 지점 · ${p>=80?"매우 높음":p>=60?"높은 편":p>=40?"중간":p>=20?"낮은 편":"매우 낮음"}`;
     return`<td style="white-space:nowrap" title="${y0}년 이후 ${s.length}개 관측 중 현재 값의 위치 (0%=가장 낮음, 100%=가장 높음)"><div style="width:84px;height:6px;border-radius:3px;background:var(--bd);position:relative;margin:2px 0 4px"><i style="position:absolute;left:calc(${p}% - 3px);top:-2px;width:6px;height:10px;border-radius:2px;background:var(--ac)"></i></div><span class="sub" style="margin:0">${lab}${y0?" · "+y0+"~":""}</span></td>`};
   const todayK=new Date(Date.now()-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,10),LVN=["양호","주의","경고"];
   const PV=(()=>{if(!PHH||!Array.isArray(PHH.names)||!Array.isArray(PHH.days))return null;const p=PHH.days.filter(q=>q.d<todayK).slice(-1)[0];if(!p||!Array.isArray(p.l))return null;const m={};PHH.names.forEach((o,i)=>{if(p.l[i]!=null)m[o.n]=p.l[i]});return{d:p.d,m}})();
