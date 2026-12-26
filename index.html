@@ -186,7 +186,7 @@ main#v-stock{align-items:start}
 .ntbar.v .ntgap{display:block;margin:2px 0 6px 2px}.ntbar.v .ntnowv{display:block;font-weight:700;color:var(--up);margin:0 0 4px 2px}
 .ntbar.v .ntev{position:relative;left:auto;top:auto;margin:0 0 6px}.ntbar.v .ntdot{left:-21px;top:9px}
 .ntbar.v .ntqc{border-radius:12px;white-space:normal;text-align:left}.ntbar.v .ntqc span{white-space:normal;overflow:visible;max-width:none}
-.ntsig{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:10px 0 0;font-size:12.5px}.ntsc{padding:2px 10px;border-radius:99px;border:1px solid var(--bd);color:var(--mut)}.ntsc.on{background:#2e9e6b;border-color:#2e9e6b;color:#fff}.ntgo{margin-left:4px;font-size:12px;color:var(--mut)}.ntgo.on{color:#2e9e6b;font-weight:700}.ntsc.bad{border-color:#d9363e;color:#d9363e}
+.ntsig{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:10px 0 0;font-size:12.5px}.ntsc{padding:2px 10px;border-radius:99px;border:1px solid var(--bd);color:var(--mut)}.ntsc.on{background:#2e9e6b;border-color:#2e9e6b;color:#fff}.ntgo{margin-left:4px;font-size:12px;color:var(--mut)}.ntgo.on{color:#2e9e6b;font-weight:700}.ntsc.bad{border-color:#d9363e;color:#d9363e}.ntsig2.th .ntsc.on{background:#d9363e;border-color:#d9363e;color:#fff}
 .ntsig2{margin:10px 0 0;border:1px solid var(--bd);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:7px;font-size:12.5px}
 .ntvd{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline;padding:7px 10px;border-radius:9px;background:rgba(142,153,168,.14)}.ntvd b{font-size:14px}.ntvd span{color:var(--mut)}
 .ntvd.g{background:rgba(46,158,107,.15)}.ntvd.g b{color:#2e9e6b}.ntvd.y{background:rgba(217,154,0,.15)}.ntvd.y b{color:#b07f00}.ntvd.r{background:rgba(217,54,62,.13)}.ntvd.r b{color:#d9363e}
@@ -793,6 +793,57 @@ function msCard(S,order,up,dn,ac,mut){
 
 
 // ===== 변동성·낙폭 =====
+/* ===== 신호판 이력: data/signals.json (collect_signals.py 가 매일 기록) 을 현재 신호판 규칙으로 다시 판정 ===== */
+function sigVerdict(N,sym,row){
+  const SG=N.signal&&N.signal.groups;if(!SG)return null;const C0=(ntAll()[sym])||{};
+  const BUY=(N.triggers||[]).filter(t=>t.type==="buy"&&t.g&&!t.ref);
+  const on=t=>{const id=ntId(t);if(!t.when||!t.when.kind)return!!C0[id];return row.t[id]===1};
+  const G={};SG.forEach(g=>{const it=BUY.filter(t=>t.g===g.id),n=it.filter(on).length;let lv=0;
+    if(g.type==="veto"){const bad=it.some(t=>t.when&&t.when.kind==="runway"&&t.when.bad!=null&&row.rq!=null&&row.rq<Number(t.when.bad)),all=it.length>0&&it.every(on);lv=bad?-1:all?2:1}
+    else{[...(g.levels||[])].sort((a,b)=>a.min-b.min).forEach((x,k)=>{if(n>=x.min)lv=k+1})}G[g.id]=lv});
+  const P=G.px,C=G.co,F=G.fl;if(P==null||C==null||F==null)return null;
+  if(P<1)return"wait";if(C<0)return"hold";if(F>=1)return C===2?"go":"gocau";return"watch"}
+const SIG_V={wait:["대기","#9aa3ad"],watch:["관심 구간","#d99a00"],hold:["매수 보류","#d9363e"],gocau:["매수 시작(회사 주의)","#4aa97f"],go:["매수 시작","#2e9e6b"]};
+function sigCard(sym,S){
+  const N=NOTES&&NOTES[sym];if(!N||!N.signal||!N.signal.groups)return"";
+  const head=`<h2>신호판 이력 <span class="sub" style="margin:0">매일의 판정을 기록해 쌓고, 그 뒤 가격이 어땠는지 확인</span></h2>`,rows=(SIGH[sym]||[]).filter(r=>r&&r.d&&r.c>0);
+  if(rows.length<2)return `<section class="card c12">${head}<div class="sub" style="margin-top:8px">${rows.length?"기록이 1일뿐입니다.":"아직 기록이 없습니다."} 갱신 때마다 신호판 판정이 쌓이고, 며칠 지나면 가격 위에 판정 구간이 표시됩니다. (data/signals.json · collect_signals.py 단계가 워크플로에 들어 있어야 합니다)</div></section>`;
+  const vs=rows.map(r=>sigVerdict(N,sym,r)),ok=vs.some(v=>v);if(!ok)return"";
+  const W=900,H=210,L=52,R=12,T=14,B=26,n=rows.length,cs=rows.map(r=>r.c),mn=Math.min(...cs)*.97,mx=Math.max(...cs)*1.03,
+    X=i=>L+(W-L-R)*(n===1?.5:i/(n-1)),Y=v=>T+(1-(v-mn)/(mx-mn))*(H-T-B),bd=C("--bd"),mut=C("--mut");
+  let bands="";for(let i=0;i<n;){let j=i;while(j+1<n&&vs[j+1]===vs[i])j++;const v=vs[i];
+    if(v&&v!=="wait"){const x0=i===0?L:(X(i-1)+X(i))/2,x1=j===n-1?W-R:(X(j)+X(j+1))/2;bands+=`<rect x="${x0.toFixed(1)}" y="${T}" width="${Math.max(2,x1-x0).toFixed(1)}" height="${H-T-B}" fill="${SIG_V[v][1]}" opacity=".22"/>`}i=j+1}
+  const gr=[0,.5,1].map(t=>{const v=mn+(mx-mn)*t;return `<line x1="${L}" x2="${W-R}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" stroke="${bd}"/><text x="${L-6}" y="${(Y(v)+4).toFixed(1)}" text-anchor="end" font-size="11" fill="${mut}">${fmN(v)}</text>`}).join("");
+  const step=Math.max(1,Math.ceil(n/6)),xl=rows.map((r,i)=>i%step===0||i===n-1?`<text x="${X(i).toFixed(1)}" y="${H-8}" text-anchor="middle" font-size="11" fill="${mut}">${r.d.slice(2)}</text>`:"").join("");
+  const line=`<polyline points="${rows.map((r,i)=>X(i).toFixed(1)+","+Y(r.c).toFixed(1)).join(" ")}" fill="none" stroke="${C("--ac")}" stroke-width="2"/>`;
+  const lg=Object.keys(SIG_V).filter(k=>k!=="wait"&&vs.includes(k)).map(k=>`<span><i style="display:inline-block;width:12px;height:10px;background:${SIG_V[k][1]};opacity:.5;margin-right:5px"></i>${SIG_V[k][0]}</span>`).join("");
+  // 판정이 바뀐 날 + 이후 수익률
+  const px=S.px,fwd=(d,days)=>{const t=new Date(d+"T00:00:00Z");t.setUTCDate(t.getUTCDate()+days);const c=t.toISOString().slice(0,10);if(c>px.d[px.d.length-1])return null;const i=px.d.findIndex(x=>x>=c);return i<0?null:px.v[i]};
+  const ch=[];for(let i=0;i<n;i++)if(i===0||vs[i]!==vs[i-1])ch.push(i);
+  const cell=(c,days,d)=>{const f=fwd(d,days);if(f==null)return `<td style="color:var(--mut)">-</td>`;const r=(f/c-1)*100;return `<td class="${r>=0?"up":"dn"}">${r>=0?"+":""}${r.toFixed(1)}%</td>`};
+  const last=px.v[px.v.length-1];
+  const tb=ch.slice(-14).reverse().map(i=>{const v=vs[i],r=rows[i],lab=v?SIG_V[v][0]:"판정 불가",first=i===0,nr=(r.c>0)?(last/r.c-1)*100:null;
+    return `<tr><td>${sd(r.d)}${first?` <span class="sub" style="margin:0">(기록 시작)</span>`:""}</td><td><b style="color:${v?SIG_V[v][1]:"var(--mut)"}">${lab}</b></td><td>${fmN(r.c)}</td>${cell(r.c,30,r.d)}${cell(r.c,90,r.d)}${cell(r.c,180,r.d)}<td class="${nr>=0?"up":"dn"}">${nr>=0?"+":""}${nr.toFixed(1)}%</td></tr>`}).join("");
+  const gs=ch.filter(i=>(vs[i]==="go"||vs[i]==="gocau")&&i>0||(i===0&&(vs[i]==="go"||vs[i]==="gocau"))),
+    sm=gs.length?`'매수 시작'이 켜진 시점은 ${gs.length}번, 그 시점 종가 대비 현재 ${(()=>{const a=gs.map(i=>(last/rows[i].c-1)*100);return "평균 "+(a.reduce((s,x)=>s+x,0)/a.length>=0?"+":"")+(a.reduce((s,x)=>s+x,0)/a.length).toFixed(1)+"%"})()}입니다.`:"아직 '매수 시작'이 켜진 적이 없습니다.";
+  return `<section class="card c12">${head}<div class="sub" style="margin:2px 0 6px">${rows[0].d} 부터 ${n}일 기록 · 현재 신호판 규칙으로 각 날짜를 다시 판정한 결과입니다. ${sm}</div><div class="sub" style="margin:0 0 4px;display:flex;gap:14px;flex-wrap:wrap">${lg||"<span>아직 대기 상태만 있었습니다</span>"}</div><svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block">${bands}${gr}${line}${xl}</svg>
+    <div class="sub" style="margin:12px 0 2px"><b style="color:var(--tx)">판정이 바뀐 날</b> · 그 날 종가 기준으로 30·90·180일 뒤와 현재까지의 변화 (아직 시간이 안 지났으면 -)</div><div class="scroll"><table><tr><th>날짜</th><th>판정</th><th>종가</th><th>30일 뒤</th><th>90일 뒤</th><th>180일 뒤</th><th>현재까지</th></tr>${tb}</table></div>
+    <div class="sub" style="margin:8px 0 0">기록은 갱신할 때마다(하루 최대 3번) 쌓이고 같은 날은 덮어씁니다. 수동 확인 항목(예: 마일스톤)은 과거 날짜에도 <b>지금</b> 체크한 상태를 적용하고, 런웨이는 기본 설정(최근 4분기 평균 소진)으로 기록합니다. 표본이 몇 번 안 되는 동안의 결과는 기준을 검증하기엔 아직 이릅니다. 보유 수량·평단·매수 계획은 이 기록에 들어가지 않습니다.</div></section>`}
+function betaHtml(S){
+  const D=S.px.d,V=S.px.v,n=V.length,i0=cutIdx(D,12),B=[];
+  const src=[];if(STK.bench)Object.keys(STK.bench).forEach(k=>{const b=STK.bench[k];if(b&&b.d&&b.v)src.push({k,nm:b.name||k,d:b.d,v:b.v})});
+  if(STK.stocks&&STK.stocks.QQQ&&S.sym!=="QQQ"&&STK.stocks.QQQ.px)src.push({k:"QQQ",nm:"나스닥100 (QQQ)",d:STK.stocks.QQQ.px.d,v:STK.stocks.QQQ.px.v});
+  src.forEach(b=>{const m={};b.d.forEach((d,i)=>m[d]=b.v[i]);const X=[],Y=[];
+    for(let i=Math.max(1,i0);i<n;i++){if(Date.parse(D[i])-Date.parse(D[i-1])>5*864e5)continue;const a=m[D[i-1]],c=m[D[i]];if(!(a>0&&c>0))continue;X.push(c/a-1);Y.push(V[i]/V[i-1]-1)}
+    if(X.length<40)return;
+    const bt=(x,y)=>{const N=x.length;if(N<10)return null;const mx=x.reduce((s,a)=>s+a,0)/N,my=y.reduce((s,a)=>s+a,0)/N;let sxy=0,sxx=0,syy=0;for(let i=0;i<N;i++){sxy+=(x[i]-mx)*(y[i]-my);sxx+=(x[i]-mx)**2;syy+=(y[i]-my)**2}return{b:sxx?sxy/sxx:null,r:sxx&&syy?sxy/Math.sqrt(sxx*syy):null,N}};
+    const all=bt(X,Y),U=[[],[]],Dn=[[],[]],big=[];
+    X.forEach((x,i)=>{if(x>0){U[0].push(x);U[1].push(Y[i])}else if(x<0){Dn[0].push(x);Dn[1].push(Y[i])}if(x<=-0.01)big.push(Y[i])});
+    B.push({k:b.k,nm:b.nm,all,up:bt(U[0],U[1]),dn:bt(Dn[0],Dn[1]),big:big.length>=5?{avg:big.reduce((s,a)=>s+a,0)/big.length,n:big.length}:null,N:X.length})});
+  if(!B.length)return"";
+  const f=x=>x==null?"-":x.toFixed(2),fp=x=>(x>=0?"+":"")+(x*100).toFixed(1)+"%";
+  const m=B[0],sent=m.big?`최근 1년간 ${esc(m.nm)}가 하루 −1% 이하로 빠진 ${m.big.n}일 동안 ${esc(S.sym)}는 평균 ${fp(m.big.avg)} 움직였습니다.`+(m.all&&m.all.r!=null&&m.all.r<0.3?" 다만 상관계수가 낮아 시장보다 종목 고유 요인으로 움직인 비중이 큽니다.":""):"";
+  return `<div class="sub" style="margin:14px 0 2px"><b style="color:var(--tx)">시장 대비 민감도 (베타)</b> · 최근 1년 일간 등락 기준</div>${sent?`<div class="sub" style="margin:0 0 6px">${sent}</div>`:""}<div class="scroll"><table><tr><th>비교 대상</th><th>베타 (전체)</th><th>상승일 베타</th><th>하락일 베타</th><th>상관계수</th><th>표본</th></tr>${B.map(x=>`<tr><td>${esc(x.nm)}</td><td>${f(x.all&&x.all.b)}</td><td>${f(x.up&&x.up.b)}</td><td>${f(x.dn&&x.dn.b)}</td><td>${f(x.all&&x.all.r)}</td><td>${x.N}일</td></tr>`).join("")}</table></div><div class="sub" style="margin:4px 0 0">베타 1.5 = 시장이 1% 움직일 때 평균 1.5% 움직였다는 뜻입니다. 하락일 베타가 상승일보다 크면 오를 때보다 빠질 때 더 민감했다는 뜻입니다. 상장 1년 미만이면 상장 이후 구간만 쓰고, 상관계수가 낮으면 베타의 신뢰도도 낮습니다.</div>`}
 function volCard(S,tile,up,dn,ac,mut){
   const D=S.px.d,V=S.px.v,n=V.length,head=`<h2>변동성·낙폭 <span class="sub" style="margin:0">얼마나 흔들리고, 빠지면 얼마나 걸려 회복했나</span></h2>`;
   if(n<30)return `<section class="card c12">${head}<div class="sub" style="margin-top:8px">상장 후 데이터가 짧아(${n}일) 계산하지 않습니다.</div></section>`;
@@ -829,7 +880,7 @@ function volCard(S,tile,up,dn,ac,mut){
   const area=`${X(0).toFixed(1)},${Y(0)} ${dd.map((a,k)=>X(k).toFixed(1)+","+Y(a).toFixed(1)).join(" ")} ${X(n-1).toFixed(1)},${Y(0)}`;
   const chart=`<div class="sub" style="margin:14px 0 2px"><b style="color:var(--tx)">고점 대비 낙폭 추이</b> (0% = 신고가, 아래로 갈수록 많이 빠진 상태) · 마우스를 올리면 ${IN?"종가·장중 값이 모두 ":"값이 "}보입니다${IN?" · <span style=\"color:var(--dn)\">점선 = 장중 저가 기준</span>":""}</div><svg viewBox="0 0 ${W} ${H}"${hh[0]} style="cursor:crosshair;touch-action:pan-y"><line x1="${PL}" x2="${W-PR}" y1="${Y(0)}" y2="${Y(0)}" stroke="${mut}" stroke-width=".8"/><line x1="${PL}" x2="${W-PR}" y1="${Y(-.2)<H-PB?Y(-.2):-9}" y2="${Y(-.2)<H-PB?Y(-.2):-9}" stroke="${bd}" stroke-dasharray="3 3"/><text x="${W-PR+5}" y="${Y(0)+4}" font-size="11" fill="${mut}">0%</text><text x="${W-PR+5}" y="${Y(mn)+4}" font-size="11" fill="${mut}">${(mn*100).toFixed(0)}%</text><polygon points="${area}" fill="${dn}" opacity=".22"/><polyline fill="none" stroke="${dn}" stroke-width="1.5" points="${dd.map((a,k)=>X(k).toFixed(1)+","+Y(a).toFixed(1)).join(" ")}"/>${IN?`<polyline fill="none" stroke="${dn}" stroke-width="1.1" stroke-dasharray="3 2" opacity=".85" pointer-events="none" points="${ddI.map((a,k)=>X(k).toFixed(1)+","+Y(a).toFixed(1)).join(" ")}"/>`:""}${mddMk}<text x="${PL}" y="${H-5}" font-size="11" fill="${mut}">${sd(D[0])}</text><text x="${W-PR}" y="${H-5}" font-size="11" text-anchor="end" fill="${mut}">${sd(D[n-1])}</text>${hh[1]}</svg>`;
   const et=eps.length?`<div class="sub" style="margin:14px 0 2px"><b style="color:var(--tx)">−20% 이상 빠진 구간</b> (직전 고점 → 최저점 → 고점 회복)</div><div class="scroll"><table><tr><th>고점</th><th>최저점</th><th>낙폭</th><th>고점→저점</th><th>저점→회복</th><th>회복일</th></tr>${eps.slice(-6).reverse().map(e=>`<tr><td>${sd(e.pk)}</td><td>${sd(e.tr)}</td><td>${pct(e.dd)}${IN?`<div class="sub" style="margin:0;font-weight:400">장중 ${pct(epI(e))}</div>`:""}</td><td>${mo(e.pk,e.tr)}</td><td>${e.rec?mo(e.tr,e.rec):'<span class="sub" style="margin:0">아직 회복 못 함</span>'}</td><td>${e.rec?sd(e.rec):"-"}</td></tr>`).join("")}</table></div>`:`<div class="sub" style="margin:14px 0 0">데이터 구간에서 고점 대비 −20% 이상 빠진 적이 없습니다.</div>`;
-  return `<section class="card c12">${head}<div class="sub" style="margin:2px 0 0">연환산 변동성 = 일간 등락의 표준편차 × √252. 수치가 클수록 하루하루 크게 흔들린다는 뜻입니다. 낙폭은 가격 데이터 전체 구간 기준입니다(오래된 구간은 주 단위·월 단위 종가라 실제 최저점보다 덜 깊게 보일 수 있습니다).</div>${tiles}${chart}${et}<div class="sub" style="margin:10px 0 0">과거 낙폭과 회복 기간은 미래를 보장하지 않습니다. 상장한 지 오래되지 않은 종목은 겪은 하락 구간이 적어 위험이 과소평가되기 쉽습니다.</div></section>`;
+  return `<section class="card c12">${head}<div class="sub" style="margin:2px 0 0">연환산 변동성 = 일간 등락의 표준편차 × √252. 수치가 클수록 하루하루 크게 흔들린다는 뜻입니다. 낙폭은 가격 데이터 전체 구간 기준입니다(오래된 구간은 주 단위·월 단위 종가라 실제 최저점보다 덜 깊게 보일 수 있습니다).</div>${tiles}${betaHtml(S)}${chart}${et}<div class="sub" style="margin:10px 0 0">과거 낙폭과 회복 기간은 미래를 보장하지 않습니다. 상장한 지 오래되지 않은 종목은 겪은 하락 구간이 적어 위험이 과소평가되기 쉽습니다.</div></section>`;
 }
 
 // ===== 오늘 바뀐 것 (관심종목 전체 요약) =====
@@ -860,8 +911,8 @@ function chgItems(order){
 }
 (function(){const f=()=>{const n=document.querySelector("nav");document.documentElement.style.setProperty("--navh",(n?n.offsetHeight:66)+"px")},init=()=>{f();addEventListener("resize",f);try{const n=document.querySelector("nav");if(n&&window.ResizeObserver)new ResizeObserver(f).observe(n)}catch(e){}};
   if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init);else init()})();
-const STK_NAV=[["오늘","a-today"],["포트폴리오","a-pf"],["종목","a-head"],["차트","a-chart"],["메모","a-notes"],["지표","a-tech"],["변동성","a-vol"],["추세","a-trend"],["매크로","a-macro"],["이벤트","a-event"],["적립식","dca-box"],["구간매수","bp-box"],["구간매도","sl-box"],["시나리오","a-scn"],["비교","a-cmp"],["수주잔고","a-bl"],["재무","a-fin"],["내부자","a-ins"],["기관","a-inst"],["수익","a-earn"],["목표주가","a-analyst"],["리스크","a-risk"],["뉴스","a-news"],["공시","a-sec"],["계약","a-con"]];
-const STK_H2=[["오늘 바뀐 것","a-today"],["내 포트폴리오","a-pf"],["가격 차트","a-chart"],["내 메모","a-notes"],["기술·상대","a-tech"],["변동성·낙폭","a-vol"],["추세","a-trend"],["매크로 민감도","a-macro"],["이벤트 스터디","a-event"],["시나리오 계산기","a-scn"],["종목 비교","a-cmp"],["수주잔고 추이","a-bl"],["현금·희석","a-fin"],["내부자 거래","a-ins"],["주요 기관 보유자","a-inst"],["수익","a-earn"],["애널리스트 목표주가","a-analyst"],["리스크","a-risk"],["뉴스","a-news"],["SEC 공시","a-sec"],["계약","a-con"]];
+const STK_NAV=[["오늘","a-today"],["포트폴리오","a-pf"],["종목","a-head"],["차트","a-chart"],["메모","a-notes"],["신호이력","a-sig"],["지표","a-tech"],["변동성","a-vol"],["추세","a-trend"],["매크로","a-macro"],["이벤트","a-event"],["적립식","dca-box"],["구간매수","bp-box"],["구간매도","sl-box"],["시나리오","a-scn"],["비교","a-cmp"],["수주잔고","a-bl"],["재무","a-fin"],["내부자","a-ins"],["기관","a-inst"],["수익","a-earn"],["목표주가","a-analyst"],["리스크","a-risk"],["뉴스","a-news"],["공시","a-sec"],["계약","a-con"]];
+const STK_H2=[["오늘 바뀐 것","a-today"],["내 포트폴리오","a-pf"],["가격 차트","a-chart"],["내 메모","a-notes"],["신호판 이력","a-sig"],["기술·상대","a-tech"],["변동성·낙폭","a-vol"],["추세","a-trend"],["매크로 민감도","a-macro"],["이벤트 스터디","a-event"],["시나리오 계산기","a-scn"],["종목 비교","a-cmp"],["수주잔고 추이","a-bl"],["현금·희석","a-fin"],["내부자 거래","a-ins"],["주요 기관 보유자","a-inst"],["수익","a-earn"],["애널리스트 목표주가","a-analyst"],["리스크","a-risk"],["뉴스","a-news"],["SEC 공시","a-sec"],["계약","a-con"]];
 function stkAnchors(el){
   el.querySelectorAll("section.card").forEach(sec=>{if(sec.id)return;const h=sec.querySelector("h2,summary");if(!h)return;
     const t=((h.firstChild&&h.firstChild.textContent)||h.textContent).trim(),m=STK_H2.find(x=>t===x[0]||t.startsWith(x[0]+" "));if(m&&!el.querySelector("#"+m[1]))sec.id=m[1]});
@@ -1156,6 +1207,16 @@ function rwHtml(S,cur){
     <div id="rw-out" style="margin-top:8px">${rwOut(S,cur)}</div>
     <div class="sub" style="margin:8px 0 0">추가 유입 현금에는 계약금처럼 앞으로 들어올 돈을 직접 넣습니다(예: 입금 확인된 금액). 입금 시점이 분기 공시에 나오기 전이면 비워 두세요. 최소 유지 현금은 이 밑으로 내려가기 전에 증자할 것으로 보는 선입니다. 소진 증가율은 투자 확대로 소진이 분기마다 늘어난다고 볼 때 넣습니다. 분기 재무제표 기준 현금에서 출발한 단순 추정이라, 마지막 분기 이후의 증자나 입금은 반영되지 않습니다.</div></div>`}
 // 현금·희석 카드
+function shChart(H,mut,ac,dn){
+  const P=H.filter(x=>x.sh>0);if(P.length<3)return"";
+  const W=900,Ht=200,L=62,R=14,T=20,B=28,mn=Math.min(...P.map(x=>x.sh)),mx=Math.max(...P.map(x=>x.sh)),lo=mn*0.92,hi=mx*1.04,
+    X=i=>L+(W-L-R)*(P.length===1?.5:i/(P.length-1)),Y=v=>T+(1-(v-lo)/(hi-lo))*(Ht-T-B),bd=C("--bd");
+  const g=[0,.5,1].map(t=>{const v=lo+(hi-lo)*t;return `<line x1="${L}" x2="${W-R}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" stroke="${bd}"/><text x="${L-6}" y="${(Y(v)+4).toFixed(1)}" text-anchor="end" font-size="11" fill="${mut}">${fmN(v/1e6,0)}M</text>`}).join("");
+  const line=P.map((x,i)=>X(i).toFixed(1)+","+Y(x.sh).toFixed(1)).join(" ");
+  const pts=P.map((x,i)=>{const gr=i>0?(x.sh/P[i-1].sh-1)*100:null,cx=X(i),cy=Y(x.sh);
+    return `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="3.6" fill="${ac}"><title>${sd(x.q)} 발행주식수 ${fmN(x.sh,0)}${gr!=null?` (전분기 대비 ${gr>=0?"+":""}${gr.toFixed(1)}%)`:""}</title></circle><text x="${cx.toFixed(1)}" y="${(cy-9).toFixed(1)}" text-anchor="middle" font-size="10.5" fill="${gr!=null&&gr>5?dn:mut}" font-weight="${gr!=null&&gr>5?700:400}">${gr==null?fmN(x.sh/1e6,1)+"M":(gr>=0?"+":"")+gr.toFixed(1)+"%"}</text><text x="${cx.toFixed(1)}" y="${Ht-8}" text-anchor="middle" font-size="11" fill="${mut}">${x.q.slice(2,7)}</text>`}).join("");
+  const yoy=P.length>=5?(P[P.length-1].sh/P[P.length-5].sh-1)*100:null,tot=(P[P.length-1].sh/P[0].sh-1)*100;
+  return `<div class="sub" style="margin:14px 0 2px"><b style="color:var(--tx)">발행주식수 추이</b> · 점 위 숫자는 전분기 대비 증가율 · 전체 ${P.length}분기 ${tot>=0?"+":""}${tot.toFixed(1)}%${yoy!=null?` · 최근 1년 ${yoy>=0?"+":""}${yoy.toFixed(1)}%`:""}</div><svg viewBox="0 0 ${W} ${Ht}" style="width:100%;height:auto;display:block">${g}<polyline points="${line}" fill="none" stroke="${ac}" stroke-width="2"/>${pts}</svg>`}
 function finCard(S,tile,cur){
   const F=S.fin||{},H=(F.hist||[]).slice(),FL=S.filings;
   if(!Object.keys(F).length)return `<section class="card c12"><h2>현금·희석 <span class="sub" style="margin:0">현금 여력 · 부채 · 발행주식수</span></h2><div class="sub" style="margin-top:8px">재무제표 데이터가 없습니다. (상장 직후라 야후에 분기 재무제표가 아직 없을 수 있습니다)</div></section>`;
@@ -1169,7 +1230,7 @@ function finCard(S,tile,cur){
     tbl=`<div class="sub" style="margin:14px 0 2px">분기별 이력 (최근 ${H.length}분기)</div><div class="scroll"><table><tr><th>분기말</th><th>현금·단기투자</th><th>총부채</th><th>순현금</th><th>분기 잉여현금흐름</th><th>발행주식수</th><th>전분기 대비</th></tr>${rows.map(r=>`<tr><td>${sd(r.q)}</td><td>${mny(r.cash,cur)}</td><td>${mny(r.debt,cur)}</td><td class="${r.nc==null?'':r.nc>=0?'up':'dn'}">${mny(r.nc,cur)}</td><td class="${r.fcf==null?'':r.fcf>=0?'up':'dn'}">${mny(r.fcf,cur)}</td><td>${r.sh==null?"-":fmN(r.sh,0)}</td><td>${r.g==null?"-":`<span class="${r.g>1?'dn':''}">${r.g>=0?"+":""}${r.g.toFixed(1)}%</span>`}</td></tr>`).join("")}</table></div>`}
   const off=((FL&&FL.ev)||[]).filter(e=>e.k==="발행").slice(-5).reverse();
   const ol=off.length?`<div class="sub" style="margin:12px 0 2px">최근 증권 발행 공시 (증자·자금 조달 신호)</div><div class="lst">${off.map(e=>`<div><span class="tg r" style="margin:0 6px 0 0">발행</span><b>${sd(e.d)}</b> ${/^https?:\/\//.test(e.u||"")?`<a href="${esc(e.u)}" target="_blank" rel="noopener noreferrer">${esc(e.ti)} ↗</a>`:esc(e.ti)}</div>`).join("")}</div>`:"";
-  return `<section class="card c12"><h2>현금·희석 <span class="sub" style="margin:0">현금 런웨이 · 부채 · 발행주식수 추이</span></h2>${tiles}${rwHtml(S,cur)}${tbl}${ol}
+  return `<section class="card c12"><h2>현금·희석 <span class="sub" style="margin:0">현금 런웨이 · 부채 · 발행주식수 추이</span></h2>${tiles}${shChart(H,C("--mut"),C("--ac"),C("--dn"))}${rwHtml(S,cur)}${tbl}${ol}
     <div class="sub" style="margin:8px 0 0">런웨이 = 현금·단기투자 ÷ 분기 평균 잉여현금흐름 소진액으로 계산한 단순 추정입니다. 투자 지출 계획, 신규 조달, 정부 지급 시점에 따라 크게 달라집니다. 주식 수가 빠르게 늘면 증자·주식 보상으로 기존 주주 지분이 희석된다는 뜻입니다. 야후 분기 재무제표 기준이라 최신 증자·전환사채 변동은 한 분기 늦게 반영됩니다.</div></section>`;
 }
 // 종목 비교표
@@ -1289,8 +1350,10 @@ function blCard(S,up,dn,ac,mut){
     if(c.r!=null)o+=`<rect x="${(cx-bw/2).toFixed(1)}" y="${Y(c.r).toFixed(1)}" width="${bw.toFixed(1)}" height="${(H-B-Y(c.r)).toFixed(1)}" fill="${ac}" opacity=".78" rx="2"><title>${k} 회계상 수주잔고(RPO) ${mny(c.r,"USD")}</title></rect><text x="${cx.toFixed(1)}" y="${(Y(c.r)-4).toFixed(1)}" text-anchor="middle" font-size="10.5" fill="${mut}">${mny(c.r,"USD")}</text>`;
     if(c.b!=null){const y=Y(c.b),x=cx+(c.r!=null?bw/2+9:0);o+=`<path d="M${x.toFixed(1)},${(y-7).toFixed(1)}l7,7l-7,7l-7,-7z" fill="${OR}"><title>${esc(c.bd)} 회사 발표 백로그 ${mny(c.b,"USD")}</title></path><text x="${(x+10).toFixed(1)}" y="${(y+4).toFixed(1)}" font-size="10.5" fill="${OR}" font-weight="700">${mny(c.b,"USD")}</text>`}
     return o}).join("");
+  const MC=(S.info||{}).mcap,BV=S.bl&&S.bl.v!=null?S.bl.v:(RH.length?RH[RH.length-1].v:null),usdB=!(S.info||{}).cur||(S.info||{}).cur==="USD";
+  const mbT=(MC>0&&BV>0&&usdB)?`<div class="stats" style="margin-top:8px"><div class="tile"><div class="k">시가총액 ÷ 수주잔고</div><div class="v">${(MC/BV).toFixed(1)}배</div><div class="sub" style="margin:2px 0 0;font-weight:400">시총 ${mny(MC,"USD")} / 잔고 ${mny(BV,"USD")}</div></div></div><div class="sub" style="margin:4px 0 0">낮을수록 이미 확보한 주문 대비 시총이 작다는 뜻입니다. 수주잔고가 실제 매출로 이어진다는 보장은 없습니다.</div>`:"";
   const lg=`<div class="sub" style="margin:6px 0 0;display:flex;gap:16px;flex-wrap:wrap"><span><i style="display:inline-block;width:12px;height:10px;background:${ac};opacity:.78;margin-right:5px"></i>회계상 수주잔고 (RPO · 분기 공시)</span><span><i style="display:inline-block;width:9px;height:9px;background:${OR};transform:rotate(45deg);margin:0 6px 0 2px"></i>회사 발표 백로그 (실적 발표문)</span></div>`;
-  return `<section class="card c12"><h2>수주잔고 추이 <span class="sub" style="margin:0">${esc(S.sym)} · 분기별 · 막대에 마우스를 올리면 기준일이 보입니다</span></h2>${lg}<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block;margin-top:8px">${grid}${bars}</svg>
+  return `<section class="card c12"><h2>수주잔고 추이 <span class="sub" style="margin:0">${esc(S.sym)} · 분기별 · 막대에 마우스를 올리면 기준일이 보입니다</span></h2>${mbT}${lg}<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block;margin-top:8px">${grid}${bars}</svg>
     <div class="sub" style="margin:6px 0 0">RPO는 SEC 공시에 있는 과거 분기 값을 그대로 가져옵니다. 회사 발표 백로그는 실적 발표문에서 읽은 값을 갱신 때마다 저장해 쌓기 때문에 처음에는 1~2개뿐이고 분기가 지날수록 늘어납니다. ◆는 발표일 직전 분기 말에 맞춰 그렸고, 두 값은 정의가 달라 높이가 다른 것이 정상입니다.</div></section>`}
 /* ===== 구간 매수 규칙 (이 브라우저에만 저장: localStorage "bp_v1") ===== */
 let BPS=null,BPMSG="";
@@ -1799,7 +1862,7 @@ function renderStock0(){
   const w=(STK.meta&&STK.meta.warnings||[]).filter(x=>String(x).startsWith(curSym+":")||String(x).startsWith(curSym+" "));
   const techCard=techRel(S,tile,up,dn,ac,mut),msC=msCard(S,order,up,dn,ac,mut),cmpCard=compCard(order),finC=finCard(S,tile,cur),evC=evCard(S),scC=scCard(S),hiC=hiCard(S,cur,up,dn,ac,mut),volC=volCard(S,tile,up,dn,ac,mut),blC=blCard(S,up,dn,ac,mut);
   let top="";try{top=chgCard(order)+pfCard(order)}catch(e){top=""}
-  el.innerHTML=stkNav(curSym)+top+tabs+head+chart+ntCard(curSym,S)+techCard+volC+hiC+msC+evC+`<section class="card c12" id="dca-box">${dcaHtml(S,cur)}</section><section class="card c12" id="bp-box">${bpSafe(S,cur)}</section><section class="card c12" id="sl-box">${slSafe(S,cur)}</section>`+scC+cmpCard+blC+finC+insCard+instCard
+  el.innerHTML=stkNav(curSym)+top+tabs+head+chart+ntCard(curSym,S)+(()=>{try{return sigCard(curSym,S)}catch(e){return""}})()+techCard+volC+hiC+msC+evC+`<section class="card c12" id="dca-box">${dcaHtml(S,cur)}</section><section class="card c12" id="bp-box">${bpSafe(S,cur)}</section><section class="card c12" id="sl-box">${slSafe(S,cur)}</section>`+scC+cmpCard+blC+finC+insCard+instCard
     +`<section class="card c6"><h2>수익</h2><p class="sub">분기 매출·순이익·EPS</p>${earn}</section>`
     +`<div class="c6" style="display:flex;flex-direction:column;gap:14px;min-width:0"><section class="card"><h2>애널리스트 목표주가</h2><p class="sub">월가 평균 목표가와 현재가 비교</p>${an}</section>${riskCard}</div>`
     +newsCard+secCard+conCard
@@ -1845,8 +1908,9 @@ function movePill(anim){const b=document.querySelector(".seg button.on"),p=docum
 window.addEventListener("resize",()=>movePill(false));
 if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>movePill(false));
 // ===== 내 메모: notes.json (논지·타임라인·Q&A·매수/매도 트리거) =====
-let NOTES=null;
-async function loadNotes(){try{const r=await fetch("notes.json",{cache:"no-store"});NOTES=r.ok?(await r.json()||{}):{}}catch(e){NOTES={}}if(typeof NOTES!=="object")NOTES={}}
+let NOTES=null,SIGH={};
+async function loadSigs(){try{const r=await fetch("data/signals.json",{cache:"no-store"});SIGH=r.ok?(await r.json()||{}):{}}catch(e){SIGH={}}if(typeof SIGH!=="object"||!SIGH)SIGH={}}
+async function loadNotes(){try{await loadSigs();const r=await fetch("notes.json",{cache:"no-store"});NOTES=r.ok?(await r.json()||{}):{}}catch(e){NOTES={}}if(typeof NOTES!=="object")NOTES={}}
 const NT_KEY="nt_v1";
 function ntAll(){try{return JSON.parse(localStorage.getItem(NT_KEY))||{}}catch(e){return{}}}
 function ntToggle(sym,id,on){const A=ntAll();(A[sym]=A[sym]||{})[id]=!!on;try{localStorage.setItem(NT_KEY,JSON.stringify(A))}catch(e){}const y=scrollY;renderStock();scrollTo(0,y)}
@@ -1883,6 +1947,8 @@ function ntEval(sym,S,t){
     if(R.err){if(/흑자/.test(R.err))return{st:"met",lv:"ok",info:"현금흐름 흑자"};return{st:"na",info:R.err}}
     const q=R.hit==null?99:R.hit,ok=ntCmp(q,w.op||">=",Number(w.v)),bad=w.bad!=null&&q<Number(w.bad);
     return{st:ok?"met":"no",lv:bad?"bad":ok?"ok":"warn",info:`런웨이 ${R.hit==null?"10년 이상":q.toFixed(1)+"분기"}${bad?" · 위험":""}`}}
+  if(w.kind==="shares"){const F=S.fin||{};if(F.sh_chg==null)return{st:"na",info:"주식 수 데이터 없음"};
+    return{st:ntCmp(F.sh_chg,w.op||">=",Number(w.v))?"met":"no",info:`${F.sh_span||4}분기 전 대비 주식 수 ${F.sh_chg>=0?"+":""}${F.sh_chg.toFixed(1)}%`}}
   if(w.kind==="backlog"){const rh=S.rpo&&S.rpo.hist,bh=S.bl&&S.bl.hist,H=(rh&&rh.length>=2)?rh:(bh&&bh.length>=2)?bh:null;
     if(!H)return{st:"na",info:"비교할 이전 값 없음"};
     const a=+H[H.length-1].v,b=+H[H.length-2].v;if(!(b>0))return{st:"na",info:"비교할 이전 값 없음"};
@@ -1995,6 +2061,12 @@ function ntCard(sym,S){
     sig=`<div class="ntsig2">${vd}${G.map(x=>`<div class="ntg"><span class="ntgn">${esc(x.g.name||x.g.id)}</span><span class="ntgs ${x.cls}">${esc(x.name)}</span><span class="ntgc">${x.n} / ${x.tot}</span><span class="ntgl">${x.items.map(chip).join("")}</span></div>`).join("")}</div>`;
   }else sig=BUY.length>=2?`<div class="ntsig"><b>계속 모으기 신호 ${nb} / ${BUY.length} 충족</b>${BUY.map(chip).join("")}<span class="ntgo${go?" on":""}">${go?(more?"▲ 매수 시작 기준 도달 · 구간을 더 내려 매수":"▲ 매수 시작 기준 도달 (첫 구간)"):`${need}개 충족 시 매수 시작 · ${need-nb}개 더 필요`}</span></div>`:"";
 
+  let thS="";
+  {const TC=N.signal&&N.signal.thesis,TH=T.filter(o=>o.t.g==="th");
+    if(TC&&TH.length){const n=TH.filter(o=>o.on).length,L=[...(TC.levels||[{min:1,name:"주의"},{min:2,name:"재검토"}])].sort((a,b)=>a.min-b.min);let lv=0,name=TC.base||"정상";L.forEach((x,k)=>{if(n>=x.min){lv=k+1;name=x.name}});
+      const k=lv===0?"g":lv>=L.length?"r":"y",tc=o=>{const man=o.r.st==="manual",tt=esc(o.t.cond)+(o.r.info?" · "+esc(o.r.info):"")+(man?" · 눌러서 확인/해제":"");
+        return `<span class="ntsc${o.on?" on":""}" title="${tt}"${man?` style="cursor:pointer" onclick="ntToggle('${qs}','${esc(o.id)}',${!o.on})"`:""}>${o.on?"●":"○"} ${esc(o.t.s||String(o.t.cond).slice(0,14))}${man?'<i style="font-style:normal;opacity:.7"> (수동)</i>':""}</span>`};
+      thS=`<div class="ntsig2 th"><div class="ntvd ${k}"><b>${esc(TC.name||"논지 점검")} · ${esc(name)}</b><span>${n===0?"논지를 흔드는 조건이 아직 발생하지 않았습니다":`${TH.length}개 중 ${n}개 발생`+(lv>=L.length?" · 투자 논지를 다시 점검할 때입니다":"")}</span></div><div class="ntg"><span class="ntgl">${TH.map(tc).join("")}</span></div></div>`}}
   const Tf=T.filter(F).sort(byStar),met=T.filter(o=>o.on).length;
   const trig=Tf.length?`<div><h3 class="nth">재검토 조건 ${met?`<span class="tg" style="background:#2e9e6b;color:#fff">충족 ${met}</span>`:""}</h3><div class="ntcol2">${Tf.map(o=>{const{t,r}=o,ty=TY[t.type]||TY.watch;
     const stat=r.st==="manual"?`<label style="cursor:pointer;white-space:nowrap"><input type="checkbox" ${o.on?"checked":""} onchange="ntToggle('${esc(sym)}','${esc(o.id)}',this.checked)"> 확인</label>`:`<span class="tg" style="background:${r.st==="met"?"#2e9e6b":"transparent"};color:${r.st==="met"?"#fff":"var(--mut)"};border:1px solid ${r.st==="met"?"#2e9e6b":"var(--bd)"}">${r.st==="met"?"충족":r.st==="no"?"미충족":"판정불가"}</span> <span class="sub" style="margin:0">${esc(r.info||"")}</span>`;
@@ -2025,7 +2097,7 @@ function ntCard(sym,S){
   let kq=0;QAs.forEach(o=>{o.ex=!o.star&&(++kq>12)});   // ★ + 최근 12개만 기본 표시
   const qa=QAs.length?`<div class="ntqa"><div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:4px"><h3 class="nth" style="margin:0">Q&amp;A <span class="sub" style="margin:0">${QAs.length}개</span></h3><input id="nt-q" type="search" placeholder="Q&A 검색 (질문·답변)" value="${esc(NT_Q)}" oninput="ntSearch(this.value)" style="flex:1;min-width:180px;max-width:360px;font:inherit;padding:5px 10px;border:1px solid var(--bd);border-radius:8px;background:transparent;color:var(--tx)"><span id="nt-qc" class="sub" style="margin:0"></span></div><div class="ntqw">${QAs.map(o=>{const x=o.x,i=NT_QS.length;NT_QS.push({x,cat:o.cat,star:o.star,col:ntCol(o.cat),g:"q"});const t=String(x.q||""),sh=t;return `<button class="ntqc" data-i="${i}" data-g="q" data-x="${o.ex?1:0}" data-s="${esc((t+" "+String(x.a||"")).toLowerCase())}" title="${esc(t)}" onclick="ntOpen(${i})">${showCat?`<b style="color:${ntCol(o.cat)};font-size:11.5px;flex:none">${esc(o.cat)}</b>`:""}${o.star?'<span style="color:#d99a00;overflow:visible">★</span>':""}<span>${esc(sh)}</span></button>`}).join("")}</div>${QAs.some(o=>o.ex)?`<button id="nt-more" onclick="ntMore()" style="margin-top:8px;padding:5px 14px;border:1px solid var(--bd);border-radius:6px;background:transparent;color:var(--tx);font:inherit;cursor:pointer"></button>`:""}</div>`:"";
   return `<section class="card c12" id="a-notes"><h2>내 메모 <span class="sub" style="margin:0">${esc(sym)}</span>${age}<a class="ghl" href="notes-tool.html" target="_blank" rel="noopener" style="float:right;font-weight:400;font-size:12px" title="메모 입력 도구 열기">✎ 편집 도구 ↗</a></h2>
-  ${N.thesis?`<div class="ntth">${esc(N.thesis)}</div>`:""}${sig}${now}${chips}
+  ${N.thesis?`<div class="ntth">${esc(N.thesis)}</div>`:""}${sig}${thS}${now}${chips}
   <div class="ntstack">${trig}${tl}</div>${qa}${(trig||tl||qa)?"":'<div class="sub" style="margin-top:8px">이 주제의 메모가 없습니다.</div>'}</section>`}
 // ===== 기록(사진·메모) 갤러리: gallery.json 에 {date, memo, img} 를 적으면 표시 =====
 let GIXOFF={};function gixT(n,on){GIXOFF[n]=!on;renderGallery()}let GMODE="mood",GPREV=null;
