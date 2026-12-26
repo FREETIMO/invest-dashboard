@@ -162,6 +162,19 @@ main#v-stock{align-items:start}
 .ntqc:hover{border-color:var(--ac)}.ntqc i{width:8px;height:8px;border-radius:2px;flex:none}.ntqc span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #ntm{position:fixed;inset:0;z-index:100;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.58);padding:16px}
 #ntm.on{display:flex}
+#hlpm{position:fixed;inset:0;z-index:101;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.58);padding:16px}
+#hlpm.on{display:flex}
+#hlpm .box{background:var(--card);color:var(--tx);border:1px solid var(--bd);border-radius:14px;width:min(760px,100%);max-height:84vh;display:flex;flex-direction:column;box-shadow:0 12px 40px rgba(0,0,0,.4)}
+#hlpm .hd{display:flex;align-items:center;gap:8px;padding:12px 16px;border-bottom:1px solid var(--bd);font-size:12px;color:var(--mut)}
+#hlpm .bd{padding:14px 18px 18px;overflow:auto;line-height:1.75;font-size:14.5px}
+#hlpm .bd h4{margin:0 0 10px;font-size:16.5px;line-height:1.5}
+#hlpm .bd h5{margin:16px 0 6px;font-size:14.5px}
+#hlpm .bd table{width:100%;border-collapse:collapse;font-size:13.5px;margin:4px 0}
+#hlpm .bd th,#hlpm .bd td{border-bottom:1px solid var(--bd);padding:6px 8px;text-align:left;vertical-align:top}
+#hlpm .bd ul{margin:4px 0;padding-left:20px}
+#hlpm .bt{border:1px solid var(--bd);background:transparent;color:var(--tx);border-radius:8px;padding:3px 10px;font:inherit;cursor:pointer}
+.hlpb{cursor:pointer;text-decoration:underline dotted}
+@media(max-width:560px){#hlpm{align-items:flex-end;padding:0}#hlpm .box{border-radius:16px 16px 0 0;max-height:88vh;width:100%}}
 #ntm .box{background:var(--card);color:var(--tx);border:1px solid var(--bd);border-radius:14px;width:min(760px,100%);max-height:84vh;display:flex;flex-direction:column;box-shadow:0 12px 40px rgba(0,0,0,.4)}
 #ntm .hd{display:flex;align-items:center;gap:8px;padding:12px 16px;border-bottom:1px solid var(--bd);font-size:12px;color:var(--mut)}
 #ntm .bd{padding:14px 18px 18px;overflow:auto;line-height:1.75;font-size:14.5px}
@@ -642,7 +655,7 @@ function stkChart(d,v,evs,ma,hl,rs,ex){
   let vlS="";if(ex&&ex.vl){const H3=64,P3=6,B3=14,vm=Math.max(...ex.vl.filter(a=>a>0),1),bw=Math.max(1,Math.min(8,(W-PL-PR)/n*.75)),Y3=a=>P3+(1-a/vm)*(H3-P3-B3);
     const bars=ex.vl.map((a,i)=>a>0?`<rect x="${(xs[i]-bw/2).toFixed(1)}" y="${Y3(a).toFixed(1)}" width="${bw.toFixed(1)}" height="${(H3-B3-Y3(a)).toFixed(1)}" fill="${(i>0?v[i]>=v[i-1]:true)?up:dn}" opacity="${ex.va&&ex.va[i]&&a>=ex.va[i]*3?.95:.45}"/>`:"").join("");
     const al=ex.va?ex.va.map((a,i)=>a?xs[i].toFixed(1)+","+Y3(a).toFixed(1):null).filter(Boolean).join(" "):"";
-    vlS=`<svg viewBox="0 0 ${W} ${H3}" style="touch-action:pan-y;cursor:crosshair;margin-top:2px" onpointermove="stkHover(event)" onpointerleave="stkLeave()">${bars}${al?`<polyline fill="none" stroke="${mut}" stroke-width="1.2" points="${al}"/>`:""}<text x="${PL+2}" y="11" font-size="11" fill="${mut}">거래량 <tspan fill="var(--tx)" font-weight="700">${fmV(ex.vl[n-1])}</tspan> · 선은 20일 평균 · 진한 막대는 평균의 3배 이상</text><text x="${W-PR+5}" y="${P3+8}" font-size="11" fill="${mut}">${fmV(vm)}</text><line id="sc-x3" pointer-events="none" y1="0" y2="${H3-B3}" stroke="${mut}" stroke-dasharray="3" visibility="hidden"/></svg>`}
+    vlS=`<svg viewBox="0 0 ${W} ${H3}" style="touch-action:pan-y;cursor:crosshair;margin-top:2px" onpointermove="stkHover(event)" onpointerleave="stkLeave()">${bars}${al?`<polyline fill="none" stroke="${mut}" stroke-width="1.2" points="${al}"/>`:""}<text x="${PL+2}" y="11" font-size="11" fill="${mut}"><tspan class="hlpb" style="cursor:pointer" onclick="helpOpen('vol')">거래량 ⓘ</tspan> <tspan fill="var(--tx)" font-weight="700">${fmV(ex.vl[n-1])}</tspan> · 선은 20일 평균 · 진한 막대는 평균의 3배 이상</text><text x="${W-PR+5}" y="${P3+8}" font-size="11" fill="${mut}">${fmV(vm)}</text><line id="sc-x3" pointer-events="none" y1="0" y2="${H3-B3}" stroke="${mut}" stroke-dasharray="3" visibility="hidden"/></svg>`}
   let rsS="";if(rs){const H2=92,P2=10,B2=16,Y2=a=>P2+(100-a)/100*(H2-P2-B2),vis=rs.map(a=>a==null?null:a);let bands="",q="";
     for(let i=0;i<n;){const a=vis[i];const k=a==null?0:a>=70?1:a<=30?-1:0;if(k===0){i++;continue}let j=i;while(j+1<n&&vis[j+1]!=null&&(k===1?vis[j+1]>=70:vis[j+1]<=30))j++;
       const x0=i===0?xs[0]:(xs[i-1]+xs[i])/2,x1=j===n-1?xs[n-1]:(xs[j]+xs[j+1])/2,y0=k===1?Y2(100):Y2(30),y1=k===1?Y2(70):Y2(0);bands+=`<rect x="${x0.toFixed(1)}" y="${y0.toFixed(1)}" width="${Math.max(2,x1-x0).toFixed(1)}" height="${(y1-y0).toFixed(1)}" fill="${k===1?up:dn}" opacity=".16"/>`;i=j+1}
@@ -653,7 +666,7 @@ function stkChart(d,v,evs,ma,hl,rs,ex){
       ${pl?`<polyline fill="none" stroke="#7c5cd6" stroke-width="1.4" points="${pl}"/>`:""}
       <text x="${PL+2}" y="11" font-size="11" fill="${mut}">RSI(14)${last!=null?` <tspan font-weight="700" fill="${last>=70?up:last<=30?dn:"var(--tx)"}">${last.toFixed(0)}</tspan>`:""}</text>
       <line id="sc-x2" pointer-events="none" y1="0" y2="${H2-B2}" stroke="${mut}" stroke-dasharray="3" visibility="hidden"/></svg>`}
-  const maLg=`<span class="tabs" style="margin:0 12px 0 0;display:inline-flex"><button class="${ma?'on':''}" style="padding:1px 9px;font-size:11px" onclick="toggleMA()">이동평균선 ${ma?"끄기":"켜기"}</button><button class="${rs?'on':''}" style="padding:1px 9px;font-size:11px" onclick="toggleRSI()">RSI ${rs?"끄기":"켜기"}</button><button class="${volOn?'on':''}" style="padding:1px 9px;font-size:11px" onclick="toggleVOL()">거래량 ${volOn?"끄기":"켜기"}</button><button class="${bbOn?'on':''}" style="padding:1px 9px;font-size:11px" onclick="toggleBB()">볼린저밴드 ${bbOn?"끄기":"켜기"}</button></span>${ma?`<span style="margin-right:12px"><i style="width:14px;height:2px;background:#14b8a6;display:inline-block;vertical-align:middle"></i> 50일선</span><span style="margin-right:12px"><i style="width:14px;height:2px;background:#ec4899;display:inline-block;vertical-align:middle"></i> 200일선</span><span style="margin-right:12px"><i style="width:8px;height:8px;border-radius:50%;border:2px solid ${up};display:inline-block;vertical-align:middle"></i> 골든크로스 ${XR.filter(c=>c.g).length} · <i style="width:8px;height:8px;border-radius:50%;border:2px solid ${dn};display:inline-block;vertical-align:middle"></i> 데드크로스 ${XR.filter(c=>!c.g).length}</span>`:""}`;
+  const maLg=`<span class="tabs" style="margin:0 12px 0 0;display:inline-flex"><button class="${ma?'on':''}" style="padding:1px 9px;font-size:11px" onclick="toggleMA()">이동평균선 ${ma?"끄기":"켜기"}</button><button class="${rs?'on':''}" style="padding:1px 9px;font-size:11px" onclick="toggleRSI()">RSI ${rs?"끄기":"켜기"}</button><button class="${volOn?'on':''}" style="padding:1px 9px;font-size:11px" onclick="toggleVOL()">거래량 ${volOn?"끄기":"켜기"}</button><button style="padding:1px 9px;font-size:11px" onclick="helpOpen('vol')" title="거래량을 어떻게 해석하나">거래량 해석 ⓘ</button><button class="${bbOn?'on':''}" style="padding:1px 9px;font-size:11px" onclick="toggleBB()">볼린저밴드 ${bbOn?"끄기":"켜기"}</button></span>${ma?`<span style="margin-right:12px"><i style="width:14px;height:2px;background:#14b8a6;display:inline-block;vertical-align:middle"></i> 50일선</span><span style="margin-right:12px"><i style="width:14px;height:2px;background:#ec4899;display:inline-block;vertical-align:middle"></i> 200일선</span><span style="margin-right:12px"><i style="width:8px;height:8px;border-radius:50%;border:2px solid ${up};display:inline-block;vertical-align:middle"></i> 골든크로스 ${XR.filter(c=>c.g).length} · <i style="width:8px;height:8px;border-radius:50%;border:2px solid ${dn};display:inline-block;vertical-align:middle"></i> 데드크로스 ${XR.filter(c=>!c.g).length}</span>`:""}`;
   return `<div id="sc-rd">${STKV.rd}</div>
   <svg viewBox="0 0 ${W} ${H}" style="touch-action:pan-y;cursor:crosshair" onpointermove="stkHover(event)" onpointerleave="stkLeave()">${g}
     <path d="M${xs[0].toFixed(1)},${H-PB} L${pts.replace(/ /g," L")} L${xs[n-1].toFixed(1)},${H-PB} Z" fill="${ac}" opacity=".12"/>
@@ -712,6 +725,24 @@ const RV=[];
 })();
 function sma(v,k){const o=new Array(v.length).fill(null);let s=0;for(let i=0;i<v.length;i++){s+=v[i];if(i>=k)s-=v[i-k];if(i>=k-1)o[i]=s/k}return o}
 function rsi14(v){if(v.length<16)return null;let g=0,l=0;for(let i=1;i<=14;i++){const d=v[i]-v[i-1];if(d>=0)g+=d;else l-=d}g/=14;l/=14;for(let i=15;i<v.length;i++){const d=v[i]-v[i-1];g=(g*13+Math.max(d,0))/14;l=(l*13+Math.max(-d,0))/14}return l===0?100:100-100/(1+g/l)}
+/*HELPJS*/const HELP={vol:{cat:"거래량 읽는 법",col:"#0ea5e9",t:"거래량은 가격 움직임이 얼마나 믿을 만한지 알려주는 지표입니다",
+ b:`<div class="p">가격만으로는 안 보이는 "얼마나 많은 사람이 참여했나"를 보여줍니다. 아래는 일반적으로 알려진 해석이며 확정적인 신호는 아닙니다.</div>
+ <h5>기본 원칙</h5><ul><li>가격이 크게 움직였는데 거래량도 크면 의미 있는 움직임으로 봅니다.</li><li>가격이 움직였는데 거래량이 작으면 소수의 거래로 생긴 움직임일 수 있어 신뢰도가 낮습니다.</li></ul>
+ <h5>상황별 해석</h5><table><tr><th>상황</th><th>해석</th></tr>
+ <tr><td>상승 + 거래량 증가</td><td>매수세가 실제로 붙은 상승입니다. 추세가 이어질 가능성이 상대적으로 높습니다.</td></tr>
+ <tr><td>상승 + 거래량 감소</td><td>힘이 빠지는 상승일 수 있습니다. 고점 부근에서 자주 보입니다.</td></tr>
+ <tr><td>하락 + 거래량 증가</td><td>실제 매도 압력입니다. 악재나 대량 매도일 수 있어 하락이 이어질 수 있습니다.</td></tr>
+ <tr><td>하락 + 거래량 감소</td><td>매도세가 약해지는 중일 수 있습니다. 바닥 신호로 보기도 하지만 확정은 아닙니다.</td></tr>
+ <tr><td>평균의 3배 이상 급증</td><td>뉴스, 실적, 증자, 대량 거래 같은 이벤트가 있었다는 신호입니다. 그날 무슨 일이 있었는지 확인해야 합니다.</td></tr></table>
+ <h5>특히 쓸모 있는 경우</h5><ul><li><b>돌파·이탈 확인</b>: 이전 고점을 넘을 때 거래량이 크면 진짜 돌파, 작으면 가짜 돌파일 가능성이 높습니다.</li><li><b>급락 후 바닥 탐색</b>: 크게 빠지며 거래량이 폭증하는 "투매"가 나온 뒤 거래량이 줄어들면 매도세가 소진되는 신호로 보기도 합니다.</li><li><b>조용한 상태 파악</b>: 거래량이 평균보다 오래 작으면 관심이 식은 상태입니다. 이후 거래량이 갑자기 늘면 방향이 바뀌는 시점일 수 있습니다.</li></ul>
+ <h5>이 대시보드에서 읽는 법</h5><ul><li>막대의 진한 정도로 평균의 3배 이상인 날을 바로 찾을 수 있습니다. 같은 날 옆의 이벤트 점(실적, 계약, 증권 발행)이 있는지 같이 보세요.</li><li>거래량 선은 20일 평균입니다. 막대가 이 선 위에 오래 있으면 관심이 커지는 중입니다.</li><li>신호판의 "수급" 그룹에도 "거래량 평균의 150% 이하" 조건이 있습니다. 매도세가 가라앉았는지 보려는 용도입니다.</li></ul>
+ <h5>주의할 점</h5><ul><li>거래량만으로 방향을 예측할 수는 없습니다. 가격 위치(고점인지 저점인지)와 함께 봐야 합니다.</li><li>FLY 같은 소형주는 한 번의 뉴스나 증자로 거래량이 급증하는 경우가 많아서, 급증이 곧 추세 전환은 아닙니다.</li><li>실적 발표일이나 지수 정기 변경일 같은 날은 거래량이 크게 늘어도 방향성이 없을 수 있습니다.</li></ul>`}};
+function helpOpen(k){const o=HELP[k];if(!o)return;let m=document.getElementById("hlpm");
+  if(!m){m=document.createElement("div");m.id="hlpm";m.onclick=e=>{if(e.target===m)helpClose()};document.body.appendChild(m)}
+  m.innerHTML=`<div class="box" role="dialog" aria-modal="true"><div class="hd"><span style="color:${o.col};font-weight:700">${esc(o.cat)}</span><span style="flex:1"></span><button class="bt" onclick="helpClose()" title="닫기 (Esc)">✕ 닫기</button></div><div class="bd"><h4>${esc(o.t)}</h4>${o.b}</div></div>`;
+  m.classList.add("on");document.body.style.overflow="hidden";m.querySelector(".bd").scrollTop=0}
+function helpClose(){const m=document.getElementById("hlpm");if(m)m.classList.remove("on");if(!document.getElementById("ntm")||!document.getElementById("ntm").classList.contains("on"))document.body.style.overflow=""}
+document.addEventListener("keydown",e=>{if(e.key==="Escape"){const m=document.getElementById("hlpm");if(m&&m.classList.contains("on")){helpClose();e.stopPropagation()}}},true);
 const fmV=x=>x==null?"-":x>=1e9?(x/1e9).toFixed(2)+"B":x>=1e6?(x/1e6).toFixed(1)+"M":x>=1e3?(x/1e3).toFixed(0)+"K":String(Math.round(x));
 let volOn=true,bbOn=false;function toggleVOL(){volOn=!volOn;renderStock()}function toggleBB(){bbOn=!bbOn;renderStock()}
 function bbSeries(v,k=20,m=2){const u=new Array(v.length).fill(null),l=new Array(v.length).fill(null);for(let i=k-1;i<v.length;i++){let s=0;for(let j=i-k+1;j<=i;j++)s+=v[j];const mu=s/k;let q=0;for(let j=i-k+1;j<=i;j++)q+=(v[j]-mu)**2;const sd_=Math.sqrt(q/k);u[i]=mu+m*sd_;l[i]=mu-m*sd_}return{u,l}}
