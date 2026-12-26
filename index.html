@@ -2200,6 +2200,18 @@ function ntEval(sym,S,t){
     const r=(vs[vs.length-1]/vs[vs.length-1-n]-1)*100;return{st:ntCmp(r,w.op||">=",Number(w.v))?"met":"no",info:`최근 ${n}거래일 수익률 ${r>=0?"+":""}${r.toFixed(1)}%`}}
   if(w.kind==="date"){const iso=ntIso(w.v);if(!iso)return{st:"na",info:"날짜 형식 오류"};const d=ntDays(iso);return{st:d<=0?"met":"no",info:d<=0?"기한 지남":`D-${d}`}}
   return{st:"manual"}}
+const NT_ST={};
+function navDotUpd(sym){const st=NT_ST[sym],a=document.querySelector('.stknav a[data-t="a-notes"]');if(!a||!st||sym!==curSym)return;
+  const VN={wait:"대기",watch:"관심 구간",hold:"매수 보류",gocau:"매수 시작 · 회사 상태 주의",go:"매수 시작"};
+  let col=null;const why=[];
+  if(st.thMax&&st.thLv>=st.thMax){col="#d9363e";why.push("논지 점검 · "+st.thName)}
+  if(st.sell){col="#d9363e";why.push("매도 검토 조건 충족 "+st.sell)}
+  if(st.v==="hold"){col=col||"#d4570f";why.push("종합 판정 · 매수 보류(회사 상태 위험)")}
+  if(!col&&(st.stop||(st.thLv>=1&&st.thMax))){col="#f29a1f";if(st.thLv>=1)why.push("논지 점검 · "+st.thName);if(st.stop)why.push("멈춤 검토 조건 충족 "+st.stop)}
+  if(st.v&&st.v!=="wait"&&st.v!=="hold")why.push("종합 판정 · "+VN[st.v]);
+  if(!col)col={watch:"#e3c010",gocau:"#7cc47a",go:"#2e9e6b"}[st.v]||null;
+  const old=a.querySelector("span");if(old)old.remove();
+  if(col)a.insertAdjacentHTML("beforeend",`<span title="${esc(why.join(" / "))}" style="display:inline-block;width:7px;height:7px;border-radius:50%;background:${col};margin-left:5px;vertical-align:middle"></span>`)}
 function ntMetSplit(sym){const o={risk:0,buy:0,watch:0},N=NOTES&&NOTES[sym],S=STK&&STK.stocks[sym];if(!N||!S||!Array.isArray(N.triggers))return o;const C=(ntAll()[sym])||{};
   N.triggers.forEach(t=>{const r=ntEval(sym,S,t);if(r.st==="manual"?!!C[ntId(t)]:r.st==="met"){if(t.type==="stop"||t.type==="sell")o.risk++;else if(t.type==="buy")o.buy++;else o.watch++}});return o}
 function ntMet(sym){const N=NOTES&&NOTES[sym],S=STK&&STK.stocks[sym];if(!N||!S||!Array.isArray(N.triggers))return 0;const C=(ntAll()[sym])||{};
@@ -2283,14 +2295,14 @@ function ntCard(sym,S){
   const SG=N.signal&&Array.isArray(N.signal.groups)&&N.signal.groups.length?N.signal.groups:null,qs=esc(sym);
   const chip=o=>{const bad=o.r.lv==="bad",man=o.r.st==="manual",tt=esc(o.t.cond)+(o.r.info?" · "+esc(o.r.info):"")+(man?" · 눌러서 확인/해제":"");
     return `<span class="ntsc${o.on?" on":""}${bad?" bad":""}" title="${tt}"${man?` style="cursor:pointer" onclick="ntToggle('${qs}','${esc(o.id)}',${!o.on})"`:""}>${bad?"✕":o.on?"✓":"○"} ${esc(o.t.s||String(o.t.cond).slice(0,14))}${man?'<i style="font-style:normal;opacity:.7"> (수동)</i>':""}${o.t.ref?'<i style="font-style:normal;opacity:.7"> (참고)</i>':""}</span>`};
-  let sig;
+  let sig,vcode=null,thLv=0,thMax=0,thName="";
   if(SG){
     const G=SG.map(g=>{const items=BUY.filter(o=>o.t.g===g.id),cnt=items.filter(o=>!o.t.ref),n=cnt.filter(o=>o.on).length;let lv=0,name,cls="";
       if(g.type==="veto"){const nm=g.names||{},bad=cnt.some(o=>o.r.lv==="bad"),all=cnt.length>0&&cnt.every(o=>o.on);lv=bad?-1:all?2:1;name=bad?nm.bad:all?nm.ok:nm.mid;cls=bad?"r":all?"g":"y"}
       else{const L=[...(g.levels||[])].sort((a,b)=>a.min-b.min);name=g.base||"-";L.forEach((x,k)=>{if(n>=x.min){lv=k+1;name=x.name}});cls=lv>0?"g":""}
       return{g,items,n,tot:cnt.length,lv,name,cls}});
     const P=G.find(x=>x.g.id==="px"),C=G.find(x=>x.g.id==="co"),FL=G.find(x=>x.g.id==="fl");let vd="";
-    if(P&&C&&FL){let k,t,d;
+    if(P&&C&&FL){let k,t,d;vcode=P.lv<1?"wait":C.lv<0?"hold":FL.lv>=1?(C.lv===2?"go":"gocau"):"watch";
       if(P.lv<1){k="w";t="대기";d="아직 충분히 싸지지 않았습니다"}
       else if(C.lv<0){k="r";t="매수 보류 · 함정 가능성";d="싸졌지만 회사 상태가 '위험'입니다"}
       else if(FL.lv>=1){k="g";t=C.lv===2?"매수 시작":"매수 시작 · 회사 상태 주의";d=(P.lv>=2?"공포 구간이라 구간을 더 내려 나눠 매수":"구간 매수 첫 구간부터 나눠 시작")+(C.lv===2?"":" · 회사 상태 확인 항목이 남아 있어 소액으로")}
@@ -2301,10 +2313,13 @@ function ntCard(sym,S){
 
   let thS="";
   {const TC=N.signal&&N.signal.thesis,TH=T.filter(o=>o.t.g==="th");
-    if(TC&&TH.length){const n=TH.filter(o=>o.on).length,L=[...(TC.levels||[{min:1,name:"주의"},{min:2,name:"재검토"}])].sort((a,b)=>a.min-b.min);let lv=0,name=TC.base||"정상";L.forEach((x,k)=>{if(n>=x.min){lv=k+1;name=x.name}});
+    if(TC&&TH.length){const n=TH.filter(o=>o.on).length,L=[...(TC.levels||[{min:1,name:"주의"},{min:2,name:"재검토"}])].sort((a,b)=>a.min-b.min);let lv=0,name=TC.base||"정상";L.forEach((x,k)=>{if(n>=x.min){lv=k+1;name=x.name}});thLv=lv;thMax=L.length;thName=name;
       const k=lv===0?"g":lv>=L.length?"r":"y",tc=o=>{const man=o.r.st==="manual",tt=esc(o.t.cond)+(o.r.info?" · "+esc(o.r.info):"")+(man?" · 눌러서 확인/해제":"");
         return `<span class="ntsc${o.on?" on":""}" title="${tt}"${man?` style="cursor:pointer" onclick="ntToggle('${qs}','${esc(o.id)}',${!o.on})"`:""}>${o.on?"●":"○"} ${esc(o.t.s||String(o.t.cond).slice(0,14))}${man?'<i style="font-style:normal;opacity:.7"> (수동)</i>':""}</span>`};
       thS=`<div class="ntsig2 th"><div class="ntvd ${k}"><b>${esc(TC.name||"논지 점검")} · ${esc(name)}</b><span>${n===0?"논지를 흔드는 조건이 아직 발생하지 않았습니다":`${TH.length}개 중 ${n}개 발생`+(lv>=L.length?" · 투자 논지를 다시 점검할 때입니다":"")}</span></div><div class="ntg"><span class="ntgl">${TH.map(tc).join("")}</span></div></div>`}}
+  {const rk=T.filter(o=>o.on&&o.t.g!=="th"&&(o.t.type==="stop"||o.t.type==="sell"));
+    NT_ST[sym]=SG?{v:vcode,thLv,thMax,thName,sell:rk.filter(o=>o.t.type==="sell").length,stop:rk.filter(o=>o.t.type==="stop").length}:null;
+    setTimeout(()=>{try{navDotUpd(sym)}catch(e){}},0)}
   const Tf=T.filter(F).sort(byStar),met=T.filter(o=>o.on).length;
   const trig=Tf.length?`<div><h3 class="nth">재검토 조건 ${met?`<span class="tg" style="background:#2e9e6b;color:#fff">충족 ${met}</span>`:""}</h3><div class="ntcol2">${Tf.map(o=>{const{t,r}=o,ty=TY[t.type]||TY.watch;
     const stat=r.st==="manual"?`<label style="cursor:pointer;white-space:nowrap"><input type="checkbox" ${o.on?"checked":""} onchange="ntToggle('${esc(sym)}','${esc(o.id)}',this.checked)"> 확인</label>`:`<span class="tg" style="background:${r.st==="met"?"#2e9e6b":"transparent"};color:${r.st==="met"?"#fff":"var(--mut)"};border:1px solid ${r.st==="met"?"#2e9e6b":"var(--bd)"}">${r.st==="met"?"충족":r.st==="no"?"미충족":"판정불가"}</span> <span class="sub" style="margin:0">${esc(r.info||"")}</span>`;
