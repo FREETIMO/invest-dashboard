@@ -1216,7 +1216,22 @@ function shCmp(S){
   const row=r=>{const w=Math.max(1,Math.abs(r.c)/mx*100),cur=r.k===S.sym,col=r.c>25?"#d9363e":r.c>10?"#d99a00":"var(--ac)";
     return `<tr style="${cur?"font-weight:700":""};cursor:pointer" onclick="pickStock('${esc(r.k)}')"><td>${esc(r.k)} <span class="sub" style="margin:0">${esc(r.name)}</span></td><td style="width:45%"><div style="background:var(--bd);border-radius:3px;height:10px"><div style="width:${w.toFixed(1)}%;height:10px;border-radius:3px;background:${col};opacity:${cur?1:.55}"></div></div></td><td style="text-align:right">${r.c>=0?"+":""}${r.c.toFixed(1)}%</td><td style="text-align:right">${r.rq==null?"-":r.rq.toFixed(1)+"분기"}</td></tr>`};
   return `<div class="sub" style="margin:14px 0 2px"><b style="color:var(--tx)">관심종목 주식 수 증가율 비교</b> · 최근 ${rows[0].span}분기 기준 · 중앙값 ${med>=0?"+":""}${med.toFixed(1)}% · 막대는 25%를 기준으로 그립니다 (10% 초과 주황, 25% 초과 붉은색)</div><div class="scroll"><table><tr><th>종목</th><th></th><th style="text-align:right">증가율</th><th style="text-align:right">현금 런웨이</th></tr>${rows.map(row).join("")}</table></div><div class="sub" style="margin:4px 0 0">행을 누르면 해당 종목으로 이동합니다. 런웨이가 짧은데 증가율도 높은 종목이 증자를 더 자주 할 가능성이 큽니다. 야후 분기 재무 기준이라 종목마다 보고 시점이 달라 한두 분기 차이가 있을 수 있습니다.</div>`}
-function shChart(H,mut,ac,dn){
+let SHM="cmp";function shMode(m){SHM=m;renderStock()}
+function shCmpChart(S,mut,ac){
+  const PAL=["#3b6fd4","#2e9e6b","#8a5cc7","#d9742a","#3aa5b8","#d1477a","#6b7280"],N=8;
+  const L0=[];Object.keys(STK.stocks||{}).forEach(k=>{const F=(STK.stocks[k]||{}).fin,H=F&&(F.hist||[]).filter(x=>x.sh>0).slice(-N);if(H&&H.length>=3)L0.push({k,H,cur:k===S.sym})});
+  if(L0.filter(x=>!x.cur).length<1||!L0.some(x=>x.cur))return"";
+  const W=900,Ht=260,L=48,R=84,T=14,B=28,ser=L0.map(s=>({k:s.k,cur:s.cur,q:s.H.map(x=>x.q),v:s.H.map(x=>x.sh/s.H[0].sh*100),off:N-s.H.length}));
+  const all=ser.flatMap(s=>s.v),mn=Math.min(...all,100)*.96,mx=Math.max(...all)*1.04,X=i=>L+(W-L-R)*i/(N-1),Y=v=>T+(1-(v-mn)/(mx-mn))*(Ht-T-B),bd=C("--bd");
+  const cs=ser.find(s=>s.cur),g=[0,.5,1].map(t=>{const v=mn+(mx-mn)*t;return `<line x1="${L}" x2="${W-R}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" stroke="${bd}"/><text x="${L-6}" y="${(Y(v)+4).toFixed(1)}" text-anchor="end" font-size="11" fill="${mut}">${v.toFixed(0)}</text>`}).join("");
+  const y100=`<line x1="${L}" x2="${W-R}" y1="${Y(100).toFixed(1)}" y2="${Y(100).toFixed(1)}" stroke="${mut}" stroke-dasharray="3 3" opacity=".6"/>`;
+  let ci=0;const lines=ser.map(s=>{const col=s.cur?ac:PAL[ci++%PAL.length],pts=s.v.map((v,i)=>X(i+s.off).toFixed(1)+","+Y(v).toFixed(1)).join(" ");s.col=col;
+    return `<polyline points="${pts}" fill="none" stroke="${col}" stroke-width="${s.cur?3:1.6}" opacity="${s.cur?1:.8}"><title>${esc(s.k)}</title></polyline>`}).join("");
+  const ends=ser.map(s=>({s,y:Y(s.v[s.v.length-1])})).sort((a,b)=>a.y-b.y);for(let i=1;i<ends.length;i++)if(ends[i].y-ends[i-1].y<12)ends[i].y=ends[i-1].y+12;
+  const lab=ends.map(e=>`<text x="${W-R+6}" y="${(e.y+4).toFixed(1)}" font-size="11" font-weight="${e.s.cur?700:400}" fill="${e.s.col}">${esc(e.s.k)} ${(e.s.v[e.s.v.length-1]-100>=0?"+":"")+(e.s.v[e.s.v.length-1]-100).toFixed(0)}%</text>`).join("");
+  const xl=cs.q.map((q,i)=>`<text x="${X(i+cs.off).toFixed(1)}" y="${Ht-8}" text-anchor="middle" font-size="11" fill="${mut}">${q.slice(2,7)}</text>`).join("");
+  return `<svg viewBox="0 0 ${W} ${Ht}" style="width:100%;height:auto;display:block">${g}${y100}${lines}${lab}${xl}</svg><div class="sub" style="margin:2px 0 0">각 종목의 가장 오래된 분기(최대 8분기 전)를 100으로 맞춘 지수입니다. 선이 가파를수록 주식 수가 빨리 늘었다는 뜻이고, 굵은 선이 지금 보는 종목입니다. 분기 보고 시점이 달라 가로축은 종목별 최근 분기를 오른쪽 끝에 맞춘 것입니다.</div>`}
+function shChart(H,mut,ac,dn,S){
   const P=H.filter(x=>x.sh>0);if(P.length<3)return"";
   const W=900,Ht=200,L=62,R=14,T=20,B=28,mn=Math.min(...P.map(x=>x.sh)),mx=Math.max(...P.map(x=>x.sh)),lo=mn*0.92,hi=mx*1.04,
     X=i=>L+(W-L-R)*(P.length===1?.5:i/(P.length-1)),Y=v=>T+(1-(v-lo)/(hi-lo))*(Ht-T-B),bd=C("--bd");
@@ -1224,8 +1239,10 @@ function shChart(H,mut,ac,dn){
   const line=P.map((x,i)=>X(i).toFixed(1)+","+Y(x.sh).toFixed(1)).join(" ");
   const pts=P.map((x,i)=>{const gr=i>0?(x.sh/P[i-1].sh-1)*100:null,cx=X(i),cy=Y(x.sh);
     return `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="3.6" fill="${ac}"><title>${sd(x.q)} 발행주식수 ${fmN(x.sh,0)}${gr!=null?` (전분기 대비 ${gr>=0?"+":""}${gr.toFixed(1)}%)`:""}</title></circle><text x="${cx.toFixed(1)}" y="${(cy-9).toFixed(1)}" text-anchor="middle" font-size="10.5" fill="${gr!=null&&gr>5?dn:mut}" font-weight="${gr!=null&&gr>5?700:400}">${gr==null?fmN(x.sh/1e6,1)+"M":(gr>=0?"+":"")+gr.toFixed(1)+"%"}</text><text x="${cx.toFixed(1)}" y="${Ht-8}" text-anchor="middle" font-size="11" fill="${mut}">${x.q.slice(2,7)}</text>`}).join("");
+  const tab=`<span class="tabs" style="margin:0 0 0 10px;display:inline-flex"><button class="${SHM==="cmp"?"on":""}" style="padding:1px 9px;font-size:11px" onclick="shMode('cmp')">관심종목 비교</button><button class="${SHM==="raw"?"on":""}" style="padding:1px 9px;font-size:11px" onclick="shMode('raw')">이 종목만</button></span>`;
+  if(SHM==="cmp"&&S){const c=shCmpChart(S,mut,ac);if(c){const tt=(P[P.length-1].sh/P[0].sh-1)*100;return `<div class="sub" style="margin:14px 0 2px;display:flex;align-items:center;flex-wrap:wrap;gap:4px"><b style="color:var(--tx)">발행주식수 추이 비교</b>${tab}</div>${c}`}}
   const yoy=P.length>=5?(P[P.length-1].sh/P[P.length-5].sh-1)*100:null,tot=(P[P.length-1].sh/P[0].sh-1)*100;
-  return `<div class="sub" style="margin:14px 0 2px"><b style="color:var(--tx)">발행주식수 추이</b> · 점 위 숫자는 전분기 대비 증가율 · 전체 ${P.length}분기 ${tot>=0?"+":""}${tot.toFixed(1)}%${yoy!=null?` · 최근 1년 ${yoy>=0?"+":""}${yoy.toFixed(1)}%`:""}</div><svg viewBox="0 0 ${W} ${Ht}" style="width:100%;height:auto;display:block">${g}<polyline points="${line}" fill="none" stroke="${ac}" stroke-width="2"/>${pts}</svg>`}
+  return `<div class="sub" style="margin:14px 0 2px"><b style="color:var(--tx)">발행주식수 추이</b>${tab} · 점 위 숫자는 전분기 대비 증가율 · 전체 ${P.length}분기 ${tot>=0?"+":""}${tot.toFixed(1)}%${yoy!=null?` · 최근 1년 ${yoy>=0?"+":""}${yoy.toFixed(1)}%`:""}</div><svg viewBox="0 0 ${W} ${Ht}" style="width:100%;height:auto;display:block">${g}<polyline points="${line}" fill="none" stroke="${ac}" stroke-width="2"/>${pts}</svg>`}
 function finCard(S,tile,cur){
   const F=S.fin||{},H=(F.hist||[]).slice(),FL=S.filings;
   if(!Object.keys(F).length)return `<section class="card c12"><h2>현금·희석 <span class="sub" style="margin:0">현금 여력 · 부채 · 발행주식수</span></h2><div class="sub" style="margin-top:8px">재무제표 데이터가 없습니다. (상장 직후라 야후에 분기 재무제표가 아직 없을 수 있습니다)</div></section>`;
@@ -1239,7 +1256,7 @@ function finCard(S,tile,cur){
     tbl=`<div class="sub" style="margin:14px 0 2px">분기별 이력 (최근 ${H.length}분기)</div><div class="scroll"><table><tr><th>분기말</th><th>현금·단기투자</th><th>총부채</th><th>순현금</th><th>분기 잉여현금흐름</th><th>발행주식수</th><th>전분기 대비</th></tr>${rows.map(r=>`<tr><td>${sd(r.q)}</td><td>${mny(r.cash,cur)}</td><td>${mny(r.debt,cur)}</td><td class="${r.nc==null?'':r.nc>=0?'up':'dn'}">${mny(r.nc,cur)}</td><td class="${r.fcf==null?'':r.fcf>=0?'up':'dn'}">${mny(r.fcf,cur)}</td><td>${r.sh==null?"-":fmN(r.sh,0)}</td><td>${r.g==null?"-":`<span class="${r.g>1?'dn':''}">${r.g>=0?"+":""}${r.g.toFixed(1)}%</span>`}</td></tr>`).join("")}</table></div>`}
   const off=((FL&&FL.ev)||[]).filter(e=>e.k==="발행").slice(-5).reverse();
   const ol=off.length?`<div class="sub" style="margin:12px 0 2px">최근 증권 발행 공시 (증자·자금 조달 신호)</div><div class="lst">${off.map(e=>`<div><span class="tg r" style="margin:0 6px 0 0">발행</span><b>${sd(e.d)}</b> ${/^https?:\/\//.test(e.u||"")?`<a href="${esc(e.u)}" target="_blank" rel="noopener noreferrer">${esc(e.ti)} ↗</a>`:esc(e.ti)}</div>`).join("")}</div>`:"";
-  return `<section class="card c12"><h2>현금·희석 <span class="sub" style="margin:0">현금 런웨이 · 부채 · 발행주식수 추이</span></h2>${tiles}${shChart(H,C("--mut"),C("--ac"),C("--dn"))}${shCmp(S)}${rwHtml(S,cur)}${tbl}${ol}
+  return `<section class="card c12"><h2>현금·희석 <span class="sub" style="margin:0">현금 런웨이 · 부채 · 발행주식수 추이</span></h2>${tiles}${shChart(H,C("--mut"),C("--ac"),C("--dn"),S)}${shCmp(S)}${rwHtml(S,cur)}${tbl}${ol}
     <div class="sub" style="margin:8px 0 0">런웨이 = 현금·단기투자 ÷ 분기 평균 잉여현금흐름 소진액으로 계산한 단순 추정입니다. 투자 지출 계획, 신규 조달, 정부 지급 시점에 따라 크게 달라집니다. 주식 수가 빠르게 늘면 증자·주식 보상으로 기존 주주 지분이 희석된다는 뜻입니다. 야후 분기 재무제표 기준이라 최신 증자·전환사채 변동은 한 분기 늦게 반영됩니다.</div></section>`;
 }
 // 종목 비교표
