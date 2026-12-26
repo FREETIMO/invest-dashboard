@@ -574,7 +574,7 @@ async function evInit(){
 function evItems(){
   const today=new Date(Date.now()+9*36e5).toISOString().slice(0,10),out=[],vague=[];
   const st=(STK&&STK.stocks)||(EVS&&EVS.stocks)||{},nt=NOTES||EVN||{};
-  if(EVD&&Array.isArray(EVD.items))for(const e of EVD.items){const k=etToKst(e.d,e.et);if(k.d>=today)out.push({d:k.d,t:k.t,g:"m",tag:{fomc:"FOMC",cpi:"CPI",jobs:"고용"}[e.k]||"매크로",title:e.t,sub:e.n||""})}
+  if(EVD&&Array.isArray(EVD.items))for(const e of EVD.items){const k=e.loc?{d:e.d,t:e.tm||""}:etToKst(e.d,e.et);if(k.d>=today)out.push({d:k.d,t:k.t,g:"m",tag:{fomc:"FOMC",cpi:"CPI",jobs:"고용",boj:"BOJ",bok:"한은"}[e.k]||"매크로",title:e.t,sub:e.n||""})}
   for(const sym of Object.keys(st)){const S=st[sym];if(!S)continue;
     if(S.next_earn&&String(S.next_earn).slice(0,10)>=today)out.push({d:String(S.next_earn).slice(0,10),t:"",g:"s",tag:sym,title:sym+" 실적 발표",sub:"예정일 · 시간은 회사 공지 확인"});
     const gv={};for(const x of (S.gov||[])){if(x&&x.e&&x.e>=today&&(x.amt||0)>=1e6){(gv[x.e]=gv[x.e]||[]).push(x)}}
@@ -606,7 +606,7 @@ function evDraw(){
   const vg=V.length?`<div class="sub" style="margin:12px 0 4px"><b>이 달 중 (날짜 미정)</b></div>`+V.map(x=>`<div class="evrow"><div class="evd">${esc(x.lab)}</div><div><span class="evk n">${esc(x.tag)}</span></div><div class="evt">${esc(x.title)}</div></div>`).join(""):"";
   const fb=(v,l)=>`<button type="button" class="${EVF===v?"on":""}" onclick="evF('${v}')">${l}</button>`;
   const ttl=EVM.sel?dd(EVM.sel)+" 일정 (다시 누르면 월 전체)":EVM.m+"월 일정";
-  const ud=EVD&&EVD.updated?`매크로 일정은 연준·미국 노동통계국 발표 기준(${esc(EVD.updated)} 입력)이고, 미국 시간은 한국 시간으로 바꿔 표시합니다. 날짜가 바뀌면 events.json을 고치면 됩니다. 종목 일정은 실적 예정일·정부 계약 종료일(100만 달러 이상)·내 메모에서 가져옵니다.`:`events.json 을 불러오지 못해 시장 전체 일정은 표시되지 않습니다.`;
+  const ud=EVD&&EVD.updated?`매크로 일정은 연준·미국 노동통계국·일본은행·한국은행 발표 기준(${esc(EVD.updated)} 입력)이고, 미국 시간은 한국 시간으로 바꿔 표시합니다(일본·한국은 현지 날짜 그대로). 날짜가 바뀌면 events.json을 고치면 됩니다. 종목 일정은 실적 예정일·정부 계약 종료일(100만 달러 이상)·내 메모에서 가져옵니다.`:`events.json 을 불러오지 못해 시장 전체 일정은 표시되지 않습니다.`;
   m.innerHTML=`<div class="box" role="dialog" aria-modal="true"><div class="hd">📅 일정 달력<span style="flex:1"></span><button class="bt" onclick="evClose()" title="닫기 (Esc)">✕ 닫기</button></div><div class="bd">
   <div class="evbar">${fb("all","전체")}${fb("m","매크로")}${fb("s","관심종목")}<span style="flex:1"></span><span class="sub" style="margin:0"><span class="evdot m"></span> 매크로 <span class="evdot s"></span> 종목 <span class="evdot n"></span> 내 메모 · 칸이 좁으면 날짜를 눌러 전체 제목 보기</span></div>
   <div class="evnav"><button class="bt" onclick="evNav(-1)">‹</button><b>${EVM.y}년 ${EVM.m}월</b><button class="bt" onclick="evNav(1)">›</button></div>
