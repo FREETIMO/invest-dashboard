@@ -662,7 +662,7 @@ function render0(){
   try{$("phase").innerHTML=phaseCard(up,dn,ac,mut)}catch(e){$("phase").innerHTML=""}
   // 0
   const H=DATA.heat;
-  $("heatbox").innerHTML=H?heatBox(H,up,dn,mut,ac):"";
+  $("heatbox").innerHTML=H?(H.stale?`<div class="sub" style="margin:0 0 6px;color:#d4570f">⚠ 이번 수집에서 종합 열기 점수를 새로 계산하지 못해 지난번 값(기준 ${H.asof})을 보여 줍니다.</div>`:"")+heatBox(H,up,dn,mut,ac):"";
   // 1
   $("mk").innerHTML=(DATA.market||[]).map(m=>{
     const f=x=>x.toLocaleString(undefined,{minimumFractionDigits:m.nd,maximumFractionDigits:m.nd})+(m.unit?" "+m.unit:"");
@@ -678,7 +678,7 @@ function render0(){
     <div style="font-size:13px">${m.years}년 평균 ${f(m.avg)} · <b class="${m.dev>=0?'up':'dn'}">평균 대비 ${m.dev>=0?"+":""}${m.dev.toFixed(1)}%</b></div>
     ${fxRow(sl.lab,sl.h.d,sl.h.v,up,dn,ac,mut,f,m.avg)}
     <div class="sub" style="margin:4px 0 0">점선 = ${m.years}년 평균 · ${m.years}년 최저 ${f(m.min)} · 최고 ${f(m.max)} · 기준 ${m.asof}</div>
-    <div class="sub" style="margin:4px 0 0">${m.hint}</div></div>`}).join("");
+    <div class="sub" style="margin:4px 0 0">${m.hint}</div>${m.stale?`<div class="sub" style="margin:4px 0 0;color:#d4570f">⚠ 이번 수집 실패 · 지난번 값(기준 ${m.asof})을 보여 줍니다</div>`:""}</div>`}).join("");
   // 3
   const y10=(DATA.y10&&DATA.y10.length)?Number(DATA.y10[DATA.y10.length-1]):null;
   const peRows=DATA.pe.map(r=>{const pe=Number(r[1]),ey=100/pe,sp=y10==null?null:ey-y10;
