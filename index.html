@@ -574,7 +574,7 @@ async function evInit(){
 function evItems(){
   const today=new Date(Date.now()+9*36e5).toISOString().slice(0,10),out=[],vague=[];
   const st=(STK&&STK.stocks)||(EVS&&EVS.stocks)||{},nt=NOTES||EVN||{};
-  if(EVD&&Array.isArray(EVD.items))for(const e of EVD.items){const k=e.loc?{d:e.d,t:e.tm||""}:etToKst(e.d,e.et);if(k.d>=today)out.push({d:k.d,t:k.t,g:"m",tag:{fomc:"FOMC",cpi:"CPI",jobs:"고용",boj:"BOJ",bok:"한은"}[e.k]||"매크로",title:e.t,sub:e.n||""})}
+  if(EVD&&Array.isArray(EVD.items))for(const e of EVD.items){const k=e.loc?{d:e.d,t:e.tm||""}:etToKst(e.d,e.et);if(k.d>=today)out.push({d:k.d,t:k.t,g:"m",tag:{fomc:"FOMC",cpi:"CPI",jobs:"고용",boj:"BOJ",bok:"한은"}[e.k]||"매크로",title:({fomc:"🇺🇸",cpi:"🇺🇸",jobs:"🇺🇸",boj:"🇯🇵",bok:"🇰🇷"}[e.k]||"🌐")+" "+e.t,sub:e.n||""})}
   for(const sym of Object.keys(st)){const S=st[sym];if(!S)continue;
     if(S.next_earn&&String(S.next_earn).slice(0,10)>=today)out.push({d:String(S.next_earn).slice(0,10),t:"",g:"s",tag:sym,title:sym+" 실적 발표",sub:"예정일 · 시간은 회사 공지 확인"});
     const gv={};for(const x of (S.gov||[])){if(x&&x.e&&x.e>=today&&(x.amt||0)>=1e6){(gv[x.e]=gv[x.e]||[]).push(x)}}
