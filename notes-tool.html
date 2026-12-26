@@ -40,7 +40,7 @@ label.l{display:block;font-size:12px;color:var(--mut);margin-bottom:2px}
 <div class="card">
   <h2>2. 종목 선택</h2>
   <div class="bar syms" id="syms"></div>
-  <div class="bar" style="margin-top:8px"><input type="text" id="newSym" placeholder="종목 코드 (예: FLY)" style="width:180px"><button id="addSym">종목 추가</button><button id="delSym" class="x">현재 종목 메모 삭제</button></div>
+  <div class="bar" style="margin-top:8px"><input type="text" id="newSym" placeholder="종목 코드 (예: FLY)" style="width:180px"><button id="addSym">종목 추가</button><button id="tplBtn" title="현재 선택한 종목에 계속 모으기 신호판과 논지 점검 조건을 한 번에 넣습니다">현재 종목에 신호판 템플릿 적용</button><button id="delSym" class="x">현재 종목 메모 삭제</button></div>
 </div>
 
 <div class="card"><h2>주제 목록</h2><div class="sub" style="margin-bottom:6px">쉼표(,)로 구분합니다. 순서대로 색이 정해지며, 모든 종목이 같이 씁니다. 바꾸면 아래 "주제" 선택칸에 바로 반영됩니다.</div><input type="text" id="cats" oninput="CATS=this.value.split(',').map(x=>x.trim()).filter(Boolean);draw()"></div>
@@ -102,7 +102,7 @@ function setKind(i,k){const t=D[cur].triggers[i];if(!k)delete t.when;else t.when
 function setVal(i,v){const w=D[cur].triggers[i].when;w.v=w.kind==="date"?v.trim():(v.trim()===""?"":Number(v));out()}
 function clean(){const R={_cats:CATS.slice()};Object.keys(D).forEach(k=>{const N=JSON.parse(JSON.stringify(D[k]));
   N.timeline=N.timeline.filter(x=>(x.t||"").trim()||(x.d||"").trim());N.qa=N.qa.filter(x=>(x.q||"").trim());N.triggers=N.triggers.filter(x=>(x.cond||"").trim());
-  N.triggers.forEach(t=>{if(!t.id)t.id=rid();if(t.when&&(t.when.v===""||t.when.v==null||Number.isNaN(t.when.v)))delete t.when;if(!t.act)delete t.act});
+  N.triggers.forEach(t=>{if(!t.id)t.id=rid();if(t.when&&t.when.kind!=="nolow"&&(t.when.v===""||t.when.v==null||Number.isNaN(t.when.v)))delete t.when;if(!t.act)delete t.act});
   [N.timeline,N.qa,N.triggers].forEach(L=>L.forEach(x=>{["cat","star"].forEach(f=>{if(!x[f])delete x[f]})}));N.timeline.forEach(x=>{["title","lab","k","src"].forEach(f=>{if(!x[f])delete x[f]})});N.qa.forEach(x=>{["d","src"].forEach(f=>{if(!x[f])delete x[f]})});
   if(!N.thesis)delete N.thesis;if(k===cur&&$("touch").checked)N.updated=today();
   R[k]=N});return R}
@@ -115,6 +115,35 @@ $("loadSite").onclick=async()=>{try{const r=await fetch("notes.json",{cache:"no-
 $("copy").onclick=async()=>{try{await navigator.clipboard.writeText($("out").value);$("cm").textContent="복사했습니다."}catch(e){$("out").select();document.execCommand("copy");$("cm").textContent="복사했습니다."}};
 $("dl").onclick=()=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([$("out").value],{type:"application/json"}));a.download="notes.json";a.click()};
 draw();
+
+/* 신호판 템플릿: 종목별로 기준 숫자만 고치면 되도록 만든 기본 세트 (가격·시장 / 회사 상태 / 수급 / 논지 점검) */
+function tplMake(S){const p=S.toLowerCase()+"-tpl-";
+  const T=(id,type,g,cond,sh,when,extra)=>Object.assign({id:p+id,type,g,cond,s:sh,cat:type==="buy"?"투자 계획":"리스크"},when?{when}:{},extra||{});
+  return{signal:{groups:[{id:"px",name:"가격·시장",type:"count",base:"보통",levels:[{min:3,name:"싸짐"},{min:4,name:"공포 구간"}]},{id:"co",name:"회사 상태",type:"veto",names:{ok:"안전",mid:"주의",bad:"위험"}},{id:"fl",name:"수급",type:"count",base:"하락 중",levels:[{min:2,name:"안정화"}]}],thesis:{name:"논지 점검",base:"정상",levels:[{min:1,name:"주의"},{min:2,name:"재검토"}]}},
+  triggers:[
+   T("buy-high","buy","px",S+"가 고점(장중 고가 기준) 대비 60% 이상 하락","고점 −60%",{kind:"drawdown",op:"<=",v:-60}),
+   T("buy-nasdaq","buy","px","나스닥 종합이 최고점 대비 30% 이상 하락","나스닥 −30%",{kind:"index",name:"나스닥 종합",op:"<=",v:-30}),
+   T("buy-mood","buy","px","기록 탭의 최근 달 순 분위기가 위축(열기 − 위축 < 0)","시장 분위기 위축",{kind:"mood",op:"<",v:0}),
+   T("buy-vix","buy","px","VIX(공포지수)가 35 이상","VIX ≥ 35",{kind:"mkt",name:"VIX",op:">=",v:35}),
+   T("buy-hy","buy","px","하이일드 스프레드가 자기 평균보다 1.5표준편차 이상 확대","신용 스프레드 확대",{kind:"mkt",name:"하이일드",z:true,op:">=",v:1.5}),
+   T("buy-rate","buy","px","금리 인상이 끝났는가","금리 인상 종료",null,{ref:true}),
+   T("co-runway","buy","co","현금 런웨이가 8분기 이상 (4분기 미만이면 위험)","런웨이 ≥ 8분기",{kind:"runway",op:">=",v:8,bad:4}),
+   T("co-backlog","buy","co","수주잔고가 직전 값보다 줄지 않음","수주잔고 유지",{kind:"backlog",op:">=",v:0}),
+   T("co-milestone","buy","co","핵심 마일스톤이 무산되지 않고 정상 진행 중","마일스톤 정상"),
+   T("fl-nolow","buy","fl","최근 20거래일 동안 장중 기준 신저가가 없음","20일 신저가 없음",{kind:"nolow",n:20}),
+   T("fl-vol","buy","fl","최근 거래량이 평균의 150% 이하로 안정","거래량 안정",{kind:"vol",op:"<=",v:150}),
+   T("fl-ret","buy","fl","최근 20거래일 수익률이 −10%보다 나음 (하락 둔화)","20일 하락 둔화",{kind:"ret",n:20,op:">=",v:-10}),
+   T("th-runway","stop","th","현금 런웨이가 4분기 미만으로 줄어듦","런웨이 < 4분기",{kind:"runway",op:"<",v:4}),
+   T("th-backlog","stop","th","수주잔고가 직전 값보다 감소","수주잔고 감소",{kind:"backlog",op:"<",v:0}),
+   T("th-dilute","stop","th","발행주식 수가 4분기 전보다 25% 이상 증가 (대규모 희석)","주식 수 +25%",{kind:"shares",op:">=",v:25}),
+   T("th-offer","stop","th","신주 발행·증자가 새로 발표됨","증자 발표"),
+   T("th-milestone","stop","th","핵심 마일스톤이 무산되거나 6개월 이상 지연됨","마일스톤 무산·지연"),
+   T("th-contract","stop","th","핵심 계약이 취소되거나 크게 축소됨","핵심 계약 취소·축소")]}}
+$("tplBtn").onclick=()=>{if(!cur||!D[cur]){alert("먼저 종목을 선택하거나 추가하세요.");return}
+  const N=D[cur],pre=cur.toLowerCase()+"-tpl-",has=N.triggers.some(t=>t.g&&!String(t.id||"").startsWith(pre))||(N.signal&&N.signal.groups&&N.signal.groups.length&&!N.triggers.some(t=>String(t.id||"").startsWith(pre)));
+  if(has&&!confirm(cur+"에는 이미 신호판 설정이나 그룹 조건이 있습니다. 기존 신호판 설정과 그룹 조건을 템플릿으로 바꿀까요? (그룹이 없는 일반 조건과 메모는 그대로 둡니다)"))return;
+  const T=tplMake(cur);N.triggers=N.triggers.filter(t=>!t.g&&!String(t.id||"").startsWith(pre)).concat(T.triggers);N.signal=T.signal;draw();
+  alert(cur+"에 신호판 템플릿을 넣었습니다. 아래 '조건' 목록에서 기준 숫자(고점 하락률, 런웨이 분기 수 등)를 이 종목에 맞게 고치세요. 가격 조건(예: 주가 N달러 이하)은 직접 추가하세요. 가격·시장 그룹의 '공포 구간'은 5개 중 4개 이상일 때 나옵니다.")};
 </script>
 </body>
 </html>
