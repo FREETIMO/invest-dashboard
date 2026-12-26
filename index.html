@@ -231,23 +231,27 @@ main#v-stock{align-items:start}
 .evk.m{background:#5b6b8c}.evk.s{background:var(--ac)}.evk.n{background:#7a8a6a}
 .evt small{color:var(--mut);margin-left:6px}
 .evrow.today{background:rgba(184,134,11,.1);border-radius:6px}
+.evbtn{font:inherit;font-size:14px;font-weight:700;padding:8px 16px;border:0;border-radius:999px;background:var(--ac);color:#fff;cursor:pointer;box-shadow:0 2px 8px rgba(184,134,11,.45);white-space:nowrap}
+.evbtn:hover{filter:brightness(1.08)}
 .evgrid{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;margin:4px 0 10px}
 .evgrid .w{font-size:11px;color:var(--mut);text-align:center;padding:2px 0}
-.evgrid .c{min-height:50px;border:1px solid var(--bd);border-radius:8px;padding:3px 4px;font-size:12px;cursor:pointer;background:var(--card);color:var(--tx);text-align:left;font-family:inherit}
+.evgrid .c{display:flex;flex-direction:column;justify-content:flex-start;align-items:stretch;min-height:92px;overflow:hidden;min-width:0;border:1px solid var(--bd);border-radius:8px;padding:3px 4px;font-size:12px;cursor:pointer;background:var(--card);color:var(--tx);text-align:left;font-family:inherit}
 .evgrid .c.e{border:0;cursor:default;background:transparent}
 .evgrid .c.td{border-color:var(--ac);box-shadow:inset 0 0 0 1px var(--ac)}
 .evgrid .c.sel{background:rgba(184,134,11,.18)}.evgrid .c.ps{opacity:.45}
-.evgrid .dots{display:flex;gap:3px;margin-top:4px;flex-wrap:wrap}
+.evgrid .chips{display:flex;flex-direction:column;gap:2px;margin-top:3px}
+.evch{font-size:10.5px;line-height:1.3;padding:1px 4px;border-radius:4px;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+.evch.m{background:#5b6b8c}.evch.s{background:var(--ac)}.evch.n{background:#7a8a6a}.evmore{font-size:10px;color:var(--mut)}
 .evdot{width:7px;height:7px;border-radius:50%;display:inline-block}
 .evdot.m{background:#5b6b8c}.evdot.s{background:var(--ac)}.evdot.n{background:#7a8a6a}
 .evnav{display:flex;align-items:center;gap:8px;margin-bottom:8px}.evnav b{font-size:16px;min-width:110px;text-align:center}
 #evm{position:fixed;inset:0;z-index:101;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.58);padding:16px}
 #evm.on{display:flex}
-#evm .box{background:var(--card);color:var(--tx);border:1px solid var(--bd);border-radius:14px;width:min(820px,100%);max-height:88vh;display:flex;flex-direction:column;box-shadow:0 12px 40px rgba(0,0,0,.4)}
+#evm .box{background:var(--card);color:var(--tx);border:1px solid var(--bd);border-radius:14px;width:min(1020px,100%);max-height:90vh;display:flex;flex-direction:column;box-shadow:0 12px 40px rgba(0,0,0,.4)}
 #evm .hd{display:flex;align-items:center;gap:8px;padding:12px 16px;border-bottom:1px solid var(--bd);font-size:14px;font-weight:700}
 #evm .bd{padding:14px 18px 18px;overflow:auto}
 #evm .bt{border:1px solid var(--bd);background:transparent;color:var(--tx);border-radius:8px;padding:3px 10px;font:inherit;cursor:pointer}
-@media(max-width:560px){#evm{align-items:flex-end;padding:0}#evm .box{border-radius:16px 16px 0 0;max-height:92vh;width:100%}.evrow{grid-template-columns:78px 1fr}.evk{grid-column:2;justify-self:start}.evt{grid-column:2}.evgrid .c{min-height:44px}}
+@media(max-width:560px){#evm{align-items:flex-end;padding:0}#evm .box{border-radius:16px 16px 0 0;max-height:92vh;width:100%}.evrow{grid-template-columns:78px 1fr}.evk{grid-column:2;justify-self:start}.evt{grid-column:2}.evgrid .c{min-height:72px;padding:2px}.evch{font-size:9.5px;padding:0 2px}.evgrid{gap:2px}#evm .bd{padding:12px 8px 16px}}
 </style>
 </head>
 <body>
@@ -501,7 +505,7 @@ function phaseCard(up,dn,ac,mut){
     add("물가·긴축","연준 정책금리 방향 (6개월)",fm,(fm>=0?"+":"")+fm.toFixed(2)+"%p",fm>=PH.fedMove?2:0,`${PH.fedMove}%p 이상 인상 = 긴축 중(경고), 그 외(인하·동결) = 양호`,"금리를 올리는 중인지 내리는 중인지")}
   // 유동성
   const m2=eI(/M2/);if(m2){const x=last(m2.h.v);dirRow("유동성","M2 통화량 (전년 대비)",x,dirInfo(m2.h.d,m2.h.v,true),{floor:PH.m2.warn,sd0:PH.m2.sd0,sign:-1,L:[PH.m2.warn,PH.m2.note]},"%",1,"시중 돈이 늘고 있는지 — 줄어드는 방향이 이어지는지","%p")}
-  const head=`<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap"><h2>경기·물가·유동성 신호 요약 <span class="sub" style="margin:0">정해 둔 기준에 지표가 몇 개 걸리는지 세는 규칙 기반 요약</span></h2><button type="button" class="ghl" onclick="evOpen()" title="FOMC·CPI·고용지표와 관심종목 일정을 달력으로 봅니다">📅 일정 달력</button></div>`;
+  const head=`<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap"><h2>경기·물가·유동성 신호 요약 <span class="sub" style="margin:0">정해 둔 기준에 지표가 몇 개 걸리는지 세는 규칙 기반 요약</span></h2><button type="button" class="evbtn" onclick="evOpen()" title="FOMC·CPI·고용지표와 관심종목 일정을 달력으로 봅니다">📅 일정 달력</button></div>`;
   if(S.length<3)return `<section class="card c12">${head}<div class="sub" style="margin-top:8px">데이터가 부족해 요약할 수 없습니다. (신호 ${S.length}개 수집됨 · 최소 3개 필요) 데이터를 갱신한 뒤 표시됩니다.</div></section>`;
   const G=["경기","물가·긴축","유동성"],sc=g=>{const a=S.filter(x=>x.g===g);return a.length?{n:a.length,w:a.filter(x=>x.lvl===2).length,y:a.filter(x=>x.lvl===1).length,s:a.reduce((p,c)=>p+c.lvl,0)/(2*a.length)}:null};
   const lab={"경기":s=>s>=.5?["침체 경고 높음",2]:s>=.3?["둔화 신호",1]:s>=.15?["혼조",1]:["확장 신호",0],"물가·긴축":s=>s>=.5?["긴축·물가 부담 큼",2]:s>=.3?["부담 있음",1]:["안정",0],"유동성":s=>s>=.5?["축소",2]:s>=.25?["정체",1]:["확대·양호",0]};
@@ -592,7 +596,7 @@ function evDraw(){
   const dd=d=>`${+d.slice(5,7)}/${+d.slice(8)}(${wk[new Date(d+"T00:00:00Z").getUTCDay()]})`,dn=d=>Math.round((Date.parse(d)-Date.parse(today))/864e5);
   let cells=wk.split("").map(w=>`<div class="w">${w}</div>`).join("");for(let i=0;i<dow;i++)cells+=`<div class="c e"></div>`;
   for(let d=1;d<=nd;d++){const iso=ym+"-"+String(d).padStart(2,"0"),a=byD[iso]||[];
-    cells+=`<button type="button" class="c${iso===today?" td":""}${iso===EVM.sel?" sel":""}${iso<today?" ps":""}" onclick="evSel('${iso}')">${d}<div class="dots">${a.slice(0,6).map(x=>`<span class="evdot ${x.g}"></span>`).join("")}</div></button>`}
+    cells+=`<button type="button" class="c${iso===today?" td":""}${iso===EVM.sel?" sel":""}${iso<today?" ps":""}" onclick="evSel('${iso}')">${d}<div class="chips">${a.slice(0,3).map(x=>`<span class="evch ${x.g}" title="${esc(x.title)}">${esc(x.title)}</span>`).join("")}${a.length>3?`<span class="evmore">+${a.length-3}건</span>`:""}</div></button>`}
   const L=EVM.sel?(byD[EVM.sel]||[]):out.filter(x=>pass(x)&&x.d.startsWith(ym));
   const V=EVM.sel||EVF==="m"?[]:vague.filter(x=>x.d===ym);
   const rows=L.map(x=>{const n=dn(x.d);return`<div class="evrow${n===0?" today":""}"><div class="evd">${dd(x.d)}${x.t?` <span style="font-weight:400;color:var(--mut)">${x.t}</span>`:""}<small>${n===0?"오늘":"D-"+n}</small></div><div><span class="evk ${x.g}">${esc(x.tag)}</span></div><div class="evt">${esc(x.title)}<small>${esc(x.sub)}</small></div></div>`}).join("");
@@ -601,7 +605,7 @@ function evDraw(){
   const ttl=EVM.sel?dd(EVM.sel)+" 일정 (다시 누르면 월 전체)":EVM.m+"월 일정";
   const ud=EVD&&EVD.updated?`매크로 일정은 연준·미국 노동통계국 발표 기준(${esc(EVD.updated)} 입력)이고, 미국 시간은 한국 시간으로 바꿔 표시합니다. 날짜가 바뀌면 events.json을 고치면 됩니다. 종목 일정은 실적 예정일·정부 계약 종료일(100만 달러 이상)·내 메모에서 가져옵니다.`:`events.json 을 불러오지 못해 시장 전체 일정은 표시되지 않습니다.`;
   m.innerHTML=`<div class="box" role="dialog" aria-modal="true"><div class="hd">📅 일정 달력<span style="flex:1"></span><button class="bt" onclick="evClose()" title="닫기 (Esc)">✕ 닫기</button></div><div class="bd">
-  <div class="evbar">${fb("all","전체")}${fb("m","매크로")}${fb("s","관심종목")}<span style="flex:1"></span><span class="sub" style="margin:0"><span class="evdot m"></span> 매크로 <span class="evdot s"></span> 종목 <span class="evdot n"></span> 내 메모</span></div>
+  <div class="evbar">${fb("all","전체")}${fb("m","매크로")}${fb("s","관심종목")}<span style="flex:1"></span><span class="sub" style="margin:0"><span class="evdot m"></span> 매크로 <span class="evdot s"></span> 종목 <span class="evdot n"></span> 내 메모 · 칸이 좁으면 날짜를 눌러 전체 제목 보기</span></div>
   <div class="evnav"><button class="bt" onclick="evNav(-1)">‹</button><b>${EVM.y}년 ${EVM.m}월</b><button class="bt" onclick="evNav(1)">›</button></div>
   <div class="evgrid">${cells}</div>
   <div style="font-weight:700;margin:6px 0 2px">${ttl}</div>${rows||`<div class="sub">표시할 일정이 없습니다.</div>`}${vg}
