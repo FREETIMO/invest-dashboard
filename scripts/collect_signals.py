@@ -60,14 +60,15 @@ def ev(S, w, DATA, GAL):
             q = F["cash"] / -fq
             return (cmp(q, op or ">=", float(w["v"])), q)
         if k == "backlog":
-            H = None
-            for key in ("rpo", "bl"):
-                h = (S.get(key) or {}).get("hist") or []
-                if len(h) >= 2: H = h; break
-            if not H: return None
-            a, b = float(H[-1]["v"]), float(H[-2]["v"])
-            if not b > 0: return None
-            return cmp((a / b - 1) * 100, op or ">=", float(w.get("v", 0)))
+            rh = (S.get("rpo") or {}).get("hist") or []; bh = (S.get("bl") or {}).get("hist") or []
+            def chg(H):
+                if len(H) < 2: return None
+                a, b = float(H[-1]["v"]), float(H[-2]["v"]); return (a / b - 1) * 100 if b > 0 else None
+            cb, cr = chg(bh), chg(rh); thr = float(w.get("v", 0))
+            if cb is not None: return cmp(cb, op or ">=", thr)
+            if cr is None: return None
+            ok = cmp(cr, op or ">=", thr)
+            return None if (cr < 0 and bh) else ok
         if k == "nolow":
             vs = fnum(px.get("lo") or px.get("v")); n = int(w.get("n") or 20)
             if len(vs) < n + 5: return None
