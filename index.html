@@ -222,6 +222,32 @@ main#v-stock{align-items:start}
 #diag b{color:var(--tx)}
 .bar{height:6px;background:var(--bd);border-radius:4px;position:relative}
 .bar i{position:absolute;left:0;top:0;bottom:0;border-radius:4px;background:var(--ac)}
+.evbar{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:0 0 8px}
+.evbar button{font:inherit;font-size:12px;padding:3px 10px;border:1px solid var(--bd);border-radius:999px;background:var(--card);color:var(--mut);cursor:pointer}
+.evbar button.on{background:var(--ac);border-color:var(--ac);color:#fff}
+.evrow{display:grid;grid-template-columns:116px 54px 1fr;gap:8px;padding:7px 0;border-top:1px solid var(--bd);align-items:baseline;font-size:13px}
+.evd{font-weight:600}.evd small{display:block;font-weight:400;color:var(--mut);font-size:11px}
+.evk{font-size:11px;padding:1px 7px;border-radius:999px;text-align:center;white-space:nowrap;color:#fff}
+.evk.m{background:#5b6b8c}.evk.s{background:var(--ac)}.evk.n{background:#7a8a6a}
+.evt small{color:var(--mut);margin-left:6px}
+.evrow.today{background:rgba(184,134,11,.1);border-radius:6px}
+.evgrid{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;margin:4px 0 10px}
+.evgrid .w{font-size:11px;color:var(--mut);text-align:center;padding:2px 0}
+.evgrid .c{min-height:50px;border:1px solid var(--bd);border-radius:8px;padding:3px 4px;font-size:12px;cursor:pointer;background:var(--card);color:var(--tx);text-align:left;font-family:inherit}
+.evgrid .c.e{border:0;cursor:default;background:transparent}
+.evgrid .c.td{border-color:var(--ac);box-shadow:inset 0 0 0 1px var(--ac)}
+.evgrid .c.sel{background:rgba(184,134,11,.18)}.evgrid .c.ps{opacity:.45}
+.evgrid .dots{display:flex;gap:3px;margin-top:4px;flex-wrap:wrap}
+.evdot{width:7px;height:7px;border-radius:50%;display:inline-block}
+.evdot.m{background:#5b6b8c}.evdot.s{background:var(--ac)}.evdot.n{background:#7a8a6a}
+.evnav{display:flex;align-items:center;gap:8px;margin-bottom:8px}.evnav b{font-size:16px;min-width:110px;text-align:center}
+#evm{position:fixed;inset:0;z-index:101;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.58);padding:16px}
+#evm.on{display:flex}
+#evm .box{background:var(--card);color:var(--tx);border:1px solid var(--bd);border-radius:14px;width:min(820px,100%);max-height:88vh;display:flex;flex-direction:column;box-shadow:0 12px 40px rgba(0,0,0,.4)}
+#evm .hd{display:flex;align-items:center;gap:8px;padding:12px 16px;border-bottom:1px solid var(--bd);font-size:14px;font-weight:700}
+#evm .bd{padding:14px 18px 18px;overflow:auto}
+#evm .bt{border:1px solid var(--bd);background:transparent;color:var(--tx);border-radius:8px;padding:3px 10px;font:inherit;cursor:pointer}
+@media(max-width:560px){#evm{align-items:flex-end;padding:0}#evm .box{border-radius:16px 16px 0 0;max-height:92vh;width:100%}.evrow{grid-template-columns:78px 1fr}.evk{grid-column:2;justify-self:start}.evt{grid-column:2}.evgrid .c{min-height:44px}}
 </style>
 </head>
 <body>
@@ -475,7 +501,7 @@ function phaseCard(up,dn,ac,mut){
     add("물가·긴축","연준 정책금리 방향 (6개월)",fm,(fm>=0?"+":"")+fm.toFixed(2)+"%p",fm>=PH.fedMove?2:0,`${PH.fedMove}%p 이상 인상 = 긴축 중(경고), 그 외(인하·동결) = 양호`,"금리를 올리는 중인지 내리는 중인지")}
   // 유동성
   const m2=eI(/M2/);if(m2){const x=last(m2.h.v);dirRow("유동성","M2 통화량 (전년 대비)",x,dirInfo(m2.h.d,m2.h.v,true),{floor:PH.m2.warn,sd0:PH.m2.sd0,sign:-1,L:[PH.m2.warn,PH.m2.note]},"%",1,"시중 돈이 늘고 있는지 — 줄어드는 방향이 이어지는지","%p")}
-  const head=`<h2>경기·물가·유동성 신호 요약 <span class="sub" style="margin:0">정해 둔 기준에 지표가 몇 개 걸리는지 세는 규칙 기반 요약</span></h2>`;
+  const head=`<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap"><h2>경기·물가·유동성 신호 요약 <span class="sub" style="margin:0">정해 둔 기준에 지표가 몇 개 걸리는지 세는 규칙 기반 요약</span></h2><button type="button" class="ghl" onclick="evOpen()" title="FOMC·CPI·고용지표와 관심종목 일정을 달력으로 봅니다">📅 일정 달력</button></div>`;
   if(S.length<3)return `<section class="card c12">${head}<div class="sub" style="margin-top:8px">데이터가 부족해 요약할 수 없습니다. (신호 ${S.length}개 수집됨 · 최소 3개 필요) 데이터를 갱신한 뒤 표시됩니다.</div></section>`;
   const G=["경기","물가·긴축","유동성"],sc=g=>{const a=S.filter(x=>x.g===g);return a.length?{n:a.length,w:a.filter(x=>x.lvl===2).length,y:a.filter(x=>x.lvl===1).length,s:a.reduce((p,c)=>p+c.lvl,0)/(2*a.length)}:null};
   const lab={"경기":s=>s>=.5?["침체 경고 높음",2]:s>=.3?["둔화 신호",1]:s>=.15?["혼조",1]:["확장 신호",0],"물가·긴축":s=>s>=.5?["긴축·물가 부담 큼",2]:s>=.3?["부담 있음",1]:["안정",0],"유동성":s=>s>=.5?["축소",2]:s>=.25?["정체",1]:["확대·양호",0]};
@@ -528,6 +554,59 @@ function heatBox(H,up,dn,mut,ac){
     <div class="sub" style="margin:4px 0 0">${PS?"체크하면 그 지표의 점수 추이가 차트에 겹쳐 그려집니다. ":""}날짜는 각 지표의 최신 기준일입니다(한국 지표는 발표가 2~3일 늦음). <b>▼하한·▲상한</b>은 평균에서 표준편차 2배 이상 벗어나 점수가 0·100에서 멈춘 상태로, 그보다 더 벗어나도 구분하지 못합니다.</div>
     <div class="sub" style="margin:6px 0 0">네 지표를 각각 자기 평균과 비교해(표준편차 기준, ±2에서 자름) 0~100으로 바꾸고 똑같은 비중으로 평균 낸 값입니다. 비교 기준은 각 시점마다 그때까지의 최근 평균으로, 예탁금·신용융자는 직전 1년, VIX·하이일드는 직전 5년입니다(데이터가 짧으면 가능한 기간). 예탁금·신용융자는 많을수록, VIX·하이일드 스프레드는 낮을수록 점수가 올라갑니다. 50보다 높으면 평균보다 뜨겁다는 뜻이고, 투자 판단용 신호가 아니라 참고 지표입니다.</div></div>`;
 }
+
+// ===== 일정 캘린더 (매크로 일정 events.json + 종목 일정 stocks.json·notes.json) =====
+let EVD=null,EVS=null,EVN=null,EVF="all",EVM=null;
+try{EVF=localStorage.getItem("ev_f")||"all"}catch(e){}
+function nyDst(y,m,d){const nth=(mo,n)=>1+((0-new Date(Date.UTC(y,mo-1,1)).getUTCDay()+7)%7)+7*(n-1);const k=m*100+d;return k>=300+nth(3,2)&&k<1100+nth(11,1)}
+function etToKst(d,et){const [y,m,dd]=d.split("-").map(Number),[h,mi]=(et||"00:00").split(":").map(Number);const k=new Date(Date.UTC(y,m-1,dd,h+(nyDst(y,m,dd)?4:5),mi)+9*36e5).toISOString();return{d:k.slice(0,10),t:et?k.slice(11,16):""}}
+async function evInit(){
+  const g=async u=>{try{const r=await fetch(u,{cache:"no-store"});return r.ok?await r.json():null}catch(e){return null}};
+  [EVD,EVS,EVN]=await Promise.all([g("events.json"),STK&&STK.stocks?Promise.resolve(STK):g("data/stocks.json"),NOTES?Promise.resolve(NOTES):g("notes.json")]);
+  if(EVN&&!NOTES)NOTES=EVN;if(EVM)evDraw()}
+function evItems(){
+  const today=new Date(Date.now()+9*36e5).toISOString().slice(0,10),out=[],vague=[];
+  const st=(STK&&STK.stocks)||(EVS&&EVS.stocks)||{},nt=NOTES||EVN||{};
+  if(EVD&&Array.isArray(EVD.items))for(const e of EVD.items){const k=etToKst(e.d,e.et);if(k.d>=today)out.push({d:k.d,t:k.t,g:"m",tag:{fomc:"FOMC",cpi:"CPI",jobs:"고용"}[e.k]||"매크로",title:e.t,sub:e.n||""})}
+  for(const sym of Object.keys(st)){const S=st[sym];if(!S)continue;
+    if(S.next_earn&&String(S.next_earn).slice(0,10)>=today)out.push({d:String(S.next_earn).slice(0,10),t:"",g:"s",tag:sym,title:sym+" 실적 발표",sub:"예정일 · 시간은 회사 공지 확인"});
+    const gv={};for(const x of (S.gov||[])){if(x&&x.e&&x.e>=today&&(x.amt||0)>=1e6){(gv[x.e]=gv[x.e]||[]).push(x)}}
+    for(const d in gv){const a=gv[d],tot=a.reduce((p,c)=>p+(c.amt||0),0);out.push({d,t:"",g:"s",tag:sym,title:sym+" 정부 계약 종료 "+a.length+"건",sub:"합계 "+mny(tot)+" (기간 종료일 — 연장·후속 계약 여부는 별도 확인)"})}}
+  for(const sym of Object.keys(nt)){if(sym[0]==="_")continue;const N=nt[sym];if(!N)continue;
+    for(const t of (N.triggers||[])){if(t.when&&t.when.kind==="date"){const iso=ntIso(t.when.v);if(iso&&iso>=today)out.push({d:iso,t:"",g:"n",tag:sym,title:sym+" "+t.cond,sub:"내 메모 · 점검일"})}}
+    for(const x of (N.timeline||[])){const d=String(x.d||"");if(d.length===10&&d>=today)out.push({d,t:"",g:"n",tag:sym,title:sym+" "+(x.title||x.lab||""),sub:"내 메모 · "+(x.lab||"")});
+      else if(d.length===7&&d>=today.slice(0,7))vague.push({d,tag:sym,title:sym+" "+(x.title||""),lab:x.lab||d})}}
+  out.sort((a,b)=>a.d===b.d?a.t.localeCompare(b.t):a.d<b.d?-1:1);vague.sort((a,b)=>a.d<b.d?-1:1);return{out,vague,today}}
+function evOpen(){const t=new Date(Date.now()+9*36e5).toISOString().slice(0,10);EVM={y:+t.slice(0,4),m:+t.slice(5,7),sel:null};
+  let m=document.getElementById("evm");if(!m){m=document.createElement("div");m.id="evm";m.onclick=e=>{if(e.target===m)evClose()};document.body.appendChild(m)}
+  m.classList.add("on");document.body.style.overflow="hidden";evDraw();if(!EVD&&!EVS&&!EVN)evInit()}
+function evClose(){const m=document.getElementById("evm");if(m)m.classList.remove("on");EVM=null;document.body.style.overflow=""}
+function evNav(n){const t=new Date(Date.now()+9*36e5),b=t.getUTCFullYear()*12+t.getUTCMonth();let c=EVM.y*12+EVM.m-1+n;c=Math.max(b,Math.min(b+18,c));EVM.y=Math.floor(c/12);EVM.m=c%12+1;EVM.sel=null;evDraw()}
+function evSel(d){EVM.sel=EVM.sel===d?null:d;evDraw()}
+function evF(v){EVF=v;try{localStorage.setItem("ev_f",v)}catch(e){}EVM.sel=null;evDraw()}
+function evDraw(){
+  const m=document.getElementById("evm");if(!m||!EVM)return;
+  const {out,vague,today}=evItems(),pass=x=>EVF==="all"||(EVF==="m"?x.g==="m":x.g!=="m");
+  const ym=EVM.y+"-"+String(EVM.m).padStart(2,"0"),byD={};out.filter(pass).forEach(x=>(byD[x.d]=byD[x.d]||[]).push(x));
+  const wk="일월화수목금토",dow=new Date(Date.UTC(EVM.y,EVM.m-1,1)).getUTCDay(),nd=new Date(Date.UTC(EVM.y,EVM.m,0)).getUTCDate();
+  const dd=d=>`${+d.slice(5,7)}/${+d.slice(8)}(${wk[new Date(d+"T00:00:00Z").getUTCDay()]})`,dn=d=>Math.round((Date.parse(d)-Date.parse(today))/864e5);
+  let cells=wk.split("").map(w=>`<div class="w">${w}</div>`).join("");for(let i=0;i<dow;i++)cells+=`<div class="c e"></div>`;
+  for(let d=1;d<=nd;d++){const iso=ym+"-"+String(d).padStart(2,"0"),a=byD[iso]||[];
+    cells+=`<button type="button" class="c${iso===today?" td":""}${iso===EVM.sel?" sel":""}${iso<today?" ps":""}" onclick="evSel('${iso}')">${d}<div class="dots">${a.slice(0,6).map(x=>`<span class="evdot ${x.g}"></span>`).join("")}</div></button>`}
+  const L=EVM.sel?(byD[EVM.sel]||[]):out.filter(x=>pass(x)&&x.d.startsWith(ym));
+  const V=EVM.sel||EVF==="m"?[]:vague.filter(x=>x.d===ym);
+  const rows=L.map(x=>{const n=dn(x.d);return`<div class="evrow${n===0?" today":""}"><div class="evd">${dd(x.d)}${x.t?` <span style="font-weight:400;color:var(--mut)">${x.t}</span>`:""}<small>${n===0?"오늘":"D-"+n}</small></div><div><span class="evk ${x.g}">${esc(x.tag)}</span></div><div class="evt">${esc(x.title)}<small>${esc(x.sub)}</small></div></div>`}).join("");
+  const vg=V.length?`<div class="sub" style="margin:12px 0 4px"><b>이 달 중 (날짜 미정)</b></div>`+V.map(x=>`<div class="evrow"><div class="evd">${esc(x.lab)}</div><div><span class="evk n">${esc(x.tag)}</span></div><div class="evt">${esc(x.title)}</div></div>`).join(""):"";
+  const fb=(v,l)=>`<button type="button" class="${EVF===v?"on":""}" onclick="evF('${v}')">${l}</button>`;
+  const ttl=EVM.sel?dd(EVM.sel)+" 일정 (다시 누르면 월 전체)":EVM.m+"월 일정";
+  const ud=EVD&&EVD.updated?`매크로 일정은 연준·미국 노동통계국 발표 기준(${esc(EVD.updated)} 입력)이고, 미국 시간은 한국 시간으로 바꿔 표시합니다. 날짜가 바뀌면 events.json을 고치면 됩니다. 종목 일정은 실적 예정일·정부 계약 종료일(100만 달러 이상)·내 메모에서 가져옵니다.`:`events.json 을 불러오지 못해 시장 전체 일정은 표시되지 않습니다.`;
+  m.innerHTML=`<div class="box" role="dialog" aria-modal="true"><div class="hd">📅 일정 달력<span style="flex:1"></span><button class="bt" onclick="evClose()" title="닫기 (Esc)">✕ 닫기</button></div><div class="bd">
+  <div class="evbar">${fb("all","전체")}${fb("m","매크로")}${fb("s","관심종목")}<span style="flex:1"></span><span class="sub" style="margin:0"><span class="evdot m"></span> 매크로 <span class="evdot s"></span> 종목 <span class="evdot n"></span> 내 메모</span></div>
+  <div class="evnav"><button class="bt" onclick="evNav(-1)">‹</button><b>${EVM.y}년 ${EVM.m}월</b><button class="bt" onclick="evNav(1)">›</button></div>
+  <div class="evgrid">${cells}</div>
+  <div style="font-weight:700;margin:6px 0 2px">${ttl}</div>${rows||`<div class="sub">표시할 일정이 없습니다.</div>`}${vg}
+  <div class="sub" style="margin:12px 0 0">${ud}</div></div></div>`}
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&EVM)evClose()});
 function render(){const y=window.scrollY;render0();if(Math.abs(window.scrollY-y)>1)window.scrollTo({top:y,behavior:"instant"})}
 function render0(){
   HV.length=0;
@@ -2412,6 +2491,7 @@ function applyFx(r){
   render();
   if(GAL===null)loadGallery();else if(GAL.length)renderGallery();   // 기록 탭이 데이터보다 먼저 그려졌으면 지수 선을 반영해 다시 그림
   checkHealth();
+  evInit();
 })();
 // 갱신 중단·수집 실패 경고 배너 (data/health_*.json)
 async function checkHealth(){
