@@ -686,7 +686,7 @@ const RV=[];
 })();
 function sma(v,k){const o=new Array(v.length).fill(null);let s=0;for(let i=0;i<v.length;i++){s+=v[i];if(i>=k)s-=v[i-k];if(i>=k-1)o[i]=s/k}return o}
 function rsi14(v){if(v.length<16)return null;let g=0,l=0;for(let i=1;i<=14;i++){const d=v[i]-v[i-1];if(d>=0)g+=d;else l-=d}g/=14;l/=14;for(let i=15;i<v.length;i++){const d=v[i]-v[i-1];g=(g*13+Math.max(d,0))/14;l=(l*13+Math.max(-d,0))/14}return l===0?100:100-100/(1+g/l)}
-let maOn=false;function toggleMA(){maOn=!maOn;renderStock()}
+let maOn=true;function toggleMA(){maOn=!maOn;renderStock()}
 function rsSetS(k,r){RS[k]=r;renderStock()}
 function rsBtnsS(key,cur){return `<div class="tabs" style="margin:0">${RNG2.map(r=>`<button class="${r[0]===cur?'on':''}" onclick='rsSetS(${JSON.stringify(key)},"${r[0]}")'>${r[0]}</button>`).join("")}</div>`}
 const pctS=(a,b)=>(a==null||b==null||!b)?null:(a/b-1)*100;
