@@ -598,7 +598,7 @@ function setRange(r){curRange=r;renderStock()}
 function setNewsTag(t){newsTag=t;renderStock()}
 function setSecTag(t){secTag=t;renderStock()}
 function setConTag(t){conTag=t;renderStock()}
-function stkChart(d,v,evs,ma,hl){
+function stkChart(d,v,evs,ma,hl,rs){
   const up=C("--up"),dn=C("--dn"),ac=C("--ac"),mut=C("--mut"),bd=C("--bd"),n=v.length;
   if(n<2)return `<div class="sub">차트 데이터가 부족합니다.</div>`;
   const W=Math.max(300,Math.min(1210,($("v-stock").clientWidth||640)-68)),H=W<520?190:230,PL=6,PR=48,PT=16,PB=22;
@@ -610,7 +610,7 @@ function stkChart(d,v,evs,ma,hl){
   const X=i=>PL+(Date.parse(d[i])-t0)/((t1-t0)||1)*(W-PL-PR),Y=a=>PT+(top-a)/(top-bot)*(H-PT-PB);
   const xs=v.map((_,i)=>X(i)),ys=v.map(Y),pts=xs.map((x,i)=>x.toFixed(1)+","+ys[i].toFixed(1)).join(" ");
   const ch=(v[n-1]/v[0]-1)*100;
-  STKV={W,xs,ys,d,v,hl:hl||null,rd:`${sd(d[0])} ~ ${sd(d[n-1])} · 기간 시작 대비 ${sgn(ch)}`};
+  STKV={W,xs,ys,d,v,rs:rs||null,hl:hl||null,rd:`${sd(d[0])} ~ ${sd(d[n-1])} · 기간 시작 대비 ${sgn(ch)}`};
   let g="";for(let i=0;i<4;i++){const val=bot+(top-bot)*i/3,y=Y(val);g+=`<line x1="${PL}" x2="${W-PR}" y1="${y}" y2="${y}" stroke="${bd}" stroke-width=".8"/><text x="${W-PR+5}" y="${y+4}" font-size="11" fill="${mut}">${fmN(val,val>=100?0:2)}</text>`}
   const cl=x=>Math.min(W-PR-18,Math.max(PL+18,x));
   // 장중 고가·저가: 점선 + 속이 빈 점. 종가 기준 선 차트에 꼬리 끝값을 같이 보여 줌
@@ -633,7 +633,17 @@ function stkChart(d,v,evs,ma,hl){
   const xrS=XR.map(c=>{const col=c.g?up:dn,y=Y((ma.a[c.i]+ma.b[c.i])/2),x=xs[c.i],tx=cl(x),ty=c.g?Math.min(H-PB-4,y+18):Math.max(PT+10,y-12);
     return `<g><title>${c.g?"골든크로스":"데드크로스"} · ${d[c.i]} (50일선 ${c.g?"> ":"< "}200일선)</title><line pointer-events="none" x1="${x.toFixed(1)}" x2="${x.toFixed(1)}" y1="${PT}" y2="${H-PB}" stroke="${col}" stroke-width="1" stroke-dasharray="1 3" opacity=".7"/><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4.5" fill="var(--card)" stroke="${col}" stroke-width="2"/><text pointer-events="none" x="${tx.toFixed(1)}" y="${ty.toFixed(1)}" font-size="11" text-anchor="middle" fill="${col}" font-weight="700" style="paint-order:stroke;stroke:var(--card);stroke-width:3px">${c.g?"골든":"데드"} ${sd(d[c.i])}</text></g>`}).join("");
   const maS=ma?`<clipPath id="stkclip"><rect x="${PL}" y="${PT}" width="${W-PL-PR}" height="${H-PT-PB}"/></clipPath><g clip-path="url(#stkclip)" pointer-events="none">${mp(ma.a,"#14b8a6")}${mp(ma.b,"#ec4899")}</g>${xrS}`:"";
-  const maLg=`<span class="tabs" style="margin:0 12px 0 0;display:inline-flex"><button class="${ma?'on':''}" style="padding:1px 9px;font-size:11px" onclick="toggleMA()">이동평균선 ${ma?"끄기":"켜기"}</button></span>${ma?`<span style="margin-right:12px"><i style="width:14px;height:2px;background:#14b8a6;display:inline-block;vertical-align:middle"></i> 50일선</span><span style="margin-right:12px"><i style="width:14px;height:2px;background:#ec4899;display:inline-block;vertical-align:middle"></i> 200일선</span><span style="margin-right:12px"><i style="width:8px;height:8px;border-radius:50%;border:2px solid ${up};display:inline-block;vertical-align:middle"></i> 골든크로스 ${XR.filter(c=>c.g).length} · <i style="width:8px;height:8px;border-radius:50%;border:2px solid ${dn};display:inline-block;vertical-align:middle"></i> 데드크로스 ${XR.filter(c=>!c.g).length}</span>`:""}`;
+  let rsS="";if(rs){const H2=92,P2=10,B2=16,Y2=a=>P2+(100-a)/100*(H2-P2-B2),vis=rs.map(a=>a==null?null:a);let bands="",q="";
+    for(let i=0;i<n;){const a=vis[i];const k=a==null?0:a>=70?1:a<=30?-1:0;if(k===0){i++;continue}let j=i;while(j+1<n&&vis[j+1]!=null&&(k===1?vis[j+1]>=70:vis[j+1]<=30))j++;
+      const x0=i===0?xs[0]:(xs[i-1]+xs[i])/2,x1=j===n-1?xs[n-1]:(xs[j]+xs[j+1])/2,y0=k===1?Y2(100):Y2(30),y1=k===1?Y2(70):Y2(0);bands+=`<rect x="${x0.toFixed(1)}" y="${y0.toFixed(1)}" width="${Math.max(2,x1-x0).toFixed(1)}" height="${(y1-y0).toFixed(1)}" fill="${k===1?up:dn}" opacity=".16"/>`;i=j+1}
+    const pl=vis.map((a,i)=>a==null?null:xs[i].toFixed(1)+","+Y2(a).toFixed(1)).filter(Boolean).join(" "),last=vis[n-1];
+    rsS=`<svg viewBox="0 0 ${W} ${H2}" style="touch-action:pan-y;cursor:crosshair;margin-top:2px" onpointermove="stkHover(event)" onpointerleave="stkLeave()">${bands}
+      ${[70,30].map(a=>`<line x1="${PL}" x2="${W-PR}" y1="${Y2(a)}" y2="${Y2(a)}" stroke="${mut}" stroke-width=".8" stroke-dasharray="3 3" opacity=".7"/><text x="${W-PR+5}" y="${Y2(a)+4}" font-size="11" fill="${mut}">${a}</text>`).join("")}
+      <line x1="${PL}" x2="${W-PR}" y1="${Y2(50)}" y2="${Y2(50)}" stroke="${bd}" stroke-width=".8"/>
+      ${pl?`<polyline fill="none" stroke="#7c5cd6" stroke-width="1.4" points="${pl}"/>`:""}
+      <text x="${PL+2}" y="11" font-size="11" fill="${mut}">RSI(14)${last!=null?` <tspan font-weight="700" fill="${last>=70?up:last<=30?dn:"var(--tx)"}">${last.toFixed(0)}</tspan>`:""}</text>
+      <line id="sc-x2" pointer-events="none" y1="0" y2="${H2-B2}" stroke="${mut}" stroke-dasharray="3" visibility="hidden"/></svg>`}
+  const maLg=`<span class="tabs" style="margin:0 12px 0 0;display:inline-flex"><button class="${ma?'on':''}" style="padding:1px 9px;font-size:11px" onclick="toggleMA()">이동평균선 ${ma?"끄기":"켜기"}</button><button class="${rs?'on':''}" style="padding:1px 9px;font-size:11px" onclick="toggleRSI()">RSI ${rs?"끄기":"켜기"}</button></span>${ma?`<span style="margin-right:12px"><i style="width:14px;height:2px;background:#14b8a6;display:inline-block;vertical-align:middle"></i> 50일선</span><span style="margin-right:12px"><i style="width:14px;height:2px;background:#ec4899;display:inline-block;vertical-align:middle"></i> 200일선</span><span style="margin-right:12px"><i style="width:8px;height:8px;border-radius:50%;border:2px solid ${up};display:inline-block;vertical-align:middle"></i> 골든크로스 ${XR.filter(c=>c.g).length} · <i style="width:8px;height:8px;border-radius:50%;border:2px solid ${dn};display:inline-block;vertical-align:middle"></i> 데드크로스 ${XR.filter(c=>!c.g).length}</span>`:""}`;
   return `<div id="sc-rd">${STKV.rd}</div>
   <svg viewBox="0 0 ${W} ${H}" style="touch-action:pan-y;cursor:crosshair" onpointermove="stkHover(event)" onpointerleave="stkLeave()">${g}
     <path d="M${xs[0].toFixed(1)},${H-PB} L${pts.replace(/ /g," L")} L${xs[n-1].toFixed(1)},${H-PB} Z" fill="${ac}" opacity=".12"/>
@@ -642,7 +652,7 @@ function stkChart(d,v,evs,ma,hl){
     <circle cx="${xs[lo]}" cy="${ys[lo]}" r="3.2" fill="${dn}"/><text x="${cl(xs[lo])}" y="${ys[lo]+16}" font-size="11" text-anchor="middle" fill="${dn}">▼ ${hl?"종가 ":""}${fmN(v[lo])}</text>
     <text x="${PL}" y="${H-6}" font-size="11" fill="${mut}">${sd(d[0])}</text><text x="${(PL+W-PR)/2}" y="${H-6}" font-size="11" text-anchor="middle" fill="${mut}">${sd(d[n>>1])}</text><text x="${W-PR}" y="${H-6}" font-size="11" text-anchor="end" fill="${mut}">${sd(d[n-1])}</text>
     ${bfS}${mkS}<line id="sc-x" pointer-events="none" y1="${PT}" y2="${H-PB}" stroke="${mut}" stroke-dasharray="3" visibility="hidden"/><circle id="sc-dot" pointer-events="none" r="4" fill="${ac}" stroke="var(--card)" stroke-width="1.5" visibility="hidden"/></svg>
-  <div class="sub" style="margin:6px 0 0">${maLg}${bfLg}${lg}</div><div id="sc-mk" class="sub" style="margin:4px 0 0;min-height:18px">점을 누르면 내용이 보입니다 (같은 날 여러 건이면 겹쳐 보일 수 있습니다)</div>`;
+  ${rsS}<div class="sub" style="margin:6px 0 0">${maLg}${bfLg}${lg}</div><div id="sc-mk" class="sub" style="margin:4px 0 0;min-height:18px">점을 누르면 내용이 보입니다 (같은 날 여러 건이면 겹쳐 보일 수 있습니다)</div>`;
 }
 function stkHover(e){
   const g=STKV;if(!g)return;const r=e.currentTarget.getBoundingClientRect(),px=(e.clientX-r.left)/r.width*g.W;
@@ -650,13 +660,14 @@ function stkHover(e){
   const x=$("sc-x"),dot=$("sc-dot");if(!x||!dot)return;
   x.setAttribute("x1",g.xs[k]);x.setAttribute("x2",g.xs[k]);x.setAttribute("visibility","visible");
   dot.setAttribute("cx",g.xs[k]);dot.setAttribute("cy",g.ys[k]);dot.setAttribute("visibility","visible");
+  const x2=$("sc-x2");if(x2){x2.setAttribute("x1",g.xs[k]);x2.setAttribute("x2",g.xs[k]);x2.setAttribute("visibility","visible")}
   const ch=(g.v[k]/g.v[0]-1)*100;
-  $("sc-rd").innerHTML=`${g.d[k]} · 종가 <b>${fmN(g.v[k])}</b>${g.hl?` <span class="sub" style="margin:0">(장중 고 ${fmN(g.hl.hi[k])} · 저 ${fmN(g.hl.lo[k])})</span>`:""} · 기간 시작 대비 <b class="${ch>=0?'up':'dn'}">${ch>=0?'+':''}${ch.toFixed(1)}%</b>`;
+  $("sc-rd").innerHTML=`${g.d[k]} · 종가 <b>${fmN(g.v[k])}</b>${g.hl?` <span class="sub" style="margin:0">(장중 고 ${fmN(g.hl.hi[k])} · 저 ${fmN(g.hl.lo[k])})</span>`:""} · 기간 시작 대비 <b class="${ch>=0?'up':'dn'}">${ch>=0?'+':''}${ch.toFixed(1)}%</b>${g.rs&&g.rs[k]!=null?` · RSI <b>${g.rs[k].toFixed(0)}</b>${g.rs[k]>=70?" (과매수권)":g.rs[k]<=30?" (과매도권)":""}`:""}`;
 }
 function stkMk(i){const e=STKV&&STKV.mk&&STKV.mk[i],b=$("sc-mk");if(!e||!b)return;
   const u=/^https?:\/\//.test(e.u||"")?e.u:null;
   b.innerHTML=`<b>${sd(e.d)}</b> · ${esc(e.k)} · ${u?`<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(e.ti)} ↗</a>`:esc(e.ti)}${e.note?" · "+esc(e.note):""}`}
-function stkLeave(){const x=$("sc-x"),dot=$("sc-dot");if(x)x.setAttribute("visibility","hidden");if(dot)dot.setAttribute("visibility","hidden");if(STKV&&$("sc-rd"))$("sc-rd").innerHTML=STKV.rd}
+function stkLeave(){const x2=$("sc-x2");if(x2)x2.setAttribute("visibility","hidden");const x=$("sc-x"),dot=$("sc-dot");if(x)x.setAttribute("visibility","hidden");if(dot)dot.setAttribute("visibility","hidden");if(STKV&&$("sc-rd"))$("sc-rd").innerHTML=STKV.rd}
 function rangeBar(lo,hi,marks){
   const p=a=>Math.max(0,Math.min(100,(a-lo)/((hi-lo)||1)*100));
   return `<div class="rb">${marks.map(m=>`<i style="left:${p(m.v)}%;background:${m.c}"></i><span class="${m.pos}" style="left:${p(m.v)}%;color:${m.c}">${m.t}</span>`).join("")}</div>`;
@@ -690,7 +701,9 @@ const RV=[];
 })();
 function sma(v,k){const o=new Array(v.length).fill(null);let s=0;for(let i=0;i<v.length;i++){s+=v[i];if(i>=k)s-=v[i-k];if(i>=k-1)o[i]=s/k}return o}
 function rsi14(v){if(v.length<16)return null;let g=0,l=0;for(let i=1;i<=14;i++){const d=v[i]-v[i-1];if(d>=0)g+=d;else l-=d}g/=14;l/=14;for(let i=15;i<v.length;i++){const d=v[i]-v[i-1];g=(g*13+Math.max(d,0))/14;l=(l*13+Math.max(-d,0))/14}return l===0?100:100-100/(1+g/l)}
-let maOn=true;function toggleMA(){maOn=!maOn;renderStock()}
+let maOn=true,rsiOn=true;function toggleMA(){maOn=!maOn;renderStock()}function toggleRSI(){rsiOn=!rsiOn;renderStock()}
+function rsiSeries(v){const o=new Array(v.length).fill(null);if(v.length<16)return o;let g=0,l=0;for(let i=1;i<=14;i++){const d=v[i]-v[i-1];if(d>=0)g+=d;else l-=d}g/=14;l/=14;o[14]=l===0?100:100-100/(1+g/l);
+  for(let i=15;i<v.length;i++){const d=v[i]-v[i-1];g=(g*13+Math.max(d,0))/14;l=(l*13+Math.max(-d,0))/14;o[i]=l===0?100:100-100/(1+g/l)}return o}
 function rsSetS(k,r){RS[k]=r;renderStock()}
 function rsBtnsS(key,cur){return `<div class="tabs" style="margin:0">${RNG2.map(r=>`<button class="${r[0]===cur?'on':''}" onclick='rsSetS(${JSON.stringify(key)},"${r[0]}")'>${r[0]}</button>`).join("")}</div>`}
 const pctS=(a,b)=>(a==null||b==null||!b)?null:(a/b-1)*100;
@@ -1819,7 +1832,7 @@ function renderStock0(){
   const SP=[];if(S.vh&&S.vh.length===n){let sm=0;for(let i=0;i<n;i++){if(i>=20){const av=sm/20;if(av>0&&S.vh[i]>=3*av)SP.push({d:D[i],k:"거래량",ti:`거래량 급증 (20일 평균의 ${(S.vh[i]/av).toFixed(1)}배 · ${fmN(S.vh[i],0)}주)`,u:null,r:S.vh[i]/av})}sm+=S.vh[i];if(i>=20)sm-=S.vh[i-20]}SP.sort((a,b)=>b.r-a.r);SP.length=Math.min(SP.length,12)}
   const MA50=sma(V,50),MA200=sma(V,200);
   const MEV=[...SP,...(S.edates||[]).filter(e=>e.act!=null||e.d<=new Date().toISOString().slice(0,10)).map(e=>({d:e.d,k:"실적",ti:"실적 발표"+(e.sur!=null?` (EPS 서프라이즈 ${e.sur>=0?"+":""}${e.sur}%)`:e.act!=null?` (EPS ${e.act})`:""),u:null})),...((S.filings&&S.filings.ev)||[])];
-  const chart=`<section class="card c12"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><h2 style="margin:0">가격 차트 <span class="sub" style="margin:0">일별 종가${pxIn(S)?" · 점선은 장중 고가·저가":""}${short?" · 상장 이후 가용 구간":""} · 마우스를 올리면 값이 보입니다</span></h2><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><a class="lnk" style="margin:0;padding:3px 12px;font-size:12px" href="https://www.investing.com/search/?q=${encodeURIComponent(S.sym)}" target="_blank" rel="noopener noreferrer">investing.com 차트 ↗</a><div class="tabs" style="margin:0">${RANGES.map(r=>`<button class="${r[0]===curRange?'on':''}" onclick="setRange('${r[0]}')">${r[0]}</button>`).join("")}</div></div></div></div><div style="margin-top:8px">${stkChart(D.slice(st),V.slice(st),MEV,maOn?{a:MA50.slice(st),b:MA200.slice(st)}:null,pxIn(S)?{hi:S.px.hi.slice(st),lo:S.px.lo.slice(st)}:null)}</div></section>`;
+  const chart=`<section class="card c12"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><h2 style="margin:0">가격 차트 <span class="sub" style="margin:0">일별 종가${pxIn(S)?" · 점선은 장중 고가·저가":""}${short?" · 상장 이후 가용 구간":""} · 마우스를 올리면 값이 보입니다</span></h2><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><a class="lnk" style="margin:0;padding:3px 12px;font-size:12px" href="https://www.investing.com/search/?q=${encodeURIComponent(S.sym)}" target="_blank" rel="noopener noreferrer">investing.com 차트 ↗</a><div class="tabs" style="margin:0">${RANGES.map(r=>`<button class="${r[0]===curRange?'on':''}" onclick="setRange('${r[0]}')">${r[0]}</button>`).join("")}</div></div></div></div><div style="margin-top:8px">${stkChart(D.slice(st),V.slice(st),MEV,maOn?{a:MA50.slice(st),b:MA200.slice(st)}:null,pxIn(S)?{hi:S.px.hi.slice(st),lo:S.px.lo.slice(st)}:null,rsiOn?rsiSeries(V).slice(st):null)}</div></section>`;
   // 수익
   const E=S.earn||[];let earn;
   if(E.length){const rows=E.map((e,i)=>({...e,g:(i>0&&E[i-1].rev>0&&e.rev!=null)?(e.rev/E[i-1].rev-1)*100:null})).reverse();
