@@ -1515,21 +1515,61 @@ function finCard(S,tile,cur){
   return `<section class="card c12"><h2>현금·희석 <span class="sub" style="margin:0">현금 런웨이 · 부채 · 발행주식수 추이</span></h2>${tiles}${shChart(H,C("--mut"),C("--ac"),C("--dn"),S)}${shCmp(S)}${rwHtml(S,cur)}${tbl}${ol}
     <div class="sub" style="margin:8px 0 0">런웨이 = 현금·단기투자 ÷ 분기 평균 잉여현금흐름 소진액으로 계산한 단순 추정입니다. 투자 지출 계획, 신규 조달, 정부 지급 시점에 따라 크게 달라집니다. 주식 수가 빠르게 늘면 증자·주식 보상으로 기존 주주 지분이 희석된다는 뜻입니다. 야후 분기 재무제표 기준이라 최신 증자·전환사채 변동은 한 분기 늦게 반영됩니다.</div></section>`;
 }
-// 종목 비교표
-function compCard(order,cur0){
-  const rows=order.map(k=>{const S=STK.stocks[k];if(!S||!S.px||!S.px.v||S.px.v.length<2)return null;
+// 종목 비교표 (열 선택 · 열 클릭 정렬 · 열별 순위 색)
+const cmF1=x=>x==null?"-":fmN(x,1);
+const cmTwo=(a,b,f)=>(a==null&&b==null)?"-":`${a!=null?`<div>${f(a)} <span class="sub" style="margin:0">백로그</span></div>`:""}${b!=null?`<div>${f(b)} <span class="sub" style="margin:0">RPO</span></div>`:""}`;
+const cmBl=r=>r.cb!=null?r.cb:r.rp;
+const CMC=[
+ {id:"px",t:"현재가",l:"현재가",d:0,v:r=>r.last,c:r=>((!r.c||r.c==="USD")?"$":r.c+" ")+fmN(r.last)},
+ {id:"mc",t:"시가총액",l:"시가총액",d:0,v:r=>r.mcap>0?r.mcap:null,c:r=>mny(r.mcap,r.c)},
+ {id:"bl",t:"수주잔고",l:"수주잔고",d:0,v:r=>cmBl(r),c:r=>cmTwo(r.cb,r.rp,x=>mny(x,"USD"))},
+ {id:"mb",t:"시총÷수주잔고",l:`<span class="hlpb" onclick="event.stopPropagation();helpOpen('mb')">시총÷수주잔고 ⓘ</span>`,d:-1,v:r=>r.mcap>0&&cmBl(r)>0?r.mcap/cmBl(r):null,c:r=>cmTwo(r.cb,r.rp,x=>r.mcap>0?cmF1(r.mcap/x)+"배":"-")},
+ {id:"bt",t:"수주잔고÷연매출",l:"수주잔고÷연매출",d:1,v:r=>cmBl(r)>0&&r.ttm>0?cmBl(r)/r.ttm:null,c:r=>cmTwo(r.cb,r.rp,x=>r.ttm?cmF1(x/r.ttm)+"배":"-")},
+ {id:"ps",t:"PSR(연환산)",l:`<span class="hlpb" onclick="event.stopPropagation();helpOpen('psr')">PSR(연환산) ⓘ</span>`,d:-1,v:r=>r.psr>0?r.psr:null,c:r=>r.psr==null?"-":cmF1(r.psr)+"배"},
+ {id:"g",t:"올해 예상 매출 성장",l:"올해 예상 매출 성장",d:1,v:r=>r.g,c:r=>pcell(r.g)},
+ {id:"y1",t:"1년 수익률",l:"1년 수익률",d:1,v:r=>r.y1,c:r=>pcell(r.y1)+(r.full?"":"*")},
+ {id:"hi",t:"52주 고점 대비",l:"52주 고점 대비",d:1,v:r=>r.hi,c:r=>pcell(r.hi)+(r.hiI!=null?`<div class="sub" style="margin:0">장중 ${pcell(r.hiI)}</div>`:"")},
+ {id:"sh",t:"공매도",l:`<span class="hlpb" onclick="event.stopPropagation();helpOpen('short')">공매도(유통주식) ⓘ</span>`,d:-1,v:r=>r.sh,c:r=>r.sh==null?"-":r.sh.toFixed(1)+"%"},
+ {id:"rq",t:"현금 런웨이",l:"현금 런웨이",d:1,v:r=>r.fcf==null?null:r.fcf>=0?1e9:r.rq,c:r=>r.fcf==null?"-":r.fcf>=0?'<span class="up">흑자</span>':r.rq==null?"-":r.rq.toFixed(1)+"분기"},
+ {id:"dl",t:"주식 수 증가",l:"주식 수 증가",d:-1,v:r=>r.dil,c:r=>r.dil==null?"-":`<span class="${r.dil>5?'dn':''}">${r.dil>=0?"+":""}${r.dil.toFixed(1)}%</span>`}];
+let CMS=null,CMPO=null,CMP_OPEN=false;
+function cmLoad(){if(CMS)return CMS;let o=null;try{o=JSON.parse(localStorage.getItem("cmp_v1")||"null")}catch(e){}
+  CMS=Object.assign({hide:[],s:null,col:true},o||{});if(!Array.isArray(CMS.hide))CMS.hide=[];return CMS}
+function cmSave(){try{localStorage.setItem("cmp_v1",JSON.stringify({hide:CMS.hide,s:CMS.s,col:CMS.col}))}catch(e){}}
+function cmRe(){const e=document.getElementById("cmp-sec");if(e&&CMPO){const h=compCard(CMPO);if(h)e.outerHTML=h}}
+function cmTog(id){const S=cmLoad(),i=S.hide.indexOf(id);if(i>=0)S.hide.splice(i,1);else S.hide.push(id);if(S.s&&S.s.k===id&&i<0)S.s=null;cmSave();cmRe()}
+function cmSort(id){const S=cmLoad();if(!S.s||S.s.k!==id)S.s={k:id,o:"b"};else if(S.s.o==="b")S.s.o="w";else S.s=null;cmSave();cmRe()}
+function cmColor(){const S=cmLoad();S.col=!S.col;cmSave();cmRe()}
+function cmPanel(){CMP_OPEN=!CMP_OPEN;cmRe()}
+function cmReset(){const S=cmLoad();S.hide=[];S.s=null;S.col=true;cmSave();cmRe()}
+function compCard(order){
+  CMPO=order;const S0=cmLoad();
+  let rows=order.map(k=>{const S=STK.stocks[k];if(!S||!S.px||!S.px.v||S.px.v.length<2)return null;
     const V=S.px.v,D=S.px.d,n=V.length,I=S.info||{},VL=S.val||{},F=S.fin||{},R=(S.rev_est||[]).find(r=>r.p==="0y");
     const i1=cutIdx(D,12),full=D[0]<=new Date(Date.parse(D[n-1])-365*864e5).toISOString().slice(0,10);
     const i52=i1;let h=V[i52];for(let i=i52;i<n;i++)if(V[i]>h)h=V[i];
     let hiI=null;if(pxIn(S)){let hm=S.px.hi[i52];for(let i=i52;i<n;i++)if(S.px.hi[i]>hm)hm=S.px.hi[i];hiI=pctS(V[n-1],hm)}
     const rq=(F.fcf_q!=null&&F.fcf_q<0&&F.cash!=null)?F.cash/-F.fcf_q:null;
     const usd=!I.cur||I.cur==="USD",B1=S.bl&&S.bl.v!=null?{v:S.bl.v,rp:0}:(S.rpo&&S.rpo.v!=null?{v:S.rpo.v,rp:1}:null),bl=B1&&usd?B1:null;
-    return {k,name:S.name,c:I.cur,last:V[n-1],mcap:I.mcap,bl,cb:usd&&S.bl&&S.bl.v>0?S.bl.v:null,rp:usd&&S.rpo&&S.rpo.v>0?S.rpo.v:null,ttm:VL.ttm>0?VL.ttm:null,psr:VL.psr_a!=null?VL.psr_a:VL.psr,g:R&&R.g!=null?R.g:null,y1:pctS(V[n-1],V[i1]),full,hi:pctS(V[n-1],h),hiI,sh:I.short,rq,fcf:F.fcf_q,dil:F.sh_chg}}).filter(Boolean);
+    return {k,bond:S.kind==="bond",name:S.name,c:I.cur,last:V[n-1],mcap:I.mcap,bl,cb:usd&&S.bl&&S.bl.v>0?S.bl.v:null,rp:usd&&S.rpo&&S.rpo.v>0?S.rpo.v:null,ttm:VL.ttm>0?VL.ttm:null,psr:VL.psr_a!=null?VL.psr_a:VL.psr,g:R&&R.g!=null?R.g:null,y1:pctS(V[n-1],V[i1]),full,hi:pctS(V[n-1],h),hiI,sh:I.short,rq,fcf:F.fcf_q,dil:F.sh_chg}}).filter(Boolean);
   if(rows.length<2)return"";
-  const f1=x=>x==null?"-":fmN(x,1);
-  const two=(a,b,f)=>(a==null&&b==null)?"-":`${a!=null?`<div>${f(a)} <span class="sub" style="margin:0">백로그</span></div>`:""}${b!=null?`<div>${f(b)} <span class="sub" style="margin:0">RPO</span></div>`:""}`;
-  return `<section class="card c12"><h2>종목 비교 <span class="sub" style="margin:0">관심종목끼리 한눈에 · 행을 누르면 해당 종목으로 이동</span></h2><div class="scroll"><table><tr><th>종목</th><th>현재가</th><th>시가총액</th><th>수주잔고</th><th><span class="hlpb" onclick="event.stopPropagation();helpOpen('mb')">시총÷수주잔고 ⓘ</span></th><th>수주잔고÷연매출</th><th><span class="hlpb" onclick="event.stopPropagation();helpOpen('psr')">PSR(연환산) ⓘ</span></th><th>올해 예상 매출 성장</th><th>1년 수익률</th><th>52주 고점 대비</th><th><span class="hlpb" onclick="event.stopPropagation();helpOpen('short')">공매도(유통주식) ⓘ</span></th><th>현금 런웨이</th><th>주식 수 증가</th></tr>${rows.map(r=>`<tr style="cursor:pointer;${r.k===curSym?'font-weight:700':''}" onclick="pickStock('${esc(r.k)}')"><td>${esc(r.k)} <span class="sub" style="margin:0">${esc(r.name||"")}</span></td><td>${((!r.c||r.c==="USD")?"$":r.c+" ")+fmN(r.last)}</td><td>${mny(r.mcap,r.c)}</td><td>${two(r.cb,r.rp,x=>mny(x,"USD"))}</td><td>${two(r.cb,r.rp,x=>r.mcap>0?f1(r.mcap/x)+"배":"-")}</td><td>${two(r.cb,r.rp,x=>r.ttm?f1(x/r.ttm)+"배":"-")}</td><td>${r.psr==null?"-":f1(r.psr)+"배"}</td><td>${pcell(r.g)}</td><td>${pcell(r.y1)}${r.full?"":"*"}</td><td>${pcell(r.hi)}${r.hiI!=null?`<div class="sub" style="margin:0">장중 ${pcell(r.hiI)}</div>`:""}</td><td>${r.sh==null?"-":r.sh.toFixed(1)+"%"}</td><td>${r.fcf==null?"-":r.fcf>=0?'<span class="up">흑자</span>':r.rq==null?"-":r.rq.toFixed(1)+"분기"}</td><td>${r.dil==null?"-":`<span class="${r.dil>5?'dn':''}">${r.dil>=0?"+":""}${r.dil.toFixed(1)}%</span>`}</td></tr>`).join("")}</table></div>
-    <div class="sub" style="margin:8px 0 0">* 상장 1년 미만 종목은 상장 이후 수익률입니다. 52주 고점 대비는 종가 기준이고, 작은 글씨는 장중 고가 기준입니다. 비교 지표는 야후 파이낸스 값이라 종목별 수집 기준이 조금씩 다를 수 있습니다. 수주잔고는 두 기준을 함께 보여 줍니다. "백로그"는 회사가 실적 발표에서 밝힌 값(정의가 넓음), "RPO"는 SEC 공시의 회계상 수주잔고(확정 계약만)입니다. 두 값은 정의가 달라 같은 줄끼리 비교하세요. 한쪽만 있으면 그 줄만 나옵니다. 시총÷수주잔고는 낮을수록 시가총액이 계약 물량 대비 작다는 뜻이고, 수주잔고÷연매출은 계약 물량이 연 매출의 몇 배인지 보여 줍니다. 수주잔고가 없거나 미국 외 종목은 -로 나옵니다. PSR은 낮을수록 매출 대비 싸다는 뜻이지만 성장률·적자 규모와 함께 봐야 합니다.</div></section>`;
+  const cols=CMC.filter(c=>!S0.hide.includes(c.id));
+  // 정렬 (값이 없는 칸은 항상 맨 아래)
+  const sc=S0.s&&cols.find(c=>c.id===S0.s.k);
+  if(sc){const asc=(sc.d<0)===(S0.s.o==="b");rows=rows.map((r,i)=>({r,i,v:sc.v(r)})).sort((a,b)=>(a.v==null)-(b.v==null)||(a.v==null?a.i-b.i:(asc?a.v-b.v:b.v-a.v)||a.i-b.i)).map(x=>x.r)}
+  // 순위 색: 같은 열 안에서 상대 순위 (좋은 쪽 초록 · 나쁜 쪽 주황), 값이 3개 이상일 때만
+  const shade={};
+  if(S0.col)cols.forEach(c=>{if(!c.d)return;const rk=rows.filter(r=>!r.bond),vs=rk.map(r=>c.v(r)).filter(x=>x!=null);if(vs.length<3)return;
+    rk.forEach(r=>{const v=c.v(r);if(v==null)return;const better=vs.filter(x=>c.d>0?x>v:x<v).length,s=1-better/(vs.length-1),a=Math.abs(s-.5)*2*.32;
+      if(a>.02)shade[c.id+"|"+r.k]=`background:rgba(${s>=.5?"46,158,107":"212,87,15"},${a.toFixed(2)})`})});
+  const ind=c=>S0.s&&S0.s.k===c.id?` <span style="color:var(--gold,#b8860b)">${(c.d<0)===(S0.s.o==="b")?"▲":"▼"}</span>`:"";
+  const th=cols.map(c=>`<th style="cursor:pointer;white-space:nowrap" onclick="cmSort('${c.id}')" title="누르면 정렬 (좋은 순 → 나쁜 순 → 해제)">${c.l}${ind(c)}</th>`).join("");
+  const body=rows.map(r=>`<tr style="cursor:pointer;${r.k===curSym?'font-weight:700':''}" onclick="pickStock('${esc(r.k)}')"><td>${esc(r.k)} <span class="sub" style="margin:0">${esc(r.name||"")}</span></td>${cols.map(c=>`<td${shade[c.id+"|"+r.k]?` style="${shade[c.id+"|"+r.k]}"`:""}>${c.c(r)}</td>`).join("")}</tr>`).join("");
+  const chip=(on,fn,txt)=>`<button type="button" onclick="${fn}" style="padding:2px 9px;font-size:12px;border-radius:14px;border:1px solid var(--bd);cursor:pointer;font:inherit;font-size:12px;background:${on?"var(--tx)":"transparent"};color:${on?"var(--bg,#fff)":"var(--tx)"}">${txt}</button>`;
+  const ctl=`<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:8px 0 6px">${chip(CMP_OPEN,"cmPanel()","열 선택 "+(CMP_OPEN?"▴":"▾"))}${chip(S0.col,"cmColor()","순위 색 "+(S0.col?"켜짐":"꺼짐"))}${(S0.hide.length||S0.s||!S0.col)?chip(false,"cmReset()","초기화"):""}<span class="sub" style="margin:0">열 제목을 누르면 정렬${S0.col?" · 칸 색: 초록 = 그 열에서 상대적으로 좋은 쪽, 주황 = 나쁜 쪽":""}</span></div>`
+    +(CMP_OPEN?`<div style="display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px;padding:8px;border:1px solid var(--bd);border-radius:8px">${CMC.map(c=>chip(!S0.hide.includes(c.id),`cmTog('${c.id}')`,c.t)).join("")}</div>`:"");
+  return `<section class="card c12" id="cmp-sec"><h2>종목 비교 <span class="sub" style="margin:0">관심종목끼리 한눈에 · 행을 누르면 해당 종목으로 이동</span></h2>${ctl}<div class="scroll"><table><tr><th>종목</th>${th}</tr>${body}</table></div>
+    <div class="sub" style="margin:8px 0 0">* 상장 1년 미만 종목은 상장 이후 수익률입니다. 52주 고점 대비는 종가 기준이고, 작은 글씨는 장중 고가 기준입니다. 비교 지표는 야후 파이낸스 값이라 종목별 수집 기준이 조금씩 다를 수 있습니다. 수주잔고는 두 기준을 함께 보여 줍니다. "백로그"는 회사가 실적 발표에서 밝힌 값(정의가 넓음), "RPO"는 SEC 공시의 회계상 수주잔고(확정 계약만)입니다. 두 값은 정의가 달라 같은 줄끼리 비교하세요. 한쪽만 있으면 그 줄만 나옵니다. 시총÷수주잔고는 낮을수록 시가총액이 계약 물량 대비 작다는 뜻이고, 수주잔고÷연매출은 계약 물량이 연 매출의 몇 배인지 보여 줍니다. 수주잔고가 없거나 미국 외 종목은 -로 나옵니다. PSR은 낮을수록 매출 대비 싸다는 뜻이지만 성장률·적자 규모와 함께 봐야 합니다.<br><b>순위 색</b>은 같은 열 안에서 종목끼리 매긴 상대 순위일 뿐 절대적인 좋고 나쁨이 아닙니다. 채권 ETF(SGOV)는 순위에서 빼고, 값이 3개 이상일 때만 칠하며, 현재가·시가총액·수주잔고 금액은 좋고 나쁨이 없어 칠하지 않습니다. 방향은 높을수록 좋음(매출 성장·1년 수익률·52주 고점 대비·수주잔고÷연매출·현금 런웨이), 낮을수록 좋음(시총÷수주잔고·PSR·공매도·주식 수 증가)으로 정했습니다.</div></section>`;
 }
 // ── 적립식 투자 시뮬레이터: 과거 종가로 "매달 같은 금액을 샀다면"을 계산 (배당·세금·수수료 제외, 소수점 매수 가정) ──
 const DCP=[["1년",12],["2년",24],["3년",36],["5년",60],["전체",0]],DCA={per:"3년",fq:"월",a:{},spy:true,qqq:true};let DCC=null;
