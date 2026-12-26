@@ -360,11 +360,16 @@ function fxRow(label,dates,vals,up,dn,ac,mut,fmt,avg){
     <svg viewBox="0 0 ${W} ${H}"${hh[0]}>${avg==null?"":`<line x1="0" x2="${W}" y1="${y(avg)}" y2="${y(avg)}" stroke="${mut}" stroke-dasharray="3" stroke-width=".8"/>`}${hl(hi,up)}${hl(lo,dn)}<polyline fill="none" stroke="${ac}" stroke-width="1.4" points="${pts}"/><circle cx="${x(hi)}" cy="${y(vals[hi])}" r="2.4" fill="${up}"/><circle cx="${x(lo)}" cy="${y(vals[lo])}" r="2.4" fill="${dn}"/>${hh[1]}</svg>
     <div style="font-size:12px;display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap"><span class="up">▲ 고점 ${fm(vals[hi])} (${dt(hi)})</span><span class="dn">▼ 저점 ${fm(vals[lo])} (${dt(lo)})</span></div></div>`;
 }
+function fxPos(dates,vals,cur){
+  const n=vals.length;if(n<20)return"";const t1=Date.parse(dates[n-1]),cut=t1-365*864e5;let i0=dates.findIndex(d=>Date.parse(d)>=cut);if(i0<0)i0=0;
+  const w=vals.slice(i0).filter(v=>v!=null);if(w.length<20)return"";
+  const c=cur!=null&&isFinite(cur)?cur:w[w.length-1],hi=Math.max(c,...w),lo=Math.min(c,...w),p=Math.max(0,Math.min(100,(c-lo)/((hi-lo)||1)*100)),full=(t1-Date.parse(dates[i0]))/864e5>=330,fm=v=>v.toLocaleString(undefined,{maximumFractionDigits:2});
+  return `<div style="margin-top:10px;padding-top:8px;border-top:1px solid var(--bd)"><div class="sub" style="margin:0 0 5px"><b style="color:var(--tx)">${full?"52주":"가용 구간"} 위치</b> · 범위의 ${Math.round(p)}% 지점</div><div style="position:relative;height:6px;border-radius:3px;background:linear-gradient(90deg,var(--dn),var(--bd),var(--up));opacity:.85"><i style="position:absolute;left:calc(${p}% - 3px);top:-3px;width:6px;height:12px;border-radius:2px;background:var(--tx)"></i></div><div class="sub" style="margin:4px 0 0;display:flex;justify-content:space-between"><span>저점 ${fm(lo)}</span><span>고점 ${fm(hi)}</span></div><div class="sub" style="margin:2px 0 0">고점 대비 ${((c/hi-1)*100).toFixed(1)}% · 저점 대비 +${((c/lo-1)*100).toFixed(1)}%</div></div>`}
 function fxCard(f,idx,ac,up,dn,mut){
   const Hh=DATA.fx_hist;
   if(!Hh||!Hh.dates||!Hh.v||!Hh.v[idx]) return fxShort(f,ac,up,dn,mut);
   const cur=RS[f[0]]||"1년",sl=rsSlice({d:Hh.dates,v:Hh.v[idx]},cur,RNG2);
-  return `<div class="mini"><div class="sub" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:4px"><span>${f[0]}</span>${rsBtns(f[0],cur,RNG2)}</div><div class="big">${f[1].toLocaleString()}</div>${fxRow(sl.lab,sl.h.d,sl.h.v,up,dn,ac,mut)}</div>`;
+  return `<div class="mini"><div class="sub" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:4px"><span>${f[0]}</span>${rsBtns(f[0],cur,RNG2)}</div><div class="big">${f[1].toLocaleString()}</div>${fxRow(sl.lab,sl.h.d,sl.h.v,up,dn,ac,mut)}${fxPos(Hh.dates,Hh.v[idx],f[1])}</div>`;
 }
 function rateRow(h,mult,nd,unit,zero,up,dn,ac,mut,lab){
   const d=h.d,v=h.v.map(a=>a*mult),n=v.length,W=200,H=50,P=5;
@@ -378,11 +383,16 @@ function rateRow(h,mult,nd,unit,zero,up,dn,ac,mut,lab){
   const pts=v.map((a,k)=>x(k).toFixed(1)+","+y(a).toFixed(1)).join(" ");
   const ch=v[n-1]-v[0],hh=hv(d,v,x,y,fv,H,mut,ac);
   const hl=(k,c)=>`<line x1="0" x2="${W}" y1="${y(v[k])}" y2="${y(v[k])}" stroke="${c}" stroke-dasharray="2 3" stroke-width=".7" opacity=".7"/>`;
+  let invS="",invT="";
+  if(zero&&/역전/.test(zero)){const rs=[];let k=0;while(k<n){if(v[k]<0){let j=k;while(j+1<n&&v[j+1]<0)j++;rs.push([k,j]);k=j+1}else k++}
+    invS=rs.map(([a,b])=>{const xa=x(a),xb=b+1<n?x(b+1):W;return`<rect x="${xa.toFixed(1)}" y="0" width="${Math.max(1.5,xb-xa).toFixed(1)}" height="${H}" fill="${dn}" opacity=".18"/>`}).join("");
+    let ms=0;for(let q=0;q<n-1;q++)if(v[q]<0)ms+=Date.parse(d[q+1])-Date.parse(d[q]);const mo=Math.round(ms/864e5/30.4);
+    invT=` · 파란 음영 = 역전 구간 (${mo>0?"이 기간 중 약 "+mo+"개월":"이 기간에는 역전 없음"}${v[n-1]<0?", 현재 역전 중":""})`}
   const z=zero?`<line x1="0" x2="${W}" y1="${y(0)}" y2="${y(0)}" stroke="${mut}" stroke-width=".9"/><text x="2" y="${y(0)-2}" font-size="6" fill="${mut}">0</text>`:"";
   return `<div style="margin-top:8px;padding-top:6px;border-top:1px solid var(--bd)"><div style="font-size:12px"><b>${lab||((t1-t0)/864e5>=330?"1년":"가용 구간")}</b> <span class="sub" style="margin:0">${dt(0)} ~ ${dt(n-1)} · 시작 대비</span> <b class="${ch>=0?'up':'dn'}">${fd(ch)}</b></div>
-    <svg viewBox="0 0 ${W} ${H}"${hh[0]}>${z}${hl(hi,up)}${hl(lo,dn)}<polyline fill="none" stroke="${ac}" stroke-width="1.4" points="${pts}"/><circle cx="${x(hi)}" cy="${y(v[hi])}" r="2.4" fill="${up}"/><circle cx="${x(lo)}" cy="${y(v[lo])}" r="2.4" fill="${dn}"/>${hh[1]}</svg>
+    <svg viewBox="0 0 ${W} ${H}"${hh[0]}>${invS}${z}${hl(hi,up)}${hl(lo,dn)}<polyline fill="none" stroke="${ac}" stroke-width="1.4" points="${pts}"/><circle cx="${x(hi)}" cy="${y(v[hi])}" r="2.4" fill="${up}"/><circle cx="${x(lo)}" cy="${y(v[lo])}" r="2.4" fill="${dn}"/>${hh[1]}</svg>
     <div style="font-size:12px;display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap"><span class="up">▲ 고점 ${fv(v[hi])} (${dt(hi)})</span><span class="dn">▼ 저점 ${fv(v[lo])} (${dt(lo)})</span></div>
-    ${zero?`<div class="sub" style="margin:2px 0 0">${zero}</div>`:""}</div>`;
+    ${zero?`<div class="sub" style="margin:2px 0 0">${zero}${invT}</div>`:""}</div>`;
 }
 const RS={},RNG=[["1년",365],["3년",1095],["5년",1826],["전체",0]],RNG2=[["6개월",183],["1년",365],["5년",1826],["전체",0]];
 function rsSet(k,r){RS[k]=r;render()}
@@ -517,10 +527,20 @@ function phaseCard(up,dn,ac,mut){
     heatTile=`<div class="tile" style="border-left:4px solid ${hc}"><div class="sub" style="margin:0">종합 시장 열기</div><div class="big" style="font-size:18px">${esc(HT.label||"")} <span style="font-size:14px;font-weight:600">${(+HT.latest).toFixed(1)}</span></div><div class="sub" style="margin:0">0~100 · 50 이상 과열 쪽${dl!=null?` · 한 달 전보다 ${dl>=0?"+":""}${dl.toFixed(1)}`:""}${HT.asof?` · 기준 ${esc(String(HT.asof).slice(5))}`:""}</div></div>`}
   const worst=S.filter(x=>x.lvl===2).map(x=>x.n+" "+x.txt),watch=S.filter(x=>x.lvl===1).map(x=>x.n+" "+x.txt);
   const one=G.map(g=>{const x=sc(g);return x?g+" "+lab[g](x.s)[0]:""}).filter(Boolean).join(" · ");
-  const tr=S.map(x=>`<tr><td style="text-align:left;white-space:nowrap"><span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${wc(x.lvl)};margin-right:6px"></span>${x.g}</td><td style="text-align:left;white-space:nowrap"><b>${HLPN[x.n]?`<span class="hlpb" onclick="helpOpen('${HLPN[x.n]}')">${esc(x.n)} ⓘ</span>`:esc(x.n)}</b><div class="sub" style="margin:0">${esc(x.desc)}</div></td><td style="white-space:nowrap"><b>${esc(x.txt)}</b></td><td style="white-space:nowrap"><b style="color:${wc(x.lvl)}">${["양호","주의","경고"][x.lvl]}</b></td><td class="sub" style="margin:0;text-align:left;min-width:260px">${esc(x.rule)}</td></tr>`).join("");
+  const hs0=m=>m&&(m.hist||(m.dates?{d:m.dates,v:m.series}:null));
+  const SRF={"장단기 금리차 (10Y−3M)":D.yh&&D.yh.spread,"하이일드 스프레드":hyH,"VIX (공포지수)":hs0(mI(/VIX/)),"CPI (전년 대비)":cp&&cp.h,"근원 PCE (전년 대비)":pc&&pc.h,"10년 실질금리":rr&&rr.h,"M2 통화량 (전년 대비)":m2&&m2.h};
+  const posTd=x=>{const ser=SRF[x.n],s=ser&&ser.v?ser.v.filter(v=>v!=null&&isFinite(v)):null;if(!s||s.length<24||x.val==null||!isFinite(x.val))return`<td class="sub" style="margin:0;white-space:nowrap">-</td>`;
+    const p=Math.round(s.filter(v=>v<=x.val).length/s.length*100),y0=ser.d&&ser.d[0]?String(ser.d[0]).slice(0,4):"",lab=p>=50?`상위 ${Math.max(1,100-p)}%`:`하위 ${Math.max(1,p)}%`;
+    return`<td style="white-space:nowrap" title="${y0}년 이후 ${s.length}개 관측 중 현재 값의 위치 (0%=가장 낮음, 100%=가장 높음)"><div style="width:84px;height:6px;border-radius:3px;background:var(--bd);position:relative;margin:2px 0 4px"><i style="position:absolute;left:calc(${p}% - 3px);top:-2px;width:6px;height:10px;border-radius:2px;background:var(--ac)"></i></div><span class="sub" style="margin:0">${lab}${y0?" · "+y0+"~":""}</span></td>`};
+  const todayK=new Date(Date.now()-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,10),LVN=["양호","주의","경고"];
+  const PV=(()=>{if(!PHH||!Array.isArray(PHH.names)||!Array.isArray(PHH.days))return null;const p=PHH.days.filter(q=>q.d<todayK).slice(-1)[0];if(!p||!Array.isArray(p.l))return null;const m={};PHH.names.forEach((o,i)=>{if(p.l[i]!=null)m[o.n]=p.l[i]});return{d:p.d,m}})();
+  const chg1=x=>{if(!PV||PV.m[x.n]==null||PV.m[x.n]===x.lvl)return"";const w=x.lvl>PV.m[x.n];return`<div class="sub" style="margin:0;color:${w?"#d9363e":"#2f9e5b"}">${w?"▲ 악화":"▼ 개선"} · ${PV.d.slice(5)} ${LVN[PV.m[x.n]]}→${LVN[x.lvl]}</div>`};
+  const wsr=PV?S.filter(x=>PV.m[x.n]!=null&&x.lvl>PV.m[x.n]):[],bsr=PV?S.filter(x=>PV.m[x.n]!=null&&x.lvl<PV.m[x.n]):[];
+  const chgLine=PV?`<div class="sub" style="margin:4px 0 0"><b>직전 기록(${PV.d.slice(5)}) 대비</b> ${wsr.length||bsr.length?`${wsr.length?`<b style="color:#d9363e">악화 ${wsr.length}</b> (${wsr.map(x=>esc(x.n)).join(", ")})`:""}${wsr.length&&bsr.length?" · ":""}${bsr.length?`<b style="color:#2f9e5b">개선 ${bsr.length}</b> (${bsr.map(x=>esc(x.n)).join(", ")})`:""}`:"바뀐 지표 없음"}</div>`:"";
+  const tr=S.map(x=>`<tr><td style="text-align:left;white-space:nowrap"><span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${wc(x.lvl)};margin-right:6px"></span>${x.g}</td><td style="text-align:left;white-space:nowrap"><b>${HLPN[x.n]?`<span class="hlpb" onclick="helpOpen('${HLPN[x.n]}')">${esc(x.n)} ⓘ</span>`:esc(x.n)}</b><div class="sub" style="margin:0">${esc(x.desc)}</div></td><td style="white-space:nowrap"><b>${esc(x.txt)}</b></td>${posTd(x)}<td style="white-space:nowrap"><b style="color:${wc(x.lvl)}">${["양호","주의","경고"][x.lvl]}</b>${chg1(x)}</td><td class="sub" style="margin:0;text-align:left;min-width:260px">${esc(x.rule)}</td></tr>`).join("");
   return `<section class="card c12">${head}<div style="font-size:15px;margin:8px 0 10px"><b>${esc(one)}</b></div><div class="stats" style="margin-top:0">${chips}${heatTile}</div>
-  ${worst.length?`<div class="sub" style="margin:10px 0 0"><b style="color:#d9363e">경고</b>: ${worst.map(esc).join(" · ")}</div>`:""}${watch.length?`<div class="sub" style="margin:4px 0 0"><b style="color:#d99a00">주의</b>: ${watch.map(esc).join(" · ")}</div>`:""}
-  <div class="scroll"><table><tr><th style="text-align:left;white-space:nowrap">구분</th><th style="text-align:left;white-space:nowrap">지표</th><th style="white-space:nowrap">현재</th><th style="white-space:nowrap">상태</th><th style="text-align:left;min-width:260px">기준</th></tr>${tr}</table></div>
+  ${worst.length?`<div class="sub" style="margin:10px 0 0"><b style="color:#d9363e">경고</b>: ${worst.map(esc).join(" · ")}</div>`:""}${watch.length?`<div class="sub" style="margin:4px 0 0"><b style="color:#d99a00">주의</b>: ${watch.map(esc).join(" · ")}</div>`:""}${chgLine}
+  <div class="scroll"><table><tr><th style="text-align:left;white-space:nowrap">구분</th><th style="text-align:left;white-space:nowrap">지표</th><th style="white-space:nowrap">현재</th><th style="white-space:nowrap" title="이 지표의 과거 이력 중 현재 값이 어디쯤인지">역사 속 위치</th><th style="white-space:nowrap">상태</th><th style="text-align:left;min-width:260px">기준</th></tr>${tr}</table></div>
   ${phHist(S,wc)}
   <div class="sub" style="margin:10px 0 0">이 요약은 제가 정한 임계값에 현재 값이 해당하는지를 세는 규칙이며(코드 상단 <code>PH</code> 설정에서 숫자만 바꿔 조정 가능), 경제 전문가의 판단이나 예측이 아닙니다. 지표마다 발표 시차가 있고(고용·물가는 한 달 전 값), 전례 없는 충격은 규칙이 잡지 못합니다. 하이일드 스프레드·실질금리·CPI·근원 PCE·M2는 수준이 아니라 3개월 변화의 방향(앞의 넷은 오르는 쪽, M2는 줄어드는 쪽)으로 판정하는데, 그 방향이 이어질 때 시장이 약해지는 경향이 있다는 것일 뿐 매매 시점을 알려 주는 신호가 아닙니다. 투자 판단에는 참고용으로만 쓰세요.</div></section>`;
 }
@@ -528,6 +548,16 @@ function phaseCard(up,dn,ac,mut){
 const RNG3=[["6개월",183],["1년",365],["3년",1095],["5년",1826]],HPC=["#8e63d2","#2a9d8f","#e08a2b","#7f8c2e"],HPON={};
 function hpT(n,on){HPON[n]=on;render()}
 // 종합 시장 열기: 50 이상은 빨강, 50 미만은 파랑으로 선을 나눠 그림. 6개월·1년·3년·5년 버튼(장기 이력이 있을 때)
+function heatAnalog(H){
+  const IM=DATA.idx_m&&DATA.idx_m["S&P 500"],hs=H.hist;
+  if(!IM||!IM.m||!IM.v||IM.m.length<24||!hs||!hs.d||hs.d.length<30)return"";
+  const hm={};hs.d.forEach((d,i)=>{if(hs.v[i]!=null)hm[d.slice(0,7)]=hs.v[i]});
+  const B=[["차가움 (40 미만)",v=>v<40],["보통 (40~60)",v=>v>=40&&v<=60],["뜨거움 (60 초과)",v=>v>60]],cur=B.findIndex(b=>b[1](H.latest));
+  const rows=B.map(([nm,f],bi)=>{const a6=[],a12=[];let n=0;
+    IM.m.forEach((m,i)=>{const h=hm[m];if(h==null||!f(h))return;n++;if(IM.v[i+6]!=null)a6.push(IM.v[i+6]/IM.v[i]-1);if(IM.v[i+12]!=null)a12.push(IM.v[i+12]/IM.v[i]-1)});
+    const cell=a=>{if(a.length<4)return`<td class="sub" style="margin:0">표본 부족 (${a.length}개월)</td>`;const av=a.reduce((p,c)=>p+c,0)/a.length*100,up_=a.filter(v=>v>0).length/a.length*100;return`<td><b class="${av>=0?"up":"dn"}">${av>=0?"+":""}${av.toFixed(1)}%</b> <span class="sub" style="margin:0">상승 ${up_.toFixed(0)}% · ${a.length}개월</span></td>`};
+    return`<tr${bi===cur?' style="background:rgba(184,134,11,.12)"':""}><td style="text-align:left;white-space:nowrap"><b>${nm}</b>${bi===cur?' <span class="sub" style="margin:0">◀ 지금</span>':""}</td><td>${n}개월</td>${cell(a6)}${cell(a12)}</tr>`}).join("");
+  return`<div style="margin-top:14px;padding-top:10px;border-top:1px solid var(--bd)"><b style="font-size:13px">과거에 열기 점수가 비슷했을 때 S&amp;P 500은?</b><div class="sub" style="margin:2px 0 6px">월말 열기 점수 구간별로, 그 뒤 6개월·12개월 동안 S&amp;P 500 월말 종가가 어떻게 움직였는지 평균을 냈습니다.</div><div class="scroll"><table><tr><th style="text-align:left">그때 열기 점수</th><th>해당 달</th><th>6개월 뒤 평균</th><th>12개월 뒤 평균</th></tr>${rows}</table></div><div class="sub" style="margin:6px 0 0">열기 이력(최근 약 5년)과 겹치는 달만 쓰고, 연속된 달은 같은 장세를 반복해서 세기 때문에 표본이 보이는 개수보다 훨씬 적습니다. 과거 평균일 뿐 앞날을 알려주지 않으며, 표본이 4개월 미만인 칸은 계산하지 않습니다.</div></div>`}
 function heatBox(H,up,dn,mut,ac){
   const hist=H.hist&&H.hist.d&&H.hist.d.length>=10?H.hist:null,cur=RS.heat||"1년";
   let d=null,v=H.series,n=null,lab="",PS=null;
@@ -559,7 +589,7 @@ function heatBox(H,up,dn,mut,ac){
     ${note}
     <div style="font-size:13px;margin-top:6px;display:flex;flex-wrap:wrap;gap:6px 16px">${H.parts.map((p,i)=>{const sc=p.score==null?"-":p.score===0?`0 <span style="color:${dn};font-size:11px" title="평균보다 표준편차 2배 이상 낮아 점수가 0에서 멈춘 상태">▼하한</span>`:p.score===100?`100 <span style="color:${up};font-size:11px" title="평균보다 표준편차 2배 이상 높아 점수가 100에서 멈춘 상태">▲상한</span>`:p.score,dt=p.asof?` <span class="sub" style="margin:0;font-size:11px">${fm(p.asof)}</span>`:"";return PS?`<label style="cursor:pointer;display:inline-flex;align-items:center;gap:5px"><input type="checkbox" ${HPON[p.name]?"checked":""} onchange='hpT(${JSON.stringify(p.name)},this.checked)'><i style="display:inline-block;width:14px;height:3px;background:${HPC[i%HPC.length]};border-radius:2px"></i>${p.name} <b>${sc}</b>${dt}</label>`:`<span>${p.name} <b>${sc}</b>${dt}</span>`}).join("")}</div>
     <div class="sub" style="margin:4px 0 0">${PS?"체크하면 그 지표의 점수 추이가 차트에 겹쳐 그려집니다. ":""}날짜는 각 지표의 최신 기준일입니다(한국 지표는 발표가 2~3일 늦음). <b>▼하한·▲상한</b>은 평균에서 표준편차 2배 이상 벗어나 점수가 0·100에서 멈춘 상태로, 그보다 더 벗어나도 구분하지 못합니다.</div>
-    <div class="sub" style="margin:6px 0 0">네 지표를 각각 자기 평균과 비교해(표준편차 기준, ±2에서 자름) 0~100으로 바꾸고 똑같은 비중으로 평균 낸 값입니다. 비교 기준은 각 시점마다 그때까지의 최근 평균으로, 예탁금·신용융자는 직전 1년, VIX·하이일드는 직전 5년입니다(데이터가 짧으면 가능한 기간). 예탁금·신용융자는 많을수록, VIX·하이일드 스프레드는 낮을수록 점수가 올라갑니다. 50보다 높으면 평균보다 뜨겁다는 뜻이고, 투자 판단용 신호가 아니라 참고 지표입니다.</div></div>`;
+    <div class="sub" style="margin:6px 0 0">네 지표를 각각 자기 평균과 비교해(표준편차 기준, ±2에서 자름) 0~100으로 바꾸고 똑같은 비중으로 평균 낸 값입니다. 비교 기준은 각 시점마다 그때까지의 최근 평균으로, 예탁금·신용융자는 직전 1년, VIX·하이일드는 직전 5년입니다(데이터가 짧으면 가능한 기간). 예탁금·신용융자는 많을수록, VIX·하이일드 스프레드는 낮을수록 점수가 올라갑니다. 50보다 높으면 평균보다 뜨겁다는 뜻이고, 투자 판단용 신호가 아니라 참고 지표입니다.</div>${heatAnalog(H)}</div>`;
 }
 
 // ===== 일정 캘린더 (매크로 일정 events.json + 종목 일정 stocks.json·notes.json) =====
