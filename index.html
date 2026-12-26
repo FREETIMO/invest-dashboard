@@ -1207,6 +1207,15 @@ function rwHtml(S,cur){
     <div id="rw-out" style="margin-top:8px">${rwOut(S,cur)}</div>
     <div class="sub" style="margin:8px 0 0">추가 유입 현금에는 계약금처럼 앞으로 들어올 돈을 직접 넣습니다(예: 입금 확인된 금액). 입금 시점이 분기 공시에 나오기 전이면 비워 두세요. 최소 유지 현금은 이 밑으로 내려가기 전에 증자할 것으로 보는 선입니다. 소진 증가율은 투자 확대로 소진이 분기마다 늘어난다고 볼 때 넣습니다. 분기 재무제표 기준 현금에서 출발한 단순 추정이라, 마지막 분기 이후의 증자나 입금은 반영되지 않습니다.</div></div>`}
 // 현금·희석 카드
+function shCmp(S){
+  const rows=Object.keys(STK.stocks||{}).map(k=>{const s=STK.stocks[k],F=s&&s.fin;if(!F||F.sh_chg==null)return null;
+    const H=(F.hist||[]).filter(x=>x.sh>0),yo=H.length>=5?(H[H.length-1].sh/H[H.length-5].sh-1)*100:null;
+    return{k,name:s.name||"",c:F.sh_chg,span:F.sh_span||4,yo,rq:(F.fcf_q!=null&&F.fcf_q<0&&F.cash!=null)?F.cash/-F.fcf_q:null}}).filter(Boolean).sort((a,b)=>b.c-a.c);
+  if(rows.length<2)return"";
+  const mx=Math.max(25,...rows.map(r=>Math.abs(r.c))),vals=rows.map(r=>r.c).sort((a,b)=>a-b),med=vals.length%2?vals[(vals.length-1)/2]:(vals[vals.length/2-1]+vals[vals.length/2])/2;
+  const row=r=>{const w=Math.max(1,Math.abs(r.c)/mx*100),cur=r.k===S.sym,col=r.c>25?"#d9363e":r.c>10?"#d99a00":"var(--ac)";
+    return `<tr style="${cur?"font-weight:700":""};cursor:pointer" onclick="pickStock('${esc(r.k)}')"><td>${esc(r.k)} <span class="sub" style="margin:0">${esc(r.name)}</span></td><td style="width:45%"><div style="background:var(--bd);border-radius:3px;height:10px"><div style="width:${w.toFixed(1)}%;height:10px;border-radius:3px;background:${col};opacity:${cur?1:.55}"></div></div></td><td style="text-align:right">${r.c>=0?"+":""}${r.c.toFixed(1)}%</td><td style="text-align:right">${r.rq==null?"-":r.rq.toFixed(1)+"분기"}</td></tr>`};
+  return `<div class="sub" style="margin:14px 0 2px"><b style="color:var(--tx)">관심종목 주식 수 증가율 비교</b> · 최근 ${rows[0].span}분기 기준 · 중앙값 ${med>=0?"+":""}${med.toFixed(1)}% · 막대는 25%를 기준으로 그립니다 (10% 초과 주황, 25% 초과 붉은색)</div><div class="scroll"><table><tr><th>종목</th><th></th><th style="text-align:right">증가율</th><th style="text-align:right">현금 런웨이</th></tr>${rows.map(row).join("")}</table></div><div class="sub" style="margin:4px 0 0">행을 누르면 해당 종목으로 이동합니다. 런웨이가 짧은데 증가율도 높은 종목이 증자를 더 자주 할 가능성이 큽니다. 야후 분기 재무 기준이라 종목마다 보고 시점이 달라 한두 분기 차이가 있을 수 있습니다.</div>`}
 function shChart(H,mut,ac,dn){
   const P=H.filter(x=>x.sh>0);if(P.length<3)return"";
   const W=900,Ht=200,L=62,R=14,T=20,B=28,mn=Math.min(...P.map(x=>x.sh)),mx=Math.max(...P.map(x=>x.sh)),lo=mn*0.92,hi=mx*1.04,
@@ -1230,7 +1239,7 @@ function finCard(S,tile,cur){
     tbl=`<div class="sub" style="margin:14px 0 2px">분기별 이력 (최근 ${H.length}분기)</div><div class="scroll"><table><tr><th>분기말</th><th>현금·단기투자</th><th>총부채</th><th>순현금</th><th>분기 잉여현금흐름</th><th>발행주식수</th><th>전분기 대비</th></tr>${rows.map(r=>`<tr><td>${sd(r.q)}</td><td>${mny(r.cash,cur)}</td><td>${mny(r.debt,cur)}</td><td class="${r.nc==null?'':r.nc>=0?'up':'dn'}">${mny(r.nc,cur)}</td><td class="${r.fcf==null?'':r.fcf>=0?'up':'dn'}">${mny(r.fcf,cur)}</td><td>${r.sh==null?"-":fmN(r.sh,0)}</td><td>${r.g==null?"-":`<span class="${r.g>1?'dn':''}">${r.g>=0?"+":""}${r.g.toFixed(1)}%</span>`}</td></tr>`).join("")}</table></div>`}
   const off=((FL&&FL.ev)||[]).filter(e=>e.k==="발행").slice(-5).reverse();
   const ol=off.length?`<div class="sub" style="margin:12px 0 2px">최근 증권 발행 공시 (증자·자금 조달 신호)</div><div class="lst">${off.map(e=>`<div><span class="tg r" style="margin:0 6px 0 0">발행</span><b>${sd(e.d)}</b> ${/^https?:\/\//.test(e.u||"")?`<a href="${esc(e.u)}" target="_blank" rel="noopener noreferrer">${esc(e.ti)} ↗</a>`:esc(e.ti)}</div>`).join("")}</div>`:"";
-  return `<section class="card c12"><h2>현금·희석 <span class="sub" style="margin:0">현금 런웨이 · 부채 · 발행주식수 추이</span></h2>${tiles}${shChart(H,C("--mut"),C("--ac"),C("--dn"))}${rwHtml(S,cur)}${tbl}${ol}
+  return `<section class="card c12"><h2>현금·희석 <span class="sub" style="margin:0">현금 런웨이 · 부채 · 발행주식수 추이</span></h2>${tiles}${shChart(H,C("--mut"),C("--ac"),C("--dn"))}${shCmp(S)}${rwHtml(S,cur)}${tbl}${ol}
     <div class="sub" style="margin:8px 0 0">런웨이 = 현금·단기투자 ÷ 분기 평균 잉여현금흐름 소진액으로 계산한 단순 추정입니다. 투자 지출 계획, 신규 조달, 정부 지급 시점에 따라 크게 달라집니다. 주식 수가 빠르게 늘면 증자·주식 보상으로 기존 주주 지분이 희석된다는 뜻입니다. 야후 분기 재무제표 기준이라 최신 증자·전환사채 변동은 한 분기 늦게 반영됩니다.</div></section>`;
 }
 // 종목 비교표
