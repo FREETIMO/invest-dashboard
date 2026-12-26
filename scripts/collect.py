@@ -176,6 +176,15 @@ def heat_history(src):
              "p": [{"name": b[0]["name"], "v": [None if rows[d][k] is None else round(rows[d][k], 1) for d in th]} for k, b in enumerate(base)]},
             [{"name": b[0]["name"], "from": first[k]} for k, b in enumerate(base)])
 
+def fill_stale(mk, old_mk):
+    """이번에 수집한 지표(mk)에 없는 지표는 지난번 값을 같은 자리에 끼워 넣고 stale 표시를 붙인다(화면에서 카드가 통째로 사라지지 않게)."""
+    out = [{k: v for k, v in m.items() if k != "stale"} for m in mk]
+    have = {m.get("name") for m in out}
+    for i, m in enumerate(old_mk or []):
+        if m.get("name") and m["name"] not in have:
+            out.insert(min(i, len(out)), {**m, "stale": True}); have.add(m["name"])
+    return out
+
 def composite(src, show=90):
     # src: [(지표 통계 dict, 원본 시계열 dict, 나누는 값, 방향(+1: 많을수록 뜨거움 / -1: 낮을수록 뜨거움))]
     # 점수 = 50 + 25 x (방향 x (값-1년평균)/표준편차), 단 ±2 표준편차에서 자름 -> 0~100, 50 = 1년 평균
@@ -745,6 +754,8 @@ def main():
         data["yh"] = yh
     except Exception as e: warn.append(f"금리 1년 시리즈 실패: {type(e).__name__} {str(e)[:100]}")
     # 시장 열기 지표 + 종합 점수
+    try: OLD = json.loads(pathlib.Path("data/data.json").read_text(encoding="utf-8"))
+    except Exception: OLD = {}
     mk, src = [], []
     def add(pos, name, series, div, unit, nd, hint, sign, win):
         st = indicator(name, series, div, unit, nd, hint, win)
@@ -764,12 +775,20 @@ def main():
                 add(pos, title, ser, UNIT, "조원", 1, hint, +1, WIN_KR)
             except Exception as e: warn.append(f"{title} 실패: {e}")
     else: warn.append("DATA_GO_KR_KEY 없음: 한국 지표 제외")
-    if mk: data["market"] = mk
+    mk_fresh_n, heat_fresh = len(mk), False
+    old_mk = OLD.get("market") or []
+    if mk or old_mk:
+        data["market"] = fill_stale(mk, old_mk)
+        if mk_fresh_n < len(data["market"]):
+            warn.append("시장 열기 지표 일부 수집 실패(이전 값 표시): " + ", ".join(m["name"] for m in data["market"] if m.get("stale")))
     if src:
         try:
             h = composite(src)
-            if h: data["heat"] = h
+            if h and len(src) >= len(old_mk):
+                data["heat"] = h; heat_fresh = True
+            elif h: warn.append("종합 열기 점수: 일부 지표가 빠져 이번 계산은 쓰지 않고 이전 값을 유지")
         except Exception as e: warn.append(f"종합 점수 실패: {e}")
+    if not heat_fresh and OLD.get("heat"): data["heat"] = {**OLD["heat"], "stale": True}
     # 지수 PER (야후 파이낸스 ETF trailing PER, 현재값만)
     try:
         pe, errs = etf_pers()
@@ -818,7 +837,7 @@ def main():
             ("시장 열기 지표", "market", 4), ("종합 열기 점수", "heat", 1), ("지수 PER", "pe", 4),
             ("지수 현재가·최고점", "idx", 4), ("원자재", "cm", 1), ("경제 지표", "econ", 1), ("달러·비트코인", "xa", 1)]
     def _n(v): return len(v) if isinstance(v, (list, dict)) else (1 if v else 0)
-    failed = [n for n, k, m in need if _n(data.get(k)) < m]
+    failed = [n for n, k, m in need if (mk_fresh_n if k == "market" else (1 if (k == "heat" and heat_fresh) else 0) if k == "heat" else _n(data.get(k))) < m]
     pathlib.Path("data").mkdir(exist_ok=True)
     pathlib.Path("data/health_macro.json").write_text(json.dumps({"run": run, "ok": not failed, "failed": failed}, ensure_ascii=False), encoding="utf-8")
     pathlib.Path("data").mkdir(exist_ok=True)
