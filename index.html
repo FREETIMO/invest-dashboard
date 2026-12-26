@@ -769,6 +769,18 @@ HELP.short={cat:"위험 지표 · 공매도 비율",col:"#d9363e",t:"공매도 �
 <div class="p" style="color:var(--mut)">위 구간은 이해를 돕는 대략적인 감각일 뿐이며, 공식 기준이 아닙니다. 업종마다 보통 수준이 다릅니다.</div>
 <h5>두 가지 해석</h5><ul><li><b>부정적 신호</b>: 전문 투자자가 이 회사에 문제가 있다고 보고 베팅한 것일 수 있습니다. 실적, 현금 부족, 고평가가 이유인 경우가 많습니다.</li><li><b>숏 스퀴즈 가능성</b>: 공매도 물량이 많은데 주가가 오르면, 손실을 막으려고 주식을 되사야 해서 가격이 더 급등할 수 있습니다. 이때 급등은 펀더멘털과 무관하게 짧게 끝나기도 합니다.</li></ul>
 <h5>주의할 점</h5><ul><li>공매도 잔고는 보고 주기(보통 월 2회)와 공표 지연 때문에 최신 상황이 아닐 수 있습니다.</li><li>공매도가 모두 하락 베팅은 아닙니다. 헤지(다른 포지션의 위험 상쇄)나 차익거래 목적도 있습니다.</li><li>비율이 높아도 주가가 오르는 종목이 많습니다. 다른 지표(가격, 거래량, 현금 런웨이)와 같이 보세요.</li><li>이 대시보드의 리스크 카드에도 자동 신호로 공매도가 반영됩니다.</li></ul>`};
+
+HELP.beta2={cat:"시장 대비 민감도",col:"#d1477a",t:"시장이 움직이는 날 이 종목이 얼마나 따라 움직였는지 봅니다",b:`<div class="p">최근 1년의 매일 등락률을 시장(또는 비교 지수)과 짝지어서 계산한 값입니다. 종목 카드 상단의 베타(야후 값)와 달리 이 대시보드가 직접 계산하고, 상승일과 하락일을 나눠서 보여줍니다.</div>
+<h5>표의 각 열</h5><table><tr><th>열</th><th>의미</th></tr>
+<tr><td>비교 대상</td><td>S&P 500은 미국 전체 시장, UFO는 우주 산업 ETF, QQQ는 나스닥100입니다. 어느 지수와 얼마나 같이 움직이는지 각각 나옵니다.</td></tr>
+<tr><td>베타 (전체)</td><td>모든 날을 한꺼번에 놓고 계산한 값입니다. 시장이 1% 움직이면 이 종목이 평균 몇 % 움직였는지입니다. <b>상승일과 하락일의 평균이 아닙니다.</b></td></tr>
+<tr><td>상승일 베타</td><td>시장이 오른 날만 모아서 계산한 값입니다. 3.0이면 시장이 1% 오른 날 이 종목은 평균 약 3% 올랐다는 뜻입니다.</td></tr>
+<tr><td>하락일 베타</td><td>시장이 내린 날만 모아서 계산한 값입니다. 2.0이면 시장이 1% 내린 날 이 종목은 평균 약 2% 내렸다는 뜻입니다.</td></tr>
+<tr><td>상관계수</td><td>같은 방향으로 움직이는 정도를 −1~1로 나타냅니다. 1에 가까울수록 시장과 같이 움직이고, 0에 가까울수록 종목 자체 이유로 움직입니다.</td></tr>
+<tr><td>표본</td><td>계산에 쓴 거래일 수입니다. 적으면 값이 흔들립니다.</td></tr></table>
+<h5>읽는 법</h5><ul><li><b>상승일 베타 &gt; 하락일 베타</b>: 시장이 오를 땐 크게 따라 오르고 내릴 땐 상대적으로 덜 따라 내렸다는 뜻입니다. 이 종목에 유리한 모양입니다.</li><li><b>하락일 베타 &gt; 상승일 베타</b>: 오를 땐 덜 오르고 빠질 땐 더 크게 빠졌다는 뜻입니다. 시장이 약할 때 더 조심해야 합니다.</li><li><b>1을 넘으면</b> 시장보다 크게 움직이는 종목이고, <b>1보다 작으면</b> 시장보다 덜 움직입니다.</li></ul>
+<h5>꼭 같이 볼 것</h5><ul><li><b>상관계수가 낮으면</b>(예: 0.3 이하) 베타 숫자를 덜 믿으세요. 소형 성장주는 시장보다 자체 뉴스(계약, 증자, 실적)로 움직이는 비중이 커서 상관이 낮은 경우가 많습니다.</li><li>"하락일 베타가 작다"를 "하락에 강하다"로 읽으면 안 됩니다. 지난 1년에 시장이 크게 빠진 날이 적었다면, 큰 폭락장에서는 더 크게 빠질 수도 있습니다.</li><li>위쪽 문장은 시장이 −1% 이하였던 날의 실제 평균 등락을 직접 계산한 값이라, 베타 숫자보다 직관적으로 확인할 수 있습니다.</li><li>상장한 지 1년이 안 된 종목은 상장 이후 구간만으로 계산합니다.</li></ul>
+<h5>종목 카드의 베타와 다른 점</h5><div class="p">종목 카드 상단의 "베타"는 야후가 제공하는 값으로, 보통 더 긴 기간(5년 월간)을 쓰는 것으로 알려져 있습니다. 계산 기간과 방식이 달라 두 값이 다를 수 있습니다. 최근 상황을 보려면 이 표가 낫고, 오래 본 평균을 보려면 야후 값이 낫습니다.</div>`};
 const fmV=x=>x==null?"-":x>=1e9?(x/1e9).toFixed(2)+"B":x>=1e6?(x/1e6).toFixed(1)+"M":x>=1e3?(x/1e3).toFixed(0)+"K":String(Math.round(x));
 let volOn=true,bbOn=false;function toggleVOL(){volOn=!volOn;renderStock()}function toggleBB(){bbOn=!bbOn;renderStock()}
 function bbSeries(v,k=20,m=2){const u=new Array(v.length).fill(null),l=new Array(v.length).fill(null);for(let i=k-1;i<v.length;i++){let s=0;for(let j=i-k+1;j<=i;j++)s+=v[j];const mu=s/k;let q=0;for(let j=i-k+1;j<=i;j++)q+=(v[j]-mu)**2;const sd_=Math.sqrt(q/k);u[i]=mu+m*sd_;l[i]=mu-m*sd_}return{u,l}}
@@ -931,7 +943,7 @@ function betaHtml(S){
   if(!B.length)return"";
   const f=x=>x==null?"-":x.toFixed(2),fp=x=>(x>=0?"+":"")+(x*100).toFixed(1)+"%";
   const m=B[0],sent=m.big?`최근 1년간 ${esc(m.nm)}가 하루 −1% 이하로 빠진 ${m.big.n}일 동안 ${esc(S.sym)}는 평균 ${fp(m.big.avg)} 움직였습니다.`+(m.all&&m.all.r!=null&&m.all.r<0.3?" 다만 상관계수가 낮아 시장보다 종목 고유 요인으로 움직인 비중이 큽니다.":""):"";
-  return `<div class="sub" style="margin:14px 0 2px"><b style="color:var(--tx)">시장 대비 민감도 (베타)</b> · 최근 1년 일간 등락 기준</div>${sent?`<div class="sub" style="margin:0 0 6px">${sent}</div>`:""}<div class="scroll"><table><tr><th>비교 대상</th><th>베타 (전체)</th><th>상승일 베타</th><th>하락일 베타</th><th>상관계수</th><th>표본</th></tr>${B.map(x=>`<tr><td>${esc(x.nm)}</td><td>${f(x.all&&x.all.b)}</td><td>${f(x.up&&x.up.b)}</td><td>${f(x.dn&&x.dn.b)}</td><td>${f(x.all&&x.all.r)}</td><td>${x.N}일</td></tr>`).join("")}</table></div><div class="sub" style="margin:4px 0 0">베타 1.5 = 시장이 1% 움직일 때 평균 1.5% 움직였다는 뜻입니다. 하락일 베타가 상승일보다 크면 오를 때보다 빠질 때 더 민감했다는 뜻입니다. 상장 1년 미만이면 상장 이후 구간만 쓰고, 상관계수가 낮으면 베타의 신뢰도도 낮습니다.</div>`}
+  return `<div class="sub" style="margin:14px 0 2px"><b style="color:var(--tx)"><span class="hlpb" onclick="helpOpen('beta2')">시장 대비 민감도 (베타) ⓘ</span></b> · 최근 1년 일간 등락 기준</div>${sent?`<div class="sub" style="margin:0 0 6px">${sent}</div>`:""}<div class="scroll"><table><tr><th>비교 대상</th><th>베타 (전체)</th><th>상승일 베타</th><th>하락일 베타</th><th>상관계수</th><th>표본</th></tr>${B.map(x=>`<tr><td>${esc(x.nm)}</td><td>${f(x.all&&x.all.b)}</td><td>${f(x.up&&x.up.b)}</td><td>${f(x.dn&&x.dn.b)}</td><td>${f(x.all&&x.all.r)}</td><td>${x.N}일</td></tr>`).join("")}</table></div><div class="sub" style="margin:4px 0 0">베타 1.5 = 시장이 1% 움직일 때 평균 1.5% 움직였다는 뜻입니다. 하락일 베타가 상승일보다 크면 오를 때보다 빠질 때 더 민감했다는 뜻입니다. 상장 1년 미만이면 상장 이후 구간만 쓰고, 상관계수가 낮으면 베타의 신뢰도도 낮습니다.</div>`}
 function volCard(S,tile,up,dn,ac,mut){
   const D=S.px.d,V=S.px.v,n=V.length,head=`<h2>변동성·낙폭 <span class="sub" style="margin:0">얼마나 흔들리고, 빠지면 얼마나 걸려 회복했나</span></h2>`;
   if(n<30)return `<section class="card c12">${head}<div class="sub" style="margin-top:8px">상장 후 데이터가 짧아(${n}일) 계산하지 않습니다.</div></section>`;
