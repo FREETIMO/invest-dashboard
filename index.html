@@ -1138,9 +1138,9 @@ addEventListener("scroll",()=>{if(!_spyT)_spyT=requestAnimationFrame(stkSpy)},{p
 addEventListener("resize",()=>{if(!_spyT)_spyT=requestAnimationFrame(stkSpy)});
 function stkNav(sym){
   let dot={};try{chgItems([sym]).forEach(x=>{const id=CHG_ANC[x.k];if(id&&(!dot[id]||x.lv>dot[id].lv))dot[id]={lv:x.lv}})}catch(e){}
-  try{if(ntMet(sym)>0)dot["a-notes"]={lv:2}}catch(e){}
-  const col={2:"#d9363e",1:"#d99a00"};
-  return `<section class="card c12 stknav">${STK_NAV.map(([t,id])=>`<a href="#" class="chip" data-t="${id}" onclick="goTo('${id}');return false">${t}${dot[id]?`<span title="오늘 새 내용" style="display:inline-block;width:7px;height:7px;border-radius:50%;background:${col[dot[id].lv]};margin-left:5px;vertical-align:middle"></span>`:""}</a>`).join("")}</section>`;
+  try{const m=ntMetSplit(sym),n=m.risk+m.buy+m.watch;if(n>0)dot["a-notes"]={lv:m.risk?2:m.buy?3:4,tip:`충족 ${n}개 (멈춤·매도 검토 ${m.risk} · 계속 모으기 ${m.buy} · 점검 ${m.watch})`}}catch(e){}
+  const col={2:"#d9363e",1:"#d99a00",3:"#3b6fd4",4:"#8e99a8"};
+  return `<section class="card c12 stknav">${STK_NAV.map(([t,id])=>`<a href="#" class="chip" data-t="${id}" onclick="goTo('${id}');return false">${t}${dot[id]?`<span title="${dot[id].tip||"오늘 새 내용"}" style="display:inline-block;width:7px;height:7px;border-radius:50%;background:${col[dot[id].lv]};margin-left:5px;vertical-align:middle"></span>`:""}</a>`).join("")}</section>`;
 }
 const CHG_ANC={"가격":"a-chart","거래량":"a-chart","목표가":"a-trend","의견":"a-trend","추정치":"a-trend","공매도":"a-trend","공시":"a-sec","일정":"a-earn","뉴스":"a-news"};
 let _scTok=0;
@@ -2200,6 +2200,8 @@ function ntEval(sym,S,t){
     const r=(vs[vs.length-1]/vs[vs.length-1-n]-1)*100;return{st:ntCmp(r,w.op||">=",Number(w.v))?"met":"no",info:`최근 ${n}거래일 수익률 ${r>=0?"+":""}${r.toFixed(1)}%`}}
   if(w.kind==="date"){const iso=ntIso(w.v);if(!iso)return{st:"na",info:"날짜 형식 오류"};const d=ntDays(iso);return{st:d<=0?"met":"no",info:d<=0?"기한 지남":`D-${d}`}}
   return{st:"manual"}}
+function ntMetSplit(sym){const o={risk:0,buy:0,watch:0},N=NOTES&&NOTES[sym],S=STK&&STK.stocks[sym];if(!N||!S||!Array.isArray(N.triggers))return o;const C=(ntAll()[sym])||{};
+  N.triggers.forEach(t=>{const r=ntEval(sym,S,t);if(r.st==="manual"?!!C[ntId(t)]:r.st==="met"){if(t.type==="stop"||t.type==="sell")o.risk++;else if(t.type==="buy")o.buy++;else o.watch++}});return o}
 function ntMet(sym){const N=NOTES&&NOTES[sym],S=STK&&STK.stocks[sym];if(!N||!S||!Array.isArray(N.triggers))return 0;const C=(ntAll()[sym])||{};
   return N.triggers.filter(t=>{const r=ntEval(sym,S,t);return r.st==="manual"?!!C[ntId(t)]:r.st==="met"}).length}
 const NT_DEF_CATS=["자금·재무","사업·계약","기술·발사","시장·경쟁","리스크","투자 계획"],NT_PAL=["#3b6fd4","#2e9e6b","#8a5cc7","#d9742a","#d9363e","#c9a227","#3aa5b8","#d1477a"];
