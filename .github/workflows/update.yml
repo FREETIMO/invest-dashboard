@@ -29,6 +29,9 @@ jobs:
         env:
           SEC_USER_AGENT: ${{ secrets.SEC_USER_AGENT }}   # SEC 요청 식별용: "이름 이메일" 형식
         continue-on-error: true
+      - name: 신호판 이력 기록 (실패해도 다른 데이터에는 영향 없음)
+        run: python scripts/collect_signals.py
+        continue-on-error: true
       - name: Commit if changed
         run: |
           git config user.name "data-bot"
