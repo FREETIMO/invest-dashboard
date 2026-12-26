@@ -1949,11 +1949,14 @@ function ntEval(sym,S,t){
     return{st:ok?"met":"no",lv:bad?"bad":ok?"ok":"warn",info:`런웨이 ${R.hit==null?"10년 이상":q.toFixed(1)+"분기"}${bad?" · 위험":""}`}}
   if(w.kind==="shares"){const F=S.fin||{};if(F.sh_chg==null)return{st:"na",info:"주식 수 데이터 없음"};
     return{st:ntCmp(F.sh_chg,w.op||">=",Number(w.v))?"met":"no",info:`${F.sh_span||4}분기 전 대비 주식 수 ${F.sh_chg>=0?"+":""}${F.sh_chg.toFixed(1)}%`}}
-  if(w.kind==="backlog"){const rh=S.rpo&&S.rpo.hist,bh=S.bl&&S.bl.hist,H=(rh&&rh.length>=2)?rh:(bh&&bh.length>=2)?bh:null;
-    if(!H)return{st:"na",info:"비교할 이전 값 없음"};
-    const a=+H[H.length-1].v,b=+H[H.length-2].v;if(!(b>0))return{st:"na",info:"비교할 이전 값 없음"};
-    const ch=(a/b-1)*100,ok=ntCmp(ch,w.op||">=",Number(w.v==null?0:w.v));
-    return{st:ok?"met":"no",lv:ok?"ok":"warn",info:`수주잔고 직전 대비 ${ch>=0?"+":""}${ch.toFixed(1)}%`}}
+  if(w.kind==="backlog"){const rh=(S.rpo&&S.rpo.hist)||[],bh=(S.bl&&S.bl.hist)||[],op=w.op||">=",thr=Number(w.v==null?0:w.v);
+    const chg=H=>{if(!H||H.length<2)return null;const a=+H[H.length-1].v,b=+H[H.length-2].v;return b>0?(a/b-1)*100:null};
+    const cb=chg(bh),cr=chg(rh),fmt=c=>`${c>=0?"+":""}${c.toFixed(1)}%`;
+    if(cb!=null){const ok=ntCmp(cb,op,thr);return{st:ok?"met":"no",lv:ok?"ok":"warn",info:`회사 발표 백로그 직전 대비 ${fmt(cb)}`}}   // 회사 발표 백로그가 비교 가능하면 그것을 우선
+    if(cr==null)return{st:"na",info:"비교할 이전 값 없음"};
+    const ok=ntCmp(cr,op,thr);
+    if(cr<0&&bh.length){return{st:"na",info:`회계상 RPO는 ${fmt(cr)}지만 회사 발표 백로그(${mny(+bh[bh.length-1].v,"USD")})는 비교할 이전 값이 없어 판정 보류`}}
+    return{st:ok?"met":"no",lv:ok?"ok":"warn",info:`회계상 수주잔고(RPO) 직전 대비 ${fmt(cr)}`}}
   if(w.kind==="nolow"){const vs=pxLo(S).filter(x=>isFinite(x)),n=+w.n||20;if(vs.length<n+5)return{st:"na",info:"가격 이력 부족"};
     const lo=Math.min(...vs),ago=vs.length-1-vs.lastIndexOf(lo),ok=ago>=n;
     let more="";if(pxIn(S)){const cv=S.px.v.filter(x=>isFinite(x)),cl=Math.min(...cv),ca=cv.length-1-cv.lastIndexOf(cl);more=` · 종가 기준 저점 ${fmN(cl)} (${ca===0?"오늘":ca+"거래일 전"})`}
