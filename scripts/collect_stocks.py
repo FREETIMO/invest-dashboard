@@ -219,7 +219,7 @@ def get_rev_est(t):
     return out
 
 
-def get_inst(t, keep=5):
+def get_inst(t, keep=10):
     """주요 기관 보유자 상위 N곳(13F, 분기·지연). 증감 = 직전 보고 대비 보유 주식 수 변화율(%)."""
     df = t.institutional_holders
     if df is None or getattr(df, "empty", True):
@@ -901,6 +901,15 @@ def main():
                 if prev: warn.append(f"{sym}: {what} 없음/실패 -> 이전 값 유지")
             else:
                 s[key] = v
+        # 기관 보유자 직전 분기 목록(신규 진입·이탈 비교용): 보고 기준일이 바뀌면 이전 목록을 inst_prev로 넘긴다
+        try:
+            oi = (old.get(sym) or {}).get("inst") or []
+            op = (old.get(sym) or {}).get("inst_prev") or []
+            dmax = lambda L: max([x.get("d") or "" for x in L] or [""])
+            if s.get("inst") and oi and dmax(s["inst"]) > dmax(oi): s["inst_prev"] = oi
+            else: s["inst_prev"] = op
+        except Exception as e:
+            s["inst_prev"] = []
         nw = retry(lambda: get_news({**w, "name": s["name"]}), f"{sym} 뉴스", warn, tries=2)
         if nw is None:                                   # 실패(빈 목록은 정상으로 취급)
             prev = (old.get(sym) or {}).get("news")
