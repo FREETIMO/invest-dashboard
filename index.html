@@ -1320,6 +1320,66 @@ let PF=null;
 function pfLoad(){if(PF)return PF;try{PF=JSON.parse(localStorage.getItem("pf_v1")||"{}")||{}}catch(e){PF={}}return PF}
 function pfSave(){try{localStorage.setItem("pf_v1",JSON.stringify(PF))}catch(e){}}
 function pfNum(id){const e=document.getElementById(id);if(!e||e.value==="")return null;const x=parseFloat(e.value);return isFinite(x)?x:null}
+// ===== 해외주식 양도소득세 계산기: 연 합산 손익 − 기본공제 250만원 → 22%(지방소득세 포함) · 입력값은 이 브라우저에만 저장 =====
+const TX_DED=2500000,TX_RATE=.22;
+function txTax(x){return Math.max(0,x-TX_DED)*TX_RATE}
+function txIn(){const P=pfLoad();const t=P.$tx||{};const r=pfNum("tx-r"),f=pfNum("tx-f"),s={};
+  document.querySelectorAll("input[data-txs]").forEach(i=>{const v=parseFloat(i.value);if(isFinite(v)&&v>0)s[i.dataset.txs]=v});
+  P.$tx={r:r==null?null:r,f:f==null?(t.f==null?0:t.f):f,s};pfSave();txRender()}
+function txRender(){
+  const el=document.getElementById("tx-out");if(!el||!ST_LAST)return;
+  const {rows,fx}=ST_LAST,P=pfLoad(),T=P.$tx||{},fb=(P.$fxb&&P.$fxb.r>0)?P.$fxb.r:null;
+  if(!fx){el.innerHTML=`<div class="sub">환율 데이터가 없어 원화로 계산할 수 없습니다.</div>`;return}
+  const F0=fb||fx,fee=(T.f||0)/100,real=(T.r||0)*1e4,man=x=>{const a=Math.abs(x)/1e4;return(x<0?"−":"")+(a>=10000?(a/1e4).toFixed(2)+"억원":Math.round(a).toLocaleString()+"만원")},sg=x=>`<b class="${x>=0?"up":"dn"}">${x>=0?"+":""}${man(x)}</b>`;
+  const rem=Math.max(0,TX_DED-real);let sim=0,anySim=false;
+  rows.forEach(r=>{const tr=document.querySelector(`tr[data-txk="${r.sym}"]`);if(!tr)return;const held=r.usd&&r.q>0&&r.a>0;tr.style.display=held?"":"none";if(!held)return;tr.cells[1].textContent=r.q+"주";
+    const per=r.last*fx*(1-fee)-r.a*F0,un=per*r.q,q=Math.min(r.q,(T.s&&T.s[r.sym])||0),g=per*q;if(q>0){sim+=g;anySim=true}
+    const mx=per>0&&rem>0?Math.min(r.q,Math.floor(rem/per)):0;
+    tr.querySelector("[data-un]").innerHTML=sg(un);tr.querySelector("[data-sg]").innerHTML=q>0?sg(g):"-";
+    tr.querySelector("[data-mx]").innerHTML=per>0?(rem>0?`${mx}주 <span class="sub" style="margin:0">(${r.q}주 중)</span>`:`<span class="sub" style="margin:0">한도 소진</span>`):`<span class="sub" style="margin:0">손실 종목</span>`});
+  const tot=real+sim,t0=txTax(real),t1=txTax(tot),base=Math.max(0,tot-TX_DED);
+  const tile=(a,b,c)=>`<div class="tile"><div class="sub" style="margin:0">${a}</div><div class="big" style="font-size:18px">${b}</div>${c?`<div class="sub" style="margin:0">${c}</div>`:""}</div>`;
+  let tips="";
+  if(real<TX_DED)tips=`올해 확정 손익 기준으로 기본공제 250만원 중 <b style="color:var(--tx)">${man(rem)}</b>이 남아 있습니다. 이익이 난 종목을 이만큼 팔면 세금이 0원입니다(표 오른쪽 "공제 한도 안에서 팔 수 있는 최대 주"). 팔았다가 다시 사서 매수 단가를 올려 두는 방법도 흔히 쓰이지만, 수수료·환차·결제일 문제는 직접 확인하세요.`;
+  else{const ls=rows.filter(r=>r.usd&&r.q>0&&r.a>0&&(r.last*fx*(1-fee)-r.a*F0)<0).map(r=>r.sym);tips=`이미 기본공제를 넘었습니다(초과분 ${man(real-TX_DED)} → 현재 예상 세금 ${man(t0)}). ${ls.length?`평가손실 종목(${esc(ls.join("·"))})을 팔아 손실을 확정하면 올해 이익과 상계되어 세금이 줄어듭니다.`:"평가손실 종목이 없어 상계할 대상이 없습니다."}`}
+  el.innerHTML=`<div class="stats" style="margin-top:0">${tile("올해 확정 손익",sg(real),"이미 판 해외주식(직접 입력)")}${tile("이번 매도 가정",anySim?sg(sim):"-",anySim?"수량을 넣은 종목의 합":"수량을 넣으면 계산")}${tile("합산 손익",sg(tot),`기본공제 −250만원 → 과세표준 ${man(base)}`)}${tile("예상 양도소득세",`<b class="${t1>0?"dn":"up"}">${man(t1)}</b>`,anySim&&t1>t0?`이번 매도로 ${man(t1-t0)} 늘어남`:`세율 22%(지방소득세 포함)`)}</div>
+    <div class="sub" style="margin:8px 0 0">${tips}</div>
+    <div class="sub" style="margin:6px 0 0">${fb?`취득 환율은 평균 매수 환율(${fb}원)로, 양도 환율은 현재 환율(${fx.toFixed?fx.toFixed(1):fx}원)로 계산했습니다.`:`<b style="color:var(--tx)">평균 매수 환율을 입력하지 않아 현재 환율로 계산했습니다</b>(환차익 제외). 위 포트폴리오의 "평균 매수 환율"을 넣으면 실제 신고 기준에 가까워집니다.`}</div>`;
+}
+// ===== 하락 스트레스 테스트: 시장(S&P 500)이 X% 빠질 때 종목별 베타로 내 평가금액이 얼마나 줄어드는지 =====
+let ST={sh:-20,m:"all"};try{const j=JSON.parse(localStorage.getItem("st_v1")||"null");if(j&&typeof j.sh==="number")ST={sh:j.sh,m:j.m==="dn"?"dn":"all"}}catch(e){}
+function stSave(){try{localStorage.setItem("st_v1",JSON.stringify(ST))}catch(e){}}
+const ST_C={};
+function stBeta(S){
+  const D=S.px.d,V=S.px.v,key=S.sym+D[D.length-1];if(ST_C[key]!==undefined)return ST_C[key];
+  let res=null;const B=STK.bench&&STK.bench.SPY;
+  if(B&&B.d&&B.v){const m={};B.d.forEach((d,i)=>m[d]=B.v[i]);const i0=cutIdx(D,12),X=[],Y=[];
+    for(let i=Math.max(1,i0);i<V.length;i++){if(Date.parse(D[i])-Date.parse(D[i-1])>5*864e5)continue;const a=m[D[i-1]],c=m[D[i]];if(!(a>0&&c>0))continue;X.push(c/a-1);Y.push(V[i]/V[i-1]-1)}
+    const bt=(x,y)=>{const N=x.length;if(N<15)return null;const mx=x.reduce((p,a)=>p+a,0)/N,my=y.reduce((p,a)=>p+a,0)/N;let sxy=0,sxx=0,syy=0;for(let i=0;i<N;i++){sxy+=(x[i]-mx)*(y[i]-my);sxx+=(x[i]-mx)**2;syy+=(y[i]-my)**2}return sxx?{b:sxy/sxx,r:syy?sxy/Math.sqrt(sxx*syy):null,N}:null};
+    if(X.length>=40){const dx=[],dy=[];X.forEach((x,i)=>{if(x<0){dx.push(x);dy.push(Y[i])}});res={all:bt(X,Y),dn:bt(dx,dy)}}}
+  // 지난 1년 최대 낙폭(종가 기준)
+  let mdd=0;{const i0=cutIdx(D,12);let pk=0;for(let i=i0;i<V.length;i++){if(V[i]>pk)pk=V[i];if(pk>0)mdd=Math.min(mdd,V[i]/pk-1)}}
+  ST_C[key]={b:res,mdd};return ST_C[key]}
+function stSet(v,m){if(v!=null){const x=Number(v);if(isFinite(x))ST.sh=Math.max(-95,Math.min(-1,x>0?-x:x))}if(m)ST.m=m;stSave();
+  document.querySelectorAll("#pf-stc [data-sh]").forEach(b=>b.classList.toggle("on",+b.dataset.sh===ST.sh));
+  document.querySelectorAll("#pf-stc [data-m]").forEach(b=>b.classList.toggle("on",b.dataset.m===ST.m));
+  const i=document.getElementById("pf-st-in");if(i&&document.activeElement!==i)i.value=Math.abs(ST.sh);stRender()}
+function stRender(){
+  const el=document.getElementById("pf-stb");if(!el||!ST_LAST)return;const {rows,tot,cash,fx}=ST_LAST;
+  const usd=x=>"$"+fmN(Math.abs(x),0),sh=ST.sh/100,fk=x=>{const a=Math.abs(x);return(x<0?"−":"+")+(a>=1e8?(a/1e8).toFixed(2)+"억원":Math.round(a/1e4).toLocaleString()+"만원")};
+  const H=rows.filter(r=>r.usd&&r.val>0&&!r.c);
+  if(!(tot>0)||!H.length){el.innerHTML=`<div class="sub">수량을 입력하면 계산됩니다.</div>`;return}
+  let loss=0;const L=H.map(r=>{const S=STK.stocks[r.sym],bond=S.kind==="bond",B=bond?null:stBeta(S),bb=B&&B.b?(ST.m==="dn"&&B.b.dn?B.b.dn:B.b.all):null,beta=bond?0:(bb?bb.b:null),drop=beta==null?null:Math.max(-1,beta*sh),ls=drop==null?null:r.val*drop;if(ls!=null)loss+=ls;
+    return{sym:r.sym,val:r.val,beta,r:bb?bb.r:null,drop,ls,mdd:B?B.mdd:null,bond,N:bb?bb.N:0}});
+  const miss=L.filter(x=>x.beta==null).map(x=>x.sym),pct=loss/tot;
+  const lowr=L.filter(x=>!x.bond&&x.r!=null&&x.r<.3).map(x=>x.sym);
+  const rows2=L.map(x=>`<tr><td><b>${esc(x.sym)}</b></td><td>${usd(x.val)}</td><td>${x.bond?"0 (채권형)":x.beta==null?"-":x.beta.toFixed(2)}${x.r!=null&&x.r<.3?` <span class="sub" style="margin:0" title="상관계수 ${x.r.toFixed(2)} — 시장보다 종목 자체 요인으로 움직인 비중이 커서 이 숫자는 덜 믿으세요">⚠ 상관 낮음</span>`:""}</td><td>${x.drop==null?"-":`<b class="${x.drop<=0?"dn":"up"}">${x.drop<=0?"−":"+"}${Math.abs(x.drop*100).toFixed(1)}%</b>`}</td><td>${x.ls==null?"-":`<b class="${x.ls<=0?"dn":"up"}">${x.ls<=0?"−":"+"}${usd(x.ls)}</b>`}</td><td>${x.mdd==null?"-":(x.mdd*100).toFixed(0)+"%"}</td></tr>`).join("")+(cash>0?`<tr><td>현금</td><td>${usd(cash)}</td><td>0</td><td>0.0%</td><td>$0</td><td>-</td></tr>`:"");
+  el.innerHTML=`<div style="font-size:15px">S&P 500이 <b>−${Math.abs(ST.sh)}%</b> 빠지면 내 포트폴리오는 약 <b class="${loss<=0?"dn":"up"}">${loss<=0?"−":"+"}${usd(loss)} (${loss<=0?"−":"+"}${Math.abs(pct*100).toFixed(1)}%)</b>${fx?` <span class="sub" style="margin:0">≈ ${fk(loss*fx)}</span>`:""} ${loss<=0?"줄어듭니다":"늘어납니다(과거 시장과 반대로 움직인 종목이 많아서)"}.</div>
+    <div class="sub" style="margin:2px 0 6px">총 자산 ${usd(tot)} → 약 ${usd(tot+loss)}</div>
+    <div class="scroll"><table><tr><th>종목</th><th>평가금액</th><th>시장 대비 베타</th><th>예상 하락률</th><th>예상 손실</th><th>지난 1년 최대 낙폭(참고)</th></tr>${rows2}</table></div>
+    ${miss.length?`<div class="sub" style="margin:6px 0 0">${esc(miss.join("·"))}: 상장 후 기간이 짧아 베타를 못 구해 계산에서 제외했습니다.</div>`:""}
+    <div class="sub" style="margin:6px 0 0">예상 하락률 = 시장 충격 × 베타입니다. 베타는 지난 1년 일간 등락 기준이며 ${ST.m==="dn"?"시장이 내린 날만 모아 계산한 하락일 베타(더 보수적)":"모든 날을 놓고 계산한 전체 베타"}를 씁니다. 소형주는 실제 급락장에서 평소 베타보다 더 크게 빠지거나(유동성 부족), 시장과 무관한 증자·계약 뉴스로 움직이기도 해서 <b style="color:var(--tx)">실제 손실은 이보다 클 수 있습니다</b>. 맨 오른쪽 "지난 1년 최대 낙폭"과 같이 보세요. 예측이 아니라 가정 계산입니다.</div>`}
+let ST_LAST=null;
 function pfUpd(){
   const P=pfLoad(),order=(STK.order||Object.keys(STK.stocks)).filter(k=>STK.stocks[k]),rows=[];
   order.forEach(sym=>{const q=pfNum("pf-q-"+sym),a=pfNum("pf-a-"+sym),t=pfNum("pf-t-"+sym);const cx=!!(document.getElementById("pf-x-"+sym)||{}).checked&&(STK.stocks[sym]||{}).kind==="bond";P[sym]={q,a,t,c:cx};
@@ -1373,6 +1433,7 @@ function pfUpd(){
     bar.innerHTML=tot>0?`<div style="display:flex;height:22px;border-radius:6px;overflow:hidden;border:1px solid var(--bd)">${seg.map(x=>{const w=x.v/tot*100;return `<div title="${esc(x.n)} ${w.toFixed(1)}%" style="width:${w}%;background:${x.c};color:#fff;font-size:11px;line-height:22px;text-align:center;overflow:hidden;white-space:nowrap">${w>=9?esc(x.n)+" "+w.toFixed(0)+"%":""}</div>`}).join("")}</div>
       <div class="sub" style="margin:6px 0 0">${seg.map(x=>`<span style="white-space:nowrap;margin-right:12px"><span style="display:inline-block;width:9px;height:9px;border-radius:2px;background:${x.c};margin-right:4px"></span>${esc(x.n)} ${(x.v/tot*100).toFixed(1)}%</span>`).join("")}</div>`:"";
   }
+  ST_LAST={rows,tot,cash,fx};try{stRender()}catch(e){}try{txRender()}catch(e){}
 }
 let PF_SHOW=false,PF_DET=null;
 function pfDet(){PF_DET=!PF_DET;pfDetVis()}
@@ -1384,7 +1445,7 @@ function pfRowVis(){
 }
 function pfCard(order){
   const P=pfLoad(),inp=(id,v,w,st)=>`<input id="${id}" type="number" step="${st}" min="0" value="${v==null?"":v}" oninput="pfUpd()" style="width:${w}px;padding:5px 7px;border:1px solid var(--bd);border-radius:6px;background:var(--cd,transparent);color:var(--tx);font:inherit">`;
-  const has=order.some(k=>P[k]&&P[k].q>0)||!!(P.$cash&&P.$cash.q>0)||!!(P.$krw&&P.$krw.k>0)||!!(P.$cash&&P.$cash.k>0),pfx=P.$fxb||{},pcs=P.$cash||{},pks=P.$krw||(P.$cash&&P.$cash.k!=null?{k:P.$cash.k}:{});
+  const tx=P.$tx||{},has=order.some(k=>P[k]&&P[k].q>0)||!!(P.$cash&&P.$cash.q>0)||!!(P.$krw&&P.$krw.k>0)||!!(P.$cash&&P.$cash.k>0),pfx=P.$fxb||{},pcs=P.$cash||{},pks=P.$krw||(P.$cash&&P.$cash.k!=null?{k:P.$cash.k}:{});
   const tr=order.map(k=>{const S=STK.stocks[k],cu=(S.info||{}).cur,last=S.px.v[S.px.v.length-1],p=P[k]||{};
     return `<tr data-pfk="${esc(k)}"${p.q>0||PF_SHOW?"":' style="display:none"'}><td><b>${esc(k)}</b>${((!cu||cu==="USD")&&S.kind==="bond")?`<label class="sub" style="margin:0;display:block;white-space:nowrap;cursor:pointer" title="SGOV처럼 달러 현금과 같은 용도로 들고 있는 종목이면 체크하세요. 달러 현금 비중·목표 대비에 합산됩니다(기대수익은 종목 값 그대로)."><input type="checkbox" id="pf-x-${esc(k)}" onchange="pfUpd()"${p.c?" checked":""} style="vertical-align:-2px"> 현금성</label>`:""}</td><td>${(!cu||cu==="USD")?"$":esc(cu)+" "}${fmN(last)}</td><td>${inp("pf-q-"+k,p.q,80,"any")}</td><td>${inp("pf-a-"+k,p.a,90,"any")}</td><td>${inp("pf-t-"+k,p.t,64,1)}</td><td id="pf-v-${esc(k)}">-</td><td id="pf-p-${esc(k)}">-</td><td id="pf-w-${esc(k)}">-</td><td id="pf-g-${esc(k)}">-</td><td id="pf-e-${esc(k)}">-</td></tr>`}).join("")+`<tr><td style="white-space:nowrap"><span style="display:inline-block;width:20px;height:20px;border-radius:50%;background:#8e99a8;color:#fff;text-align:center;line-height:20px;font-size:12px;font-weight:700;margin-right:7px">$</span><b>달러 현금</b></td><td>-</td><td colspan="2" style="white-space:nowrap">$ ${inp("pf-c-q",pcs.q,120,"any")}</td><td>${inp("pf-c-t",pcs.t,64,1)}</td><td id="pf-c-v">-</td><td>-</td><td id="pf-c-w">-</td><td id="pf-c-g">-</td><td><span class="sub" style="margin:0">0% 가정</span></td></tr><tr><td style="white-space:nowrap"><span style="display:inline-block;width:20px;height:20px;border-radius:50%;background:#b9a07a;color:#fff;text-align:center;line-height:20px;font-size:12px;font-weight:700;margin-right:7px">₩</span><b>원화 현금</b></td><td>-</td><td colspan="2" style="white-space:nowrap">₩ ${inp("pf-k-q",pks.k,130,"any")}</td><td>${inp("pf-k-t",pks.t,64,1)}</td><td id="pf-k-v">-</td><td>-</td><td id="pf-k-w">-</td><td id="pf-k-g">-</td><td><span class="sub" style="margin:0">0% 가정</span></td></tr><tr><td style="white-space:nowrap"><span style="display:inline-block;width:20px;height:20px;border-radius:50%;background:#6b7482;color:#fff;text-align:center;line-height:20px;font-size:12px;font-weight:700;margin-right:7px">환</span><b>평균 매수 환율</b></td><td>-</td><td colspan="2" style="white-space:nowrap">₩ ${inp("pf-fxb",pfx.r,100,"any")} /$</td><td colspan="6"><span class="sub" style="margin:0">달러를 산 평균 환율(선택). 넣으면 원화 손익을 주가 손익과 환율 손익으로 나눠 보여줍니다.</span></td></tr>`;
   if(PF_DET==null)PF_DET=!has;      // 보유 내역이 없으면 처음부터 입력 표를 펼쳐 둠
@@ -1392,6 +1453,14 @@ function pfCard(order){
   return `<section class="card c12"><details ${has?"open":""}><summary style="cursor:pointer;font-weight:700;font-size:16px">내 포트폴리오 <span class="sub" style="margin:0;font-weight:400">수량·매수가·현금($·₩)을 입력하면 평가손익·비중·기대수익 계산 · 입력값은 이 브라우저에만 저장(서버로 전송 안 됨)</span> <span id="pf-sl" style="margin-left:10px;font-weight:400"></span></summary>
   <div id="pf-sum" style="margin-top:10px"></div>
   <div id="pf-bar" style="margin:10px 0 12px"></div>
+  <details id="pf-st" style="margin:0 0 12px;border:1px solid var(--bd);border-radius:10px;padding:8px 12px"><summary style="cursor:pointer;font-weight:700">하락 스트레스 테스트 <span class="sub" style="margin:0;font-weight:400">시장이 크게 빠지면 내 평가금액은 얼마나 줄어드나</span></summary>
+    <div id="pf-stc" class="evbar" style="margin:8px 0 8px"><span class="sub" style="margin:0">S&P 500 하락폭</span>${[-10,-20,-30,-40].map(v=>`<button type="button" data-sh="${v}" class="${ST.sh===v?"on":""}" onclick="stSet(${v})">${v}%</button>`).join("")}<span class="sub" style="margin:0 0 0 4px">직접 입력 −</span><input id="pf-st-in" type="number" min="1" max="95" step="1" value="${Math.abs(ST.sh)}" oninput="stSet(this.value)" style="width:58px;padding:3px 6px;border:1px solid var(--bd);border-radius:6px;background:transparent;color:var(--tx);font:inherit"><span class="sub" style="margin:0">%</span><span style="width:10px"></span><span class="sub" style="margin:0">베타 기준</span><button type="button" data-m="all" class="${ST.m==="all"?"on":""}" onclick="stSet(null,'all')">전체</button><button type="button" data-m="dn" class="${ST.m==="dn"?"on":""}" onclick="stSet(null,'dn')">하락일(보수적)</button></div>
+    <div id="pf-stb"></div></details>
+  <details id="pf-tx" style="margin:0 0 12px;border:1px solid var(--bd);border-radius:10px;padding:8px 12px"><summary style="cursor:pointer;font-weight:700">해외주식 양도소득세 계산 <span class="sub" style="margin:0;font-weight:400">올해 실현 손익과 합산해 지금 팔면 세금이 얼마인지</span></summary>
+    <div class="evbar" style="margin:8px 0 6px"><span class="sub" style="margin:0">올해 이미 확정한 손익(만원, 손실은 −)</span><input id="tx-r" type="number" step="1" value="${tx.r==null?"":tx.r}" oninput="txIn()" style="width:100px;padding:3px 6px;border:1px solid var(--bd);border-radius:6px;background:transparent;color:var(--tx);font:inherit"><span class="sub" style="margin:0 0 0 10px">매도 수수료·제세금(%)</span><input id="tx-f" type="number" step="0.01" min="0" value="${tx.f==null?0:tx.f}" oninput="txIn()" style="width:70px;padding:3px 6px;border:1px solid var(--bd);border-radius:6px;background:transparent;color:var(--tx);font:inherit"></div>
+    <div class="scroll"><table><tr><th>종목</th><th>보유</th><th>평가손익(원화)</th><th>팔 수량 가정(주)</th><th>그 매도의 손익</th><th>공제 한도 안에서 팔 수 있는 최대 주</th></tr>${order.map(k=>{const p=P[k]||{};return `<tr data-txk="${esc(k)}" style="display:none"><td><b>${esc(k)}</b></td><td>${p.q>0?p.q+"주":"-"}</td><td data-un>-</td><td><input type="number" min="0" step="1" data-txs="${esc(k)}" value="${(tx.s&&tx.s[k])||""}" oninput="txIn()" style="width:80px;padding:3px 6px;border:1px solid var(--bd);border-radius:6px;background:transparent;color:var(--tx);font:inherit"></td><td data-sg>-</td><td data-mx>-</td></tr>`}).join("")}</table></div>
+    <div id="tx-out" style="margin-top:10px"></div>
+    <div class="sub" style="margin:8px 0 0">미국 등 해외 상장 주식·ETF를 팔아 생긴 차익을 1월 1일~12월 31일(<b style="color:var(--tx)">결제일 기준</b> — 연말 매매는 결제일이 다음 해로 넘어갈 수 있음) 동안 합산해, 기본공제 250만 원을 뺀 금액에 22%(지방소득세 포함)를 매깁니다. 손실은 같은 해 이익과 합산되지만 다음 해로 넘기지 못합니다. 신고·납부는 다음 해 5월입니다. 원화 환산은 취득일·양도일 환율이 기준인데 여기서는 평균 매수 환율과 현재 환율로 단순화했고, 배당소득세·국내 상장 종목·금융소득종합과세는 다루지 않습니다. <b style="color:var(--tx)">참고용 추정이며 세무 자문이 아닙니다.</b> 세법이 바뀔 수 있으니 신고 전 국세청 안내를 확인하세요. 입력값은 이 브라우저에만 저장됩니다.</div></details>
   <button id="pf-dtb" onclick="pfDet()" style="padding:5px 12px;border:1px solid var(--bd);border-radius:6px;background:transparent;color:var(--tx);font:inherit;cursor:pointer"></button>
   <div id="pf-det" style="display:none;margin-top:10px">
   <div id="pf-sum2" style="margin-bottom:10px"></div>
@@ -1585,6 +1654,27 @@ function rwHtml(S,cur){
       <label ${LB}>발행가 (비우면 현재가)<input id="rw-ep" type="number" step="any" placeholder="현재가" value="${v(B.ep)}" oninput="rwIn()" ${IN(110)}></label></div>
     <div id="rw-out" style="margin-top:8px">${rwOut(S,cur)}</div>
     <div class="sub" style="margin:8px 0 0">추가 유입 현금에는 계약금처럼 앞으로 들어올 돈을 직접 넣습니다(예: 입금 확인된 금액). 입금 시점이 분기 공시에 나오기 전이면 비워 두세요. 최소 유지 현금은 이 밑으로 내려가기 전에 증자할 것으로 보는 선입니다. 소진 증가율은 투자 확대로 소진이 분기마다 늘어난다고 볼 때 넣습니다. 분기 재무제표 기준 현금에서 출발한 단순 추정이라, 마지막 분기 이후의 증자나 입금은 반영되지 않습니다.<br><b>증자 금액·발행가</b>는 "만약 이만큼 증자하면"을 보는 가정 칸입니다. 증자 금액은 계산 시작 현금에 더해져 런웨이가 얼마나 늘어나는지 보이고, 같은 금액을 발행가로 나눈 만큼 새 주식이 생겨 기존 주주 지분이 희석되는 비율도 계산합니다. 인수 수수료·워런트·전환사채·주식 보상은 반영하지 않았고, 희석률의 기준 주식 수는 최근 분기말 발행주식수입니다.</div></div>`}
+// ===== 증자·희석 공시: 수집기가 S-3·S-1·424B5·8-K 3.02와 본문에서 읽은 규모(추정)를 data/stocks.json 의 filings.dil 에 넣어 줌 =====
+const DIL_KO={supp:"증권 발행 설명서",shelf:"선반등록(S-3)",s1:"S-1 신고서",priv:"비등록 주식 발행(8-K 3.02)"};
+function dilAge(S,d){const t=Date.parse(S.asof||(S.px&&S.px.d[S.px.d.length-1])||new Date().toISOString().slice(0,10));return Math.round((t-Date.parse(d))/864e5)}
+function dilEq(e){return e.amt?e.amt/1e6:(e.sh&&e.px?e.sh*e.px/1e6:null)}
+function dilDet(e){const p=[];if(e.atm)p.push("ATM(시장가 분할 매각)");if(e.amt)p.push("규모 약 "+mny(e.amt,"USD"));if(e.px)p.push("발행가 $"+e.px.toFixed(2));if(e.sh)p.push("주식 약 "+Math.round(e.sh).toLocaleString()+"주");return p}
+function dilInfo(S){const L=((S.filings&&S.filings.dil)||[]).filter(e=>e&&e.d&&/^https?:\/\//.test(e.u||""));const live=L.filter(e=>!e.resale);
+  return{L,supp:live.find(e=>e.k==="supp"&&dilAge(S,e.d)<=45),priv:live.find(e=>e.k==="priv"&&dilAge(S,e.d)<=45),shelf:live.find(e=>(e.k==="shelf"||e.k==="s1")&&dilAge(S,e.d)<=120)}}
+function dilFill(sym,eq,px){const B=rwGet(sym);B.eq=Math.round(eq*100)/100;B.ep=px||null;rwSave();renderStock();setTimeout(()=>{try{goTo("a-fin")}catch(e){}},50)}
+function dilBanner(S){
+  let I;try{I=dilInfo(S)}catch(e){return""}
+  const e=I.supp||I.priv,sh=I.shelf;if(!e&&!sh)return"";
+  const ln=x=>`<a href="${esc(x.u)}" target="_blank" rel="noopener noreferrer">원문 ↗</a>`;
+  const age=x=>{const n=dilAge(S,x.d);return n<=0?"오늘":n+"일 전"};
+  const fillBtn=x=>{const q=dilEq(x);return q?` <button type="button" class="bt" style="font:inherit;font-size:12px;padding:2px 9px;border:1px solid var(--bd);border-radius:8px;background:transparent;color:var(--tx);cursor:pointer" onclick="dilFill('${esc(S.sym)}',${q},${x.px||0})" title="런웨이 계산기의 증자 금액·발행가에 이 값을 넣어 희석률과 런웨이 변화를 봅니다">증자 계산기에 넣기 ▸</button>`:""};
+  let h="";
+  if(e){const dt=dilDet(e);h+=`<div><b style="color:#d9363e">⚠ 증자(주식 발행) 공시</b> · ${esc(DIL_KO[e.k]||"")} <span class="sub" style="margin:0">${esc(e.f)}</span> · ${age(e)} (${sd(e.d)})${dt.length?" · "+dt.join(" · "):""} ${ln(e)}${fillBtn(e)}</div>`+(e.x?`<div class="sub" style="margin:3px 0 0">문서에서 읽은 문구: “${esc(e.x)}” — 자동으로 읽은 추정값이라 원문을 꼭 확인하세요.${e.atm?" ATM은 한도 전액이 아니라 일부만 팔릴 수도 있습니다.":""}</div>`:`<div class="sub" style="margin:3px 0 0">규모·발행가는 문서에서 읽지 못했습니다. 원문을 확인하세요.</div>`)}
+  if(sh){const dt=dilDet(sh);h+=`<div style="${e?"margin-top:6px":""}"><b style="color:#d99a00">증자 준비 공시</b> · ${esc(DIL_KO[sh.k]||"")} <span class="sub" style="margin:0">${esc(sh.f)}</span> · ${age(sh)} (${sd(sh.d)})${dt.length?" · 한도·규모 "+dt.filter(x=>!/^ATM/.test(x)).join(" · ").replace("규모 약","약"):""} ${ln(sh)}<span class="sub" style="margin:0"> — 회사가 필요할 때 주식을 팔 수 있는 문을 열어 둔 상태입니다(실제 발행은 아님).</span></div>`}
+  return `<section class="card c12" style="border-color:${e?"#d9363e":"#d99a00"};background:${e?"rgba(217,54,62,.06)":"rgba(217,154,0,.07)"}">${h}</section>`}
+function dilList(S){
+  let I;try{I=dilInfo(S)}catch(e){return""}if(!I.L.length)return"";
+  return `<div class="sub" style="margin:12px 0 2px">최근 1년 증자·희석 관련 공시 <span style="margin:0">(S-3·S-1·발행 설명서·비등록 발행 · 규모는 문서에서 읽은 추정)</span></div><div class="lst">${I.L.slice(0,6).map(e=>{const dt=dilDet(e);return `<div><span class="tg ${e.k==="supp"||e.k==="priv"?"r":"k"}" style="margin:0 6px 0 0">${esc(DIL_KO[e.k]||e.k)}</span><b>${sd(e.d)}</b> <span class="sub" style="margin:0">${esc(e.f)}</span>${e.resale?` <span class="sub" style="margin:0">· 기존 주주 매도용(회사 신규 발행 아님)</span>`:""}${dt.length?` · ${dt.join(" · ")}`:""} <a href="${esc(e.u)}" target="_blank" rel="noopener noreferrer">원문 ↗</a></div>`}).join("")}</div>`}
 // 현금·희석 카드
 function shCmp(S){
   const rows=Object.keys(STK.stocks||{}).map(k=>{const s=STK.stocks[k],F=s&&s.fin;if(!F||F.sh_chg==null)return null;
@@ -1635,7 +1725,7 @@ function finCard(S,tile,cur){
     tbl=`<div class="sub" style="margin:14px 0 2px">분기별 이력 (최근 ${H.length}분기)</div><div class="scroll"><table><tr><th>분기말</th><th>현금·단기투자</th><th>총부채</th><th>순현금</th><th>분기 잉여현금흐름</th><th>발행주식수</th><th>전분기 대비</th></tr>${rows.map(r=>`<tr><td>${sd(r.q)}</td><td>${mny(r.cash,cur)}</td><td>${mny(r.debt,cur)}</td><td class="${r.nc==null?'':r.nc>=0?'up':'dn'}">${mny(r.nc,cur)}</td><td class="${r.fcf==null?'':r.fcf>=0?'up':'dn'}">${mny(r.fcf,cur)}</td><td>${r.sh==null?"-":fmN(r.sh,0)}</td><td>${r.g==null?"-":`<span class="${r.g>1?'dn':''}">${r.g>=0?"+":""}${r.g.toFixed(1)}%</span>`}</td></tr>`).join("")}</table></div>`}
   const off=((FL&&FL.ev)||[]).filter(e=>e.k==="발행").slice(-5).reverse();
   const ol=off.length?`<div class="sub" style="margin:12px 0 2px">최근 증권 발행 공시 (증자·자금 조달 신호)</div><div class="lst">${off.map(e=>`<div><span class="tg r" style="margin:0 6px 0 0">발행</span><b>${sd(e.d)}</b> ${/^https?:\/\//.test(e.u||"")?`<a href="${esc(e.u)}" target="_blank" rel="noopener noreferrer">${esc(e.ti)} ↗</a>`:esc(e.ti)}</div>`).join("")}</div>`:"";
-  return `<section class="card c12"><h2>현금·희석 <span class="sub" style="margin:0">현금 런웨이 · 부채 · 발행주식수 추이</span></h2>${tiles}${shChart(H,C("--mut"),C("--ac"),C("--dn"),S)}${shCmp(S)}${rwHtml(S,cur)}${tbl}${ol}
+  return `<section class="card c12"><h2>현금·희석 <span class="sub" style="margin:0">현금 런웨이 · 부채 · 발행주식수 추이</span></h2>${tiles}${shChart(H,C("--mut"),C("--ac"),C("--dn"),S)}${shCmp(S)}${rwHtml(S,cur)}${tbl}${dilList(S)||ol}
     <div class="sub" style="margin:8px 0 0">런웨이 = 현금·단기투자 ÷ 분기 평균 잉여현금흐름 소진액으로 계산한 단순 추정입니다. 투자 지출 계획, 신규 조달, 정부 지급 시점에 따라 크게 달라집니다. 주식 수가 빠르게 늘면 증자·주식 보상으로 기존 주주 지분이 희석된다는 뜻입니다. 야후 분기 재무제표 기준이라 최신 증자·전환사채 변동은 한 분기 늦게 반영됩니다.</div></section>`;
 }
 // 종목 비교표 (열 선택 · 열 클릭 정렬 · 열별 순위 색)
@@ -2311,7 +2401,7 @@ function renderStock0(){
   const w=(STK.meta&&STK.meta.warnings||[]).filter(x=>String(x).startsWith(curSym+":")||String(x).startsWith(curSym+" "));
   const techCard=techRel(S,tile,up,dn,ac,mut),msC=msCard(S,order,up,dn,ac,mut),cmpCard=compCard(order),finC=finCard(S,tile,cur),evC=evCard(S),scC=scCard(S),hiC=hiCard(S,cur,up,dn,ac,mut),volC=volCard(S,tile,up,dn,ac,mut),blC=blCard(S,up,dn,ac,mut);
   let top="";try{top=chgCard(order)+pfCard(order)}catch(e){top=""}
-  el.innerHTML=stkNav(curSym)+top+tabs+head+chart+ntCard(curSym,S)+(()=>{try{return sigCard(curSym,S)}catch(e){return""}})()+techCard+volC+hiC+msC+evC+`<section class="card c12" id="dca-box">${dcaHtml(S,cur)}</section><section class="card c12" id="bp-box">${bpSafe(S,cur)}</section><section class="card c12" id="sl-box">${slSafe(S,cur)}</section>`+scC+cmpCard+blC+finC+insCard+instCard
+  el.innerHTML=stkNav(curSym)+top+tabs+head+dilBanner(S)+chart+ntCard(curSym,S)+(()=>{try{return sigCard(curSym,S)}catch(e){return""}})()+techCard+volC+hiC+msC+evC+`<section class="card c12" id="dca-box">${dcaHtml(S,cur)}</section><section class="card c12" id="bp-box">${bpSafe(S,cur)}</section><section class="card c12" id="sl-box">${slSafe(S,cur)}</section>`+scC+cmpCard+blC+finC+insCard+instCard
     +`<section class="card c6"><h2>수익</h2><p class="sub">분기 매출·순이익·EPS</p>${earn}</section>`
     +`<div class="c6" style="display:flex;flex-direction:column;gap:14px;min-width:0"><section class="card"><h2>애널리스트 목표주가</h2><p class="sub">월가 평균 목표가와 현재가 비교</p>${an}</section>${riskCard}</div>`
     +newsCard+secCard+conCard
