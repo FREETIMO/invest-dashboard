@@ -1359,25 +1359,31 @@ function stBeta(S){
     const bt=(x,y)=>{const N=x.length;if(N<15)return null;const mx=x.reduce((p,a)=>p+a,0)/N,my=y.reduce((p,a)=>p+a,0)/N;let sxy=0,sxx=0,syy=0;for(let i=0;i<N;i++){sxy+=(x[i]-mx)*(y[i]-my);sxx+=(x[i]-mx)**2;syy+=(y[i]-my)**2}return sxx?{b:sxy/sxx,r:syy?sxy/Math.sqrt(sxx*syy):null,N}:null};
     if(X.length>=40){const dx=[],dy=[];X.forEach((x,i)=>{if(x<0){dx.push(x);dy.push(Y[i])}});res={all:bt(X,Y),dn:bt(dx,dy)}}}
   // 지난 1년 최대 낙폭(종가 기준)
-  let mdd=0;{const i0=cutIdx(D,12);let pk=0;for(let i=i0;i<V.length;i++){if(V[i]>pk)pk=V[i];if(pk>0)mdd=Math.min(mdd,V[i]/pk-1)}}
-  ST_C[key]={b:res,mdd};return ST_C[key]}
+  let mdd=0,hi1=0;{const i0=cutIdx(D,12);let pk=0;for(let i=i0;i<V.length;i++){if(V[i]>pk)pk=V[i];if(pk>0)mdd=Math.min(mdd,V[i]/pk-1)}hi1=pk}
+  ST_C[key]={b:res,mdd,hi:hi1};return ST_C[key]}
 function stSet(v,m,b){if(b&&ST_B[b])ST.b=b;if(v!=null){const x=Number(v);if(isFinite(x))ST.sh=Math.max(-95,Math.min(-1,x>0?-x:x))}if(m)ST.m=m;stSave();
   document.querySelectorAll("#pf-stc [data-sh]").forEach(b=>b.classList.toggle("on",+b.dataset.sh===ST.sh));
   document.querySelectorAll("#pf-stc [data-b]").forEach(b=>b.classList.toggle("on",b.dataset.b===ST.b));
   document.querySelectorAll("#pf-stc [data-m]").forEach(b=>b.classList.toggle("on",b.dataset.m===ST.m));
   const i=document.getElementById("pf-st-in");if(i&&document.activeElement!==i)i.value=Math.abs(ST.sh);stRender()}
+function stIdx(){
+  const B=stBench(ST.b);if(!B||!B.v||B.v.length<20)return"";
+  let hi=-1,hd="";B.v.forEach((x,i)=>{if(x>hi){hi=x;hd=B.d[i]}});const last=B.v[B.v.length-1];if(!(hi>0&&last>0))return"";
+  const dd=last/hi-1,after=(1+dd)*(1+ST.sh/100)-1,nm=ST_B[ST.b],p=x=>(x>=0?"+":"−")+Math.abs(x*100).toFixed(1)+"%",since=(B.d[0]||"").slice(0,4);
+  const near=dd>-0.0005;
+  return `<div style="margin:0 0 8px;padding:7px 10px;border:1px solid var(--bd);border-radius:8px;font-size:13px"><b>${esc(nm)} 전고점 대비</b> · ${near?`지금이 최고점 부근입니다(최고가 ${sd(hd)}). 가정 ${ST.sh}%가 그대로 고점 대비 <b class="dn">${p(after)}</b>입니다.`:`현재 최고점(${sd(hd)}) 대비 <b class="dn">${p(dd)}</b> → 여기서 ${ST.sh}% 더 빠지면 고점 대비 <b class="dn">${p(after)}</b>`}<div class="sub" style="margin:2px 0 0">하락률은 합이 아니라 곱으로 계산합니다(${near?"":`${p(dd)}에서 ${ST.sh}%를 단순히 더하면 ${p(dd+ST.sh/100)}이지만 실제로는 ${p(after)}`}). 최고점은 이 사이트가 가진 ${since}년 이후 일간 종가 기준입니다.</div></div>`}
 function stRender(){
   const el=document.getElementById("pf-stb");if(!el||!ST_LAST)return;const {rows,tot,cash,fx}=ST_LAST;
   const usd=x=>"$"+fmN(Math.abs(x),0),sh=ST.sh/100,fk=x=>{const a=Math.abs(x);return(x<0?"−":"+")+(a>=1e8?(a/1e8).toFixed(2)+"억원":Math.round(a/1e4).toLocaleString()+"만원")};
   const H=rows.filter(r=>r.usd&&r.val>0&&!r.c);
   if(!(tot>0)||!H.length){el.innerHTML=`<div class="sub">수량을 입력하면 계산됩니다.</div>`;return}
   let loss=0;const L=H.map(r=>{const S=STK.stocks[r.sym],bond=S.kind==="bond",B=bond?null:stBeta(S),bb=B&&B.b?(ST.m==="dn"&&B.b.dn?B.b.dn:B.b.all):null,beta=bond?0:(bb?bb.b:null),drop=beta==null?null:Math.max(-1,beta*sh),ls=drop==null?null:r.val*drop;if(ls!=null)loss+=ls;
-    return{sym:r.sym,last:r.last,val:r.val,beta,r:bb?bb.r:null,drop,ls,mdd:B?B.mdd:null,bond,N:bb?bb.N:0}});
+    return{sym:r.sym,last:r.last,val:r.val,beta,r:bb?bb.r:null,drop,ls,mdd:B?B.mdd:null,hi:B?B.hi:null,bond,N:bb?bb.N:0}});
   const miss=L.filter(x=>x.beta==null).map(x=>x.sym),pct=loss/tot;
   const lowr=L.filter(x=>!x.bond&&x.r!=null&&x.r<.3).map(x=>x.sym);
-  const rows2=L.map(x=>`<tr><td><b>${esc(x.sym)}</b></td><td>${usd(x.val)}</td><td>${x.bond?"0 (채권형)":x.beta==null?"-":x.beta.toFixed(2)}${x.r!=null&&x.r<.3?` <span class="sub" style="margin:0" title="상관계수 ${x.r.toFixed(2)} — 시장보다 종목 자체 요인으로 움직인 비중이 커서 이 숫자는 덜 믿으세요">⚠ 상관 낮음</span>`:""}</td><td>${x.drop==null?"-":`<b class="${x.drop<=0?"dn":"up"}">${x.drop<=0?"−":"+"}${Math.abs(x.drop*100).toFixed(1)}%</b>`}</td><td>${x.drop==null?"-":`<b>$${fmN(x.last*(1+x.drop))}</b> <span class="sub" style="margin:0">(현재 $${fmN(x.last)})</span>`}</td><td>${x.ls==null?"-":`<b class="${x.ls<=0?"dn":"up"}">${x.ls<=0?"−":"+"}${usd(x.ls)}</b>`}</td><td>${x.mdd==null?"-":(x.mdd*100).toFixed(0)+"%"}</td></tr>`).join("")+(cash>0?`<tr><td>현금</td><td>${usd(cash)}</td><td>0</td><td>0.0%</td><td>-</td><td>$0</td><td>-</td></tr>`:"");
+  const rows2=L.map(x=>`<tr><td><b>${esc(x.sym)}</b></td><td>${usd(x.val)}</td><td>${x.bond?"0 (채권형)":x.beta==null?"-":x.beta.toFixed(2)}${x.r!=null&&x.r<.3?` <span class="sub" style="margin:0" title="상관계수 ${x.r.toFixed(2)} — 시장보다 종목 자체 요인으로 움직인 비중이 커서 이 숫자는 덜 믿으세요">⚠ 상관 낮음</span>`:""}</td><td>${x.drop==null?"-":`<b class="${x.drop<=0?"dn":"up"}">${x.drop<=0?"−":"+"}${Math.abs(x.drop*100).toFixed(1)}%</b>`}</td><td>${x.drop==null?"-":`<b>$${fmN(x.last*(1+x.drop))}</b> <span class="sub" style="margin:0">(현재 $${fmN(x.last)})</span>${x.hi>0&&!x.bond?`<div class="sub" style="margin:0" title="지난 1년 종가 최고가 $${fmN(x.hi)} 기준">1년 고점 대비 ${((x.last/x.hi-1)*100).toFixed(0)}% → ${((x.last*(1+x.drop)/x.hi-1)*100).toFixed(0)}%</div>`:""}`}</td><td>${x.ls==null?"-":`<b class="${x.ls<=0?"dn":"up"}">${x.ls<=0?"−":"+"}${usd(x.ls)}</b>`}</td><td>${x.mdd==null?"-":(x.mdd*100).toFixed(0)+"%"}</td></tr>`).join("")+(cash>0?`<tr><td>현금</td><td>${usd(cash)}</td><td>0</td><td>0.0%</td><td>-</td><td>$0</td><td>-</td></tr>`:"");
   el.innerHTML=`<div style="font-size:15px">${ST_B[ST.b]}${ST.b==="UFO"?"가":"이"} <b>−${Math.abs(ST.sh)}%</b> 빠지면 내 포트폴리오는 약 <b class="${loss<=0?"dn":"up"}">${loss<=0?"−":"+"}${usd(loss)} (${loss<=0?"−":"+"}${Math.abs(pct*100).toFixed(1)}%)</b>${fx?` <span class="sub" style="margin:0">≈ ${fk(loss*fx)}</span>`:""} ${loss<=0?"줄어듭니다":"늘어납니다(과거 시장과 반대로 움직인 종목이 많아서)"}.</div>
-    <div class="sub" style="margin:2px 0 6px">총 자산 ${usd(tot)} → 약 ${usd(tot+loss)}</div>
+    <div class="sub" style="margin:2px 0 4px">총 자산 ${usd(tot)} → 약 ${usd(tot+loss)}</div>${stIdx()}
     <div class="scroll"><table><tr><th>종목</th><th>평가금액</th><th>${esc(ST_B[ST.b])} 대비 베타</th><th>예상 하락률</th><th>예상 주가</th><th>예상 손실</th><th>지난 1년 최대 낙폭(참고)</th></tr>${rows2}</table></div>
     ${miss.length?`<div class="sub" style="margin:6px 0 0">${esc(miss.join("·"))}: 상장 후 기간이 짧아 베타를 못 구해 계산에서 제외했습니다.</div>`:""}
     <div class="sub" style="margin:6px 0 0">예상 하락률 = ${esc(ST_B[ST.b])} 하락폭 × 그 지수 대비 베타입니다. 베타는 지난 1년 일간 등락 기준이며 ${ST.m==="dn"?"시장이 내린 날만 모아 계산한 하락일 베타(더 보수적)":"모든 날을 놓고 계산한 전체 베타"}를 씁니다. 소형주는 실제 급락장에서 평소 베타보다 더 크게 빠지거나(유동성 부족), 시장과 무관한 증자·계약 뉴스로 움직이기도 해서 <b style="color:var(--tx)">실제 손실은 이보다 클 수 있습니다</b>. 맨 오른쪽 "지난 1년 최대 낙폭"과 같이 보세요. 예측이 아니라 가정 계산입니다.</div>`}
