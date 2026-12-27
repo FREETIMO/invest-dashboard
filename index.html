@@ -1346,6 +1346,28 @@ function txRender(){
     <div class="sub" style="margin:8px 0 0">${tips}</div>
     <div class="sub" style="margin:6px 0 0">${fb?`취득 환율은 평균 매수 환율(${fb}원)로, 양도 환율은 현재 환율(${fx.toFixed?fx.toFixed(1):fx}원)로 계산했습니다.`:`<b style="color:var(--tx)">평균 매수 환율을 입력하지 않아 현재 환율로 계산했습니다</b>(환차익 제외). 위 포트폴리오의 "평균 매수 환율"을 넣으면 실제 신고 기준에 가까워집니다.`}</div>`;
 }
+// ===== 목표가 도달 표시: 내 구간 매도 규칙(이 브라우저에만 저장)과 애널리스트 목표가에 현재가가 얼마나 가까운지 =====
+const TG_NEAR=10;   // 이 % 이내로 다가오면 표시
+function tgtHtml(S){
+  try{
+    const V=S.px.v,P=V[V.length-1],cur=(S.info||{}).cur,sy=(!cur||cur==="USD")?"$":cur+" ",f=n=>sy+Number(n).toFixed(2),pc=a=>(a/P-1)*100,sg=n=>(n>=0?"+":"")+n.toFixed(1)+"%";
+    const L=[];
+    // 1) 내 매도 구간
+    const B=bpGet(S.sym),SB=B.sb||[];
+    if(SB.length){const k=SB.findIndex(x=>bpIn(B,x,P,SB)),lo=SB[SB.length-1];
+      if(k>=0){const x=SB[k];L.push(`<b style="color:#d9742a">내 매도 구간 진입</b> · 현재가(${f(P)})가 매도 구간 ${x.l>0?f(x.l):"아래 제한 없음"} ~ ${x.h==null?"위 제한 없음":f(x.h)}에 들어와 있습니다 <a href="javascript:void 0" onclick="tgtGo()">구간 매도 카드 ▸</a>`)}
+      else if(lo.l>0&&P<lo.l&&pc(lo.l)<=TG_NEAR)L.push(`<b style="color:#d9742a">내 첫 매도 구간 근접</b> · ${f(lo.l)}까지 <b>${sg(pc(lo.l))}</b> 남았습니다 <a href="javascript:void 0" onclick="tgtGo()">구간 매도 카드 ▸</a>`)}
+    // 2) 애널리스트 목표가
+    const pt=(S.analyst&&S.analyst.pt)||null;
+    if(pt&&pt.mean>0){
+      if(pt.high>0&&P>=pt.high)L.push(`<b style="color:#d9742a">애널리스트 최고 목표가 ${f(pt.high)}를 넘었습니다</b> <span class="sub" style="margin:0">(평균 ${f(pt.mean)} 대비 ${sg((P/pt.mean-1)*100)})</span>`);
+      else if(P>=pt.mean)L.push(`<b style="color:#d9742a">애널리스트 평균 목표가 ${f(pt.mean)}에 도달·상회</b> <span class="sub" style="margin:0">(현재가 ${f(P)} · 평균 대비 ${sg((P/pt.mean-1)*100)}${pt.high>0?` · 최고 목표가 ${f(pt.high)}까지 ${sg(pc(pt.high))}`:""})</span>`);
+      else if(pc(pt.mean)<=TG_NEAR)L.push(`<b style="color:#d9742a">애널리스트 평균 목표가 근접</b> · ${f(pt.mean)}까지 <b>${sg(pc(pt.mean))}</b> 남았습니다${pt.high>0?` <span class="sub" style="margin:0">(최고 ${f(pt.high)})</span>`:""}`)}
+    if(!L.length)return"";
+    return `<section class="card c12" style="border-color:#d9742a;background:rgba(217,116,42,.06)">${L.join('<div style="margin-top:6px"></div>')}<div class="sub" style="margin:6px 0 0">목표가는 참고 지표이고 매도 신호가 아닙니다. 내 매도 구간은 이 브라우저에 저장한 값만 사용합니다. 현재가 기준은 ${esc(S.asof||"")} 종가입니다.</div></section>`
+  }catch(e){return""}}
+function tgtGo(){const b=document.getElementById("sl-box");if(b)b.scrollIntoView({behavior:"smooth",block:"start"})}
+function tgtDraw(){const b=document.getElementById("tgt-box"),S=STK&&STK.stocks&&STK.stocks[curSym];if(b&&S&&S.px)b.innerHTML=tgtHtml(S)}
 // ===== 하락 스트레스 테스트: 시장(S&P 500)이 X% 빠질 때 종목별 베타로 내 평가금액이 얼마나 줄어드는지 =====
 let ST={sh:-20,m:"all",b:"SPY"};const ST_B={SPY:"S&P 500",QQQ:"나스닥 100",UFO:"우주 ETF(UFO)"};try{const j=JSON.parse(localStorage.getItem("st_v1")||"null");if(j&&typeof j.sh==="number")ST={sh:j.sh,m:j.m==="dn"?"dn":"all",b:ST_B[j.b]?j.b:"SPY"}}catch(e){}
 function stSave(){try{localStorage.setItem("st_v1",JSON.stringify(ST))}catch(e){}}
@@ -2155,7 +2177,7 @@ function bpPos(F){   // 이동평균법: 팔아도 남은 수량의 평단은 �
   if(q<1e-9){q=0;c=0}
   return {qty:q,cost:c,avg:q?c/q:0,real,buy,sell,over};
 }
-function slDraw(){const b=$("sl-box"),S=STK&&STK.stocks&&STK.stocks[curSym];if(b&&S&&S.px)b.innerHTML=slSafe(S,(S.info||{}).cur)}
+function slDraw(){const b=$("sl-box"),S=STK&&STK.stocks&&STK.stocks[curSym];if(b&&S&&S.px)b.innerHTML=slSafe(S,(S.info||{}).cur);tgtDraw()}
 function slSafe(S,cur){try{return slHtml(S,cur)}catch(e){return `<h2 style="margin:0">구간 매도 규칙</h2><div class="sub">표시 중 오류가 났습니다: ${esc(e.message)}</div>`}}
 function slBand(i,f,v){
   const B=bpGet(bpSym()),x=B.sb[i];if(!x)return;const n=bpN(v);
@@ -2410,7 +2432,7 @@ function renderStock0(){
   const w=(STK.meta&&STK.meta.warnings||[]).filter(x=>String(x).startsWith(curSym+":")||String(x).startsWith(curSym+" "));
   const techCard=techRel(S,tile,up,dn,ac,mut),msC=msCard(S,order,up,dn,ac,mut),cmpCard=compCard(order),finC=finCard(S,tile,cur),evC=evCard(S),scC=scCard(S),hiC=hiCard(S,cur,up,dn,ac,mut),volC=volCard(S,tile,up,dn,ac,mut),blC=blCard(S,up,dn,ac,mut);
   let top="";try{top=chgCard(order)+pfCard(order)}catch(e){top=""}
-  el.innerHTML=stkNav(curSym)+top+tabs+head+dilBanner(S)+chart+ntCard(curSym,S)+(()=>{try{return sigCard(curSym,S)}catch(e){return""}})()+techCard+volC+hiC+msC+evC+`<section class="card c12" id="dca-box">${dcaHtml(S,cur)}</section><section class="card c12" id="bp-box">${bpSafe(S,cur)}</section><section class="card c12" id="sl-box">${slSafe(S,cur)}</section>`+scC+cmpCard+blC+finC+insCard+instCard
+  el.innerHTML=stkNav(curSym)+top+tabs+head+dilBanner(S)+`<div id="tgt-box" style="display:contents">${tgtHtml(S)}</div>`+chart+ntCard(curSym,S)+(()=>{try{return sigCard(curSym,S)}catch(e){return""}})()+techCard+volC+hiC+msC+evC+`<section class="card c12" id="dca-box">${dcaHtml(S,cur)}</section><section class="card c12" id="bp-box">${bpSafe(S,cur)}</section><section class="card c12" id="sl-box">${slSafe(S,cur)}</section>`+scC+cmpCard+blC+finC+insCard+instCard
     +`<section class="card c6"><h2>수익</h2><p class="sub">분기 매출·순이익·EPS</p>${earn}</section>`
     +`<div class="c6" style="display:flex;flex-direction:column;gap:14px;min-width:0"><section class="card"><h2>애널리스트 목표주가</h2><p class="sub">월가 평균 목표가와 현재가 비교</p>${an}</section>${riskCard}</div>`
     +newsCard+secCard+conCard
