@@ -970,11 +970,20 @@ function techRel(S,tile,up,dn,ac,mut){
   const PER=[["1개월",1],["3개월",3],["6개월",6],["1년",12]];
   const rows=src.map(x=>`<tr><td>${esc(x.n)}</td>${PER.map(p=>`<td>${pcell(ret(x.d,x.v,p[1]))}</td>`).join("")}</tr>`).join("")
     +src.slice(1).map(x=>`<tr><td class="sub" style="margin:0">${esc(S.sym)} − ${esc(x.n)}</td>${PER.map(p=>{const a=ret(D,V,p[1]),b=ret(x.d,x.v,p[1]);return `<td>${a==null||b==null?"-":pcell(a-b)}</td>`}).join("")}</tr>`).join("");
+  // 관심종목 중 기간별 수익률 순위 (채권 ETF 제외)
+  let rankRow="";
+  if(S.kind!=="bond"){
+    const univ=Object.keys(STK.stocks||{}).filter(k=>{const T=STK.stocks[k];return T&&T.px&&T.px.v&&T.px.v.length>1&&T.kind!=="bond"});
+    rankRow=`<tr><td style="white-space:nowrap"><b>관심종목 중 순위</b></td>${PER.map(p=>{
+      const arr=univ.map(k=>({k,r:ret(STK.stocks[k].px.d,STK.stocks[k].px.v,p[1])})).filter(x=>x.r!=null).sort((x,y)=>y.r-x.r),me=arr.findIndex(x=>x.k===S.sym);
+      if(me<0||arr.length<2)return"<td>-</td>";
+      const o=me===0?arr[1]:arr[0];
+      return `<td><b>${me+1}위</b> <span class="sub" style="margin:0">/ ${arr.length}종목</span><div class="sub" style="margin:2px 0 0;font-weight:400">${me===0?"2위":"1위"} ${esc(o.k)} ${pcell(o.r)}</div></td>`}).join("")}</tr>`}
   return `<section class="card c12"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><h2 style="margin:0">기술·상대 지표 <span class="sub" style="margin:0">이동평균 · RSI · 변동성 · 시장·테마 대비 상대강도</span></h2></div>${tiles}
     <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-top:14px"><div class="sub" style="margin:0"><b style="color:var(--tx)">상대강도</b> · 시작일을 100으로 맞춘 수익률 비교 · 마우스를 올리면 날짜별 수익률이 보입니다${shortR?" · 상장 이후 가용 구간":""}</div>${rsBtnsS("rel",cur)}</div>
     <div class="sub" style="margin:6px 0 0">${leg}</div>${chart}
-    <div class="scroll"><table><tr><th>수익률</th>${PER.map(p=>`<th>${p[0]}</th>`).join("")}</tr>${rows}</table></div>
-    <div class="sub" style="margin:8px 0 0">종목이 오른 게 시장·우주 테마 전체가 오른 것인지, 이 종목만 강한 것인지 구분하는 용도입니다(− 행이 플러스면 비교 대상보다 더 올랐다는 뜻). RSI 70↑ 과매수·30↓ 과매도는 참고용 신호일 뿐 매매 신호가 아니며, 이동평균 추세는 후행 지표입니다. 상장 후 기간이 짧은 종목은 200일선 등 일부 값이 비어 있습니다. 상대강도 비교 대상은 SPY(S&P 500 ETF)와 UFO(우주 ETF)입니다.</div></section>`;
+    <div class="scroll"><table><tr><th>수익률</th>${PER.map(p=>`<th>${p[0]}</th>`).join("")}</tr>${rows}${rankRow}</table></div>
+    <div class="sub" style="margin:8px 0 0">종목이 오른 게 시장·우주 테마 전체가 오른 것인지, 이 종목만 강한 것인지 구분하는 용도입니다(− 행이 플러스면 비교 대상보다 더 올랐다는 뜻). RSI 70↑ 과매수·30↓ 과매도는 참고용 신호일 뿐 매매 신호가 아니며, 이동평균 추세는 후행 지표입니다. 상장 후 기간이 짧은 종목은 200일선 등 일부 값이 비어 있습니다. 상대강도 비교 대상은 SPY(S&P 500 ETF)와 UFO(우주 ETF)입니다. "관심종목 중 순위"는 같은 기간 수익률을 관심종목끼리 비교한 순위이고(채권 ETF 제외, 그 기간 가격 이력이 충분한 종목만 포함), 종목 수가 적어 순위 차이가 실제 차이보다 커 보일 수 있습니다.</div></section>`;
 }
 
 // ===== 매크로 민감도: 종목 일간 등락과 매크로 요인 등락의 상관 =====
