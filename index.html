@@ -609,7 +609,7 @@ function evItems(){
   const st=(STK&&STK.stocks)||(EVS&&EVS.stocks)||{},nt=NOTES||EVN||{};
   if(EVD&&Array.isArray(EVD.items))for(const e of EVD.items){const k=e.loc?{d:e.d,t:e.tm||""}:etToKst(e.d,e.et);if(k.d>=today)out.push({d:k.d,t:k.t,g:"m",tag:{fomc:"FOMC",cpi:"CPI",jobs:"고용",ppi:"PPI",pce:"PCE",boj:"BOJ",bok:"한은",ecb:"ECB",rba:"RBA"}[e.k]||"매크로",title:({fomc:"🇺🇸",cpi:"🇺🇸",jobs:"🇺🇸",ppi:"🇺🇸",pce:"🇺🇸",boj:"🇯🇵",bok:"🇰🇷",ecb:"🇪🇺",rba:"🇦🇺"}[e.k]||"🌐")+" "+e.t,sub:e.n||""})}
   for(const sym of Object.keys(st)){const S=st[sym];if(!S)continue;
-    if(S.next_earn&&String(S.next_earn).slice(0,10)>=today)out.push({d:String(S.next_earn).slice(0,10),t:"",g:"s",tag:sym,title:sym+" 실적 발표",sub:"예정일 · 시간은 회사 공지 확인"});
+    if(S.next_earn&&String(S.next_earn).slice(0,10)>=today)out.push({d:String(S.next_earn).slice(0,10),t:"",g:"s",tag:sym,title:sym+" 실적 발표",sub:"예정일 · 시간은 회사 공지 확인"+(()=>{const r=earnReact(S);return r?` · 과거 발표 때 평균 ±${r.avg.toFixed(1)}%(최근 ${r.n}회${r.n<4?", 표본 적음":""})`:""})()});
     const gv={};for(const x of (S.gov||[])){if(x&&x.e&&x.e>=today&&(x.amt||0)>=1e6){(gv[x.e]=gv[x.e]||[]).push(x)}}
     for(const d in gv){const a=gv[d],tot=a.reduce((p,c)=>p+(c.amt||0),0);out.push({d,t:"",g:"s",tag:sym,title:sym+" 정부 계약 종료 "+a.length+"건",sub:"합계 "+mny(tot)+" (기간 종료일 — 연장·후속 계약 여부는 별도 확인)"})}}
   for(const sym of Object.keys(nt)){if(sym[0]==="_")continue;const N=nt[sym];if(!N)continue;
@@ -939,6 +939,24 @@ function rsSetS(k,r){RS[k]=r;renderStock()}
 function rsBtnsS(key,cur){return `<div class="tabs" style="margin:0">${RNG2.map(r=>`<button class="${r[0]===cur?'on':''}" onclick='rsSetS(${JSON.stringify(key)},"${r[0]}")'>${r[0]}</button>`).join("")}</div>`}
 const pctS=(a,b)=>(a==null||b==null||!b)?null:(a/b-1)*100;
 const pcell=x=>x==null?"-":`<span class="${x>=0?'up':'dn'}">${x>=0?"+":""}${x.toFixed(1)}%</span>`;
+// 실적 발표 때 주가 반응: 발표일(d) 전후 하루씩 두 구간(전날→당일, 당일→다음날) 중 변동이 큰 쪽.
+// (발표 시각이 장중·장전이면 당일, 장 마감 후면 다음 거래일에 반영되므로 시각 데이터 없이 쓰는 근사값)
+function earnReact(S){
+  const px=S&&S.px;if(!px||!px.d||px.d.length<30)return null;
+  const D=px.d,V=px.v,out=[];
+  (S.edates||[]).filter(e=>e.act!=null).forEach(e=>{
+    const d=String(e.d).slice(0,10);if(d<D[0])return;
+    let i=D.findIndex(x=>x>=d);if(i<1||i>=D.length)return;
+    const same=D[i]===d,i0=same?i:i-1;            // i0 = 발표일 당일(없으면 직전 거래일) 위치
+    if(i0<1||i0+1>=D.length+0)return;
+    const a=same?(V[i0]/V[i0-1]-1)*100:null,b=i0+1<D.length?(V[i0+1]/V[i0]-1)*100:null;
+    if(a==null&&b==null)return;
+    const m=(a==null)?b:(b==null)?a:(Math.abs(a)>=Math.abs(b)?a:b);
+    if(d>D[D.length-1].slice(0,10))return;
+    out.push({d,m,sur:e.sur})});
+  if(!out.length)return null;
+  const abs=out.map(x=>Math.abs(x.m));
+  return {rows:out,n:out.length,avg:abs.reduce((x,y)=>x+y,0)/out.length,max:Math.max(...out.map(x=>x.m)),min:Math.min(...out.map(x=>x.m)),up:out.filter(x=>x.m>0).length}}
 // 상대강도 차트에 겹쳐 그릴 선 선택 (기본: 이 종목 + SPY·QQQ·UFO, 나머지 관심종목은 필요할 때 켜기)
 const REL_COL=["#f59e0b","#10b981","#ec4899","#06b6d4","#84cc16","#f97316","#a855f7","#64748b"];
 let RELS=null;
@@ -2143,9 +2161,10 @@ function renderStock0(){
   // 수익
   const E=S.earn||[];let earn;
   if(E.length){const rows=E.map((e,i)=>({...e,g:(i>0&&E[i-1].rev>0&&e.rev!=null)?(e.rev/E[i-1].rev-1)*100:null})).reverse();
-    const ev=(S.edates||[]).filter(e=>e.est!=null||e.act!=null);
+    const ev=(S.edates||[]).filter(e=>e.est!=null||e.act!=null),ER=earnReact(S);
+    const erSum=ER?`<div class="stats" style="margin-top:12px"><div class="tile"><div class="sub" style="margin:0">실적 발표 때 평균 움직임</div><div class="big" style="font-size:22px">±${ER.avg.toFixed(1)}%</div><div class="sub" style="margin:0">최근 ${ER.n}회 평균 (절대값)</div></div><div class="tile"><div class="sub" style="margin:0">가장 크게 오른 / 내린 때</div><div style="font-size:16px"><b class="up">+${Math.max(0,ER.max).toFixed(1)}%</b> / <b class="dn">${Math.min(0,ER.min).toFixed(1)}%</b></div></div><div class="tile"><div class="sub" style="margin:0">오른 횟수 / 내린 횟수</div><div style="font-size:16px"><b>${ER.up}</b> / <b>${ER.n-ER.up}</b></div></div></div><div class="sub" style="margin:6px 0 0">${ER.n<4?`표본이 ${ER.n}회뿐이라 참고용입니다. `:""}발표일 전후 하루 중 더 크게 움직인 쪽을 반응으로 봤습니다(발표 시각이 장중·장 마감 후인지 데이터에 없어서 쓴 근사값이라, 같은 날 다른 이슈가 섞일 수 있습니다).</div>`:"";
     earn=revChart(E,cur)+`<div class="scroll"><table><tr><th>분기말</th><th>매출</th><th>전분기비</th><th>순이익</th><th>EPS</th></tr>${rows.map(r=>`<tr><td>${sd(r.q)}</td><td>${mny(r.rev,cur)}</td><td>${r.g==null?"-":`<span class="${r.g>=0?'up':'dn'}">${r.g>=0?"+":""}${r.g.toFixed(1)}%</span>`}</td><td class="${r.ni==null?'':r.ni>=0?'up':'dn'}">${mny(r.ni,cur)}</td><td>${r.eps==null?"-":fmN(r.eps)}</td></tr>`).join("")}</table></div>`
-    +(ev.length?`<div class="sub" style="margin:12px 0 2px">EPS 예상 vs 실제 (서프라이즈 = 실제가 예상보다 얼마나 좋았나)</div><div class="scroll"><table><tr><th>발표일</th><th>예상</th><th>실제</th><th>서프라이즈</th></tr>${ev.map(e=>`<tr><td>${sd(e.d)}</td><td>${e.est==null?"-":fmN(e.est)}</td><td>${e.act==null?'<span class="sub" style="margin:0">예정</span>':fmN(e.act)}</td><td>${e.sur==null?"-":`<span class="${e.sur>=0?'up':'dn'}">${e.sur>=0?"+":""}${e.sur.toFixed(1)}%</span>`}</td></tr>`).join("")}</table></div>`:"")
+    +(ev.length?erSum+`<div class="sub" style="margin:12px 0 2px">EPS 예상 vs 실제 (서프라이즈 = 실제가 예상보다 얼마나 좋았나)</div><div class="scroll"><table><tr><th>발표일</th><th>예상</th><th>실제</th><th>서프라이즈</th><th>발표 전후 주가</th></tr>${ev.map(e=>`<tr><td>${sd(e.d)}</td><td>${e.est==null?"-":fmN(e.est)}</td><td>${e.act==null?'<span class="sub" style="margin:0">예정</span>':fmN(e.act)}</td><td>${e.sur==null?"-":`<span class="${e.sur>=0?'up':'dn'}">${e.sur>=0?"+":""}${e.sur.toFixed(1)}%</span>`}</td><td>${(()=>{const x=ER&&ER.rows.find(r=>r.d===String(e.d).slice(0,10));return x?pcell(x.m):"-"})()}</td></tr>`).join("")}</table></div>`:"")
     +revEst(S.rev_est,cur,S.val,I.mcap)
     +`<div class="sub" style="margin:8px 0 0">야후 파이낸스 분기 손익계산서. 보통 최근 4~5개 분기만 제공됩니다. 빨강 = 흑자·증가, 파랑 = 적자·감소.</div>`}
   else earn=`<div class="sub">실적 데이터가 없습니다.</div>`;
