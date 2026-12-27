@@ -1278,7 +1278,7 @@ function pfUpd(){
   rows.forEach(r=>{const g=id=>document.getElementById(id);const w=tot>0&&r.usd&&r.val>0?r.val/tot:null;
     g("pf-v-"+r.sym).innerHTML=r.val>0?(r.usd?usd(r.val):fmN(r.val,0)+" "+esc(r.cu||"")):"-";
     g("pf-p-"+r.sym).innerHTML=r.cost?pc(r.val/r.cost-1)+` <span class="sub" style="margin:0">${r.usd?(r.val-r.cost>=0?"+":"−")+usd(Math.abs(r.val-r.cost)):""}</span>`+(r.usd&&fx?`<div class="sub" style="margin:0" title="${fb>0?"평균 매수 환율 "+fb+"원 기준(환율 손익 포함)":"현재 환율로 바꾼 값(환율 손익 미반영)"}">원화 ${fk(r.val*fx-r.cost*(fb>0?fb:fx))}</div>`:""):"-";
-    g("pf-w-"+r.sym).innerHTML=w!=null?(w*100).toFixed(1)+"%":"-";
+    g("pf-w-"+r.sym).innerHTML=(w!=null?(w*100).toFixed(1)+"%":"-")+(()=>{const b=r.q>0?ownBase(STK.stocks[r.sym]||{}):null;return b>0&&r.usd?`<div class="sub" style="margin:0" title="보유 주식 수 ÷ 최근 분기말 발행주식수">회사 지분 ${ownPct(r.q/b*100)}</div>`:""})();
     {const d=(w!=null&&r.t!=null)?w*100-r.t:null,am=d!=null?-d/100*tot:0;
       g("pf-g-"+r.sym).innerHTML=(r.c&&d==null)?`<span class="sub" style="margin:0">달러 현금에 합산</span>`:d!=null?`<b class="${d>=0?'up':'dn'}">${(d>=0?"+":"")+d.toFixed(1)}%p</b>`+(Math.abs(d)>=0.05?`<div class="sub" style="margin:0">${am>0?"매수":"매도"} ${usd(Math.abs(am))} · 약 ${Math.max(1,Math.round(Math.abs(am)/r.last))}주</div>`:`<div class="sub" style="margin:0">목표 도달</div>`):"-"}
     g("pf-e-"+r.sym).innerHTML=(r.er!=null&&r.val>0)?pc(r.er):"-"});
@@ -1473,6 +1473,10 @@ function rwIn(){const B=rwGet(curSym),m=$("rw-mode");B.add=rwNum("rw-add");B.mod
 function rwDraw(){const S=STK&&STK.stocks&&STK.stocks[curSym],el=$("rw-out");if(el&&S)el.innerHTML=rwOut(S,(S.info||{}).cur)}
 function rwQE(base,k){const d=new Date(base+"T00:00:00Z");return new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+3*k+1,0))}
 function rwDt(base,q){const d=new Date(Date.parse(base+"T00:00:00Z")+q*91.3125*864e5);return d.getUTCFullYear()+"년 "+(d.getUTCMonth()+1)+"월경"}
+// 내가 가진 주식 수 ÷ 발행주식수 = 내 지분율 (보유 수량은 이 브라우저의 포트폴리오 입력값, 서버로 안 나감)
+function ownBase(S){const H=(S.fin&&S.fin.hist)||[],px=S.px&&S.px.v&&S.px.v.length?S.px.v[S.px.v.length-1]:null;return (H.length&&H[H.length-1].sh>0)?H[H.length-1].sh:((S.info||{}).mcap>0&&px>0?(S.info||{}).mcap/px:null)}
+function ownQty(sym){try{const p=pfLoad()[sym];return p&&p.q>0?+p.q:0}catch(e){return 0}}
+function ownPct(p){return p>=1?p.toFixed(2)+"%":p>=0.01?p.toFixed(3)+"%":p>=0.0001?p.toFixed(5)+"%":p>=0.000001?p.toFixed(7)+"%":"0.000001% 미만"}
 function rwCalc(S,B){
   const F=S.fin||{},H=F.hist||[];if(F.cash==null)return{err:"현금 데이터가 없습니다."};
   const lastQ=H.length?H[H.length-1].fcf:null;
@@ -1506,7 +1510,7 @@ function rwOut(S,cur){
     eqBox=`<div style="margin-top:12px"><div class="sub" style="margin:0 0 2px"><b style="color:var(--tx)">증자 가정 결과</b> · ${mny(+B.eq*1e6,cur)}를 주당 ${((!cur||cur==="USD")?"$":cur+" ")+fmN(ep)}에 발행한다고 가정${+B.ep>0?"":" (발행가를 비워서 현재가 기준)"}</div><div class="stats">`
       +tile("런웨이 증가",R0&&!R0.err?(d!=null?`<span class="up">+${d.toFixed(1)}분기</span>`:R.hit==null?"10년 이상":"-")+`<div class="sub" style="margin:2px 0 0;font-weight:400">증자 전 ${R0.hit==null?"10년 이상":R0.hit.toFixed(1)+"분기"} → 후 ${R.hit==null?"10년 이상":R.hit.toFixed(1)+"분기"}</div>`:"-")
       +tile("새로 찍는 주식 수",nw==null?"-":fmN(nw,0)+"주")
-      +tile("기존 주주 희석",dil==null?"-":`<span class="dn">+${dil.toFixed(1)}%</span><div class="sub" style="margin:2px 0 0;font-weight:400">기존 지분 ${(100/(1+dil/100)).toFixed(1)}%로 감소 · 기준 주식 수 ${sh0?fmN(sh0,0):"-"}</div>`)
+      +(()=>{const q=ownQty(S.sym);return q>0&&sh0>0&&nw!=null?tile("내 지분율 변화",ownPct(q/sh0*100)+" → "+ownPct(q/(sh0+nw)*100)+`<div class="sub" style="margin:2px 0 0;font-weight:400">${fmN(q,0)}주 보유 기준 · 내 주식 수는 그대로</div>`):""})()+tile("기존 주주 희석",dil==null?"-":`<span class="dn">+${dil.toFixed(1)}%</span><div class="sub" style="margin:2px 0 0;font-weight:400">기존 지분 ${(100/(1+dil/100)).toFixed(1)}%로 감소 · 기준 주식 수 ${sh0?fmN(sh0,0):"-"}</div>`)
       +`</div></div>`}
   return tiles+tbl+eqBox}
 function rwHtml(S,cur){
@@ -1567,7 +1571,7 @@ function finCard(S,tile,cur){
   const lastQ=H.length?H[H.length-1].fcf:null;
   const rq=(fq!=null&&fq<0&&F.cash!=null)?F.cash/-fq:null,rq1=(lastQ!=null&&lastQ<0&&F.cash!=null)?F.cash/-lastQ:null;
   const rtxt=fq==null?"-":fq>=0?`<span class="up">흑자</span> <span class="sub" style="margin:0;font-weight:400">최근 4분기 평균</span>`:`${rq.toFixed(1)}분기 <span class="sub" style="margin:0;font-weight:400">(약 ${(rq*3).toFixed(0)}개월)</span>${rq1!=null?`<div class="sub" style="margin:2px 0 0;font-weight:400">최근 1분기 소진 기준 ${rq1.toFixed(1)}분기</div>`:""}`;
-  const tiles=`<div class="stats">${tile("현금·단기투자",mny(F.cash,cur))}${tile("총부채 (리스 포함)",mny(F.debt,cur))}${tile("순현금 (현금 − 부채)",net==null?"-":`<span class="${net>=0?'up':'dn'}">${mny(net,cur)}</span>`)}${tile("분기 평균 잉여현금흐름",fq==null?"-":`<span class="${fq>=0?'up':'dn'}">${mny(fq,cur)}</span>`)}${tile("현금 런웨이 (현재 속도)",rtxt)}${tile(`주식 수 증가 (${F.sh_span||4}분기)`,F.sh_chg==null?"-":`<span class="${F.sh_chg>5?'dn':''}">${F.sh_chg>=0?"+":""}${F.sh_chg.toFixed(1)}%</span>`)}</div>`;
+  const tiles=`<div class="stats">${tile("현금·단기투자",mny(F.cash,cur))}${tile("총부채 (리스 포함)",mny(F.debt,cur))}${tile("순현금 (현금 − 부채)",net==null?"-":`<span class="${net>=0?'up':'dn'}">${mny(net,cur)}</span>`)}${tile("분기 평균 잉여현금흐름",fq==null?"-":`<span class="${fq>=0?'up':'dn'}">${mny(fq,cur)}</span>`)}${tile("현금 런웨이 (현재 속도)",rtxt)}${tile(`주식 수 증가 (${F.sh_span||4}분기)`,F.sh_chg==null?"-":`<span class="${F.sh_chg>5?'dn':''}">${F.sh_chg>=0?"+":""}${F.sh_chg.toFixed(1)}%</span>`)}${(()=>{const q=ownQty(S.sym),b=ownBase(S);return q>0&&b>0?tile("내 지분율",ownPct(q/b*100)+`<div class="sub" style="margin:2px 0 0;font-weight:400">${fmN(q,0)}주 ÷ 발행 ${fmN(b,0)}주</div>`):""})()}</div>`;
   let tbl="";
   if(H.length){const rows=H.map((h,i)=>({...h,g:(i>0&&H[i-1].sh&&h.sh)?(h.sh/H[i-1].sh-1)*100:null,nc:(h.cash!=null&&h.debt!=null)?h.cash-h.debt:null})).reverse();
     tbl=`<div class="sub" style="margin:14px 0 2px">분기별 이력 (최근 ${H.length}분기)</div><div class="scroll"><table><tr><th>분기말</th><th>현금·단기투자</th><th>총부채</th><th>순현금</th><th>분기 잉여현금흐름</th><th>발행주식수</th><th>전분기 대비</th></tr>${rows.map(r=>`<tr><td>${sd(r.q)}</td><td>${mny(r.cash,cur)}</td><td>${mny(r.debt,cur)}</td><td class="${r.nc==null?'':r.nc>=0?'up':'dn'}">${mny(r.nc,cur)}</td><td class="${r.fcf==null?'':r.fcf>=0?'up':'dn'}">${mny(r.fcf,cur)}</td><td>${r.sh==null?"-":fmN(r.sh,0)}</td><td>${r.g==null?"-":`<span class="${r.g>1?'dn':''}">${r.g>=0?"+":""}${r.g.toFixed(1)}%</span>`}</td></tr>`).join("")}</table></div>`}
