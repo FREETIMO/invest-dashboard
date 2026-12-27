@@ -1347,12 +1347,13 @@ function txRender(){
     <div class="sub" style="margin:6px 0 0">${fb?`취득 환율은 평균 매수 환율(${fb}원)로, 양도 환율은 현재 환율(${fx.toFixed?fx.toFixed(1):fx}원)로 계산했습니다.`:`<b style="color:var(--tx)">평균 매수 환율을 입력하지 않아 현재 환율로 계산했습니다</b>(환차익 제외). 위 포트폴리오의 "평균 매수 환율"을 넣으면 실제 신고 기준에 가까워집니다.`}</div>`;
 }
 // ===== 하락 스트레스 테스트: 시장(S&P 500)이 X% 빠질 때 종목별 베타로 내 평가금액이 얼마나 줄어드는지 =====
-let ST={sh:-20,m:"all"};try{const j=JSON.parse(localStorage.getItem("st_v1")||"null");if(j&&typeof j.sh==="number")ST={sh:j.sh,m:j.m==="dn"?"dn":"all"}}catch(e){}
+let ST={sh:-20,m:"all",b:"SPY"};const ST_B={SPY:"S&P 500",QQQ:"나스닥 100",UFO:"우주 ETF(UFO)"};try{const j=JSON.parse(localStorage.getItem("st_v1")||"null");if(j&&typeof j.sh==="number")ST={sh:j.sh,m:j.m==="dn"?"dn":"all",b:ST_B[j.b]?j.b:"SPY"}}catch(e){}
 function stSave(){try{localStorage.setItem("st_v1",JSON.stringify(ST))}catch(e){}}
 const ST_C={};
+function stBench(k){const B=STK.bench&&STK.bench[k];if(B&&B.d&&B.v)return B;const Q=STK.stocks&&STK.stocks[k];return(Q&&Q.px&&Q.px.d&&Q.px.v)?{d:Q.px.d,v:Q.px.v}:null}
 function stBeta(S){
-  const D=S.px.d,V=S.px.v,key=S.sym+D[D.length-1];if(ST_C[key]!==undefined)return ST_C[key];
-  let res=null;const B=STK.bench&&STK.bench.SPY;
+  const D=S.px.d,V=S.px.v,key=ST.b+S.sym+D[D.length-1];if(ST_C[key]!==undefined)return ST_C[key];
+  let res=null;const B=stBench(ST.b);
   if(B&&B.d&&B.v){const m={};B.d.forEach((d,i)=>m[d]=B.v[i]);const i0=cutIdx(D,12),X=[],Y=[];
     for(let i=Math.max(1,i0);i<V.length;i++){if(Date.parse(D[i])-Date.parse(D[i-1])>5*864e5)continue;const a=m[D[i-1]],c=m[D[i]];if(!(a>0&&c>0))continue;X.push(c/a-1);Y.push(V[i]/V[i-1]-1)}
     const bt=(x,y)=>{const N=x.length;if(N<15)return null;const mx=x.reduce((p,a)=>p+a,0)/N,my=y.reduce((p,a)=>p+a,0)/N;let sxy=0,sxx=0,syy=0;for(let i=0;i<N;i++){sxy+=(x[i]-mx)*(y[i]-my);sxx+=(x[i]-mx)**2;syy+=(y[i]-my)**2}return sxx?{b:sxy/sxx,r:syy?sxy/Math.sqrt(sxx*syy):null,N}:null};
@@ -1360,8 +1361,9 @@ function stBeta(S){
   // 지난 1년 최대 낙폭(종가 기준)
   let mdd=0;{const i0=cutIdx(D,12);let pk=0;for(let i=i0;i<V.length;i++){if(V[i]>pk)pk=V[i];if(pk>0)mdd=Math.min(mdd,V[i]/pk-1)}}
   ST_C[key]={b:res,mdd};return ST_C[key]}
-function stSet(v,m){if(v!=null){const x=Number(v);if(isFinite(x))ST.sh=Math.max(-95,Math.min(-1,x>0?-x:x))}if(m)ST.m=m;stSave();
+function stSet(v,m,b){if(b&&ST_B[b])ST.b=b;if(v!=null){const x=Number(v);if(isFinite(x))ST.sh=Math.max(-95,Math.min(-1,x>0?-x:x))}if(m)ST.m=m;stSave();
   document.querySelectorAll("#pf-stc [data-sh]").forEach(b=>b.classList.toggle("on",+b.dataset.sh===ST.sh));
+  document.querySelectorAll("#pf-stc [data-b]").forEach(b=>b.classList.toggle("on",b.dataset.b===ST.b));
   document.querySelectorAll("#pf-stc [data-m]").forEach(b=>b.classList.toggle("on",b.dataset.m===ST.m));
   const i=document.getElementById("pf-st-in");if(i&&document.activeElement!==i)i.value=Math.abs(ST.sh);stRender()}
 function stRender(){
@@ -1374,11 +1376,11 @@ function stRender(){
   const miss=L.filter(x=>x.beta==null).map(x=>x.sym),pct=loss/tot;
   const lowr=L.filter(x=>!x.bond&&x.r!=null&&x.r<.3).map(x=>x.sym);
   const rows2=L.map(x=>`<tr><td><b>${esc(x.sym)}</b></td><td>${usd(x.val)}</td><td>${x.bond?"0 (채권형)":x.beta==null?"-":x.beta.toFixed(2)}${x.r!=null&&x.r<.3?` <span class="sub" style="margin:0" title="상관계수 ${x.r.toFixed(2)} — 시장보다 종목 자체 요인으로 움직인 비중이 커서 이 숫자는 덜 믿으세요">⚠ 상관 낮음</span>`:""}</td><td>${x.drop==null?"-":`<b class="${x.drop<=0?"dn":"up"}">${x.drop<=0?"−":"+"}${Math.abs(x.drop*100).toFixed(1)}%</b>`}</td><td>${x.drop==null?"-":`<b>$${fmN(x.last*(1+x.drop))}</b> <span class="sub" style="margin:0">(현재 $${fmN(x.last)})</span>`}</td><td>${x.ls==null?"-":`<b class="${x.ls<=0?"dn":"up"}">${x.ls<=0?"−":"+"}${usd(x.ls)}</b>`}</td><td>${x.mdd==null?"-":(x.mdd*100).toFixed(0)+"%"}</td></tr>`).join("")+(cash>0?`<tr><td>현금</td><td>${usd(cash)}</td><td>0</td><td>0.0%</td><td>-</td><td>$0</td><td>-</td></tr>`:"");
-  el.innerHTML=`<div style="font-size:15px">S&P 500이 <b>−${Math.abs(ST.sh)}%</b> 빠지면 내 포트폴리오는 약 <b class="${loss<=0?"dn":"up"}">${loss<=0?"−":"+"}${usd(loss)} (${loss<=0?"−":"+"}${Math.abs(pct*100).toFixed(1)}%)</b>${fx?` <span class="sub" style="margin:0">≈ ${fk(loss*fx)}</span>`:""} ${loss<=0?"줄어듭니다":"늘어납니다(과거 시장과 반대로 움직인 종목이 많아서)"}.</div>
+  el.innerHTML=`<div style="font-size:15px">${ST_B[ST.b]}${ST.b==="UFO"?"가":"이"} <b>−${Math.abs(ST.sh)}%</b> 빠지면 내 포트폴리오는 약 <b class="${loss<=0?"dn":"up"}">${loss<=0?"−":"+"}${usd(loss)} (${loss<=0?"−":"+"}${Math.abs(pct*100).toFixed(1)}%)</b>${fx?` <span class="sub" style="margin:0">≈ ${fk(loss*fx)}</span>`:""} ${loss<=0?"줄어듭니다":"늘어납니다(과거 시장과 반대로 움직인 종목이 많아서)"}.</div>
     <div class="sub" style="margin:2px 0 6px">총 자산 ${usd(tot)} → 약 ${usd(tot+loss)}</div>
-    <div class="scroll"><table><tr><th>종목</th><th>평가금액</th><th>시장 대비 베타</th><th>예상 하락률</th><th>예상 주가</th><th>예상 손실</th><th>지난 1년 최대 낙폭(참고)</th></tr>${rows2}</table></div>
+    <div class="scroll"><table><tr><th>종목</th><th>평가금액</th><th>${esc(ST_B[ST.b])} 대비 베타</th><th>예상 하락률</th><th>예상 주가</th><th>예상 손실</th><th>지난 1년 최대 낙폭(참고)</th></tr>${rows2}</table></div>
     ${miss.length?`<div class="sub" style="margin:6px 0 0">${esc(miss.join("·"))}: 상장 후 기간이 짧아 베타를 못 구해 계산에서 제외했습니다.</div>`:""}
-    <div class="sub" style="margin:6px 0 0">예상 하락률 = 시장 충격 × 베타입니다. 베타는 지난 1년 일간 등락 기준이며 ${ST.m==="dn"?"시장이 내린 날만 모아 계산한 하락일 베타(더 보수적)":"모든 날을 놓고 계산한 전체 베타"}를 씁니다. 소형주는 실제 급락장에서 평소 베타보다 더 크게 빠지거나(유동성 부족), 시장과 무관한 증자·계약 뉴스로 움직이기도 해서 <b style="color:var(--tx)">실제 손실은 이보다 클 수 있습니다</b>. 맨 오른쪽 "지난 1년 최대 낙폭"과 같이 보세요. 예측이 아니라 가정 계산입니다.</div>`}
+    <div class="sub" style="margin:6px 0 0">예상 하락률 = ${esc(ST_B[ST.b])} 하락폭 × 그 지수 대비 베타입니다. 베타는 지난 1년 일간 등락 기준이며 ${ST.m==="dn"?"시장이 내린 날만 모아 계산한 하락일 베타(더 보수적)":"모든 날을 놓고 계산한 전체 베타"}를 씁니다. 소형주는 실제 급락장에서 평소 베타보다 더 크게 빠지거나(유동성 부족), 시장과 무관한 증자·계약 뉴스로 움직이기도 해서 <b style="color:var(--tx)">실제 손실은 이보다 클 수 있습니다</b>. 맨 오른쪽 "지난 1년 최대 낙폭"과 같이 보세요. 예측이 아니라 가정 계산입니다.</div>`}
 let ST_LAST=null;
 function pfUpd(){
   const P=pfLoad(),order=(STK.order||Object.keys(STK.stocks)).filter(k=>STK.stocks[k]),rows=[];
@@ -1454,7 +1456,7 @@ function pfCard(order){
   <div id="pf-sum" style="margin-top:10px"></div>
   <div id="pf-bar" style="margin:10px 0 12px"></div>
   <details id="pf-st" style="margin:0 0 12px;border:1px solid var(--bd);border-radius:10px;padding:8px 12px"><summary style="cursor:pointer;font-weight:700">하락 스트레스 테스트 <span class="sub" style="margin:0;font-weight:400">시장이 크게 빠지면 내 평가금액은 얼마나 줄어드나</span></summary>
-    <div id="pf-stc" class="evbar" style="margin:8px 0 8px"><span class="sub" style="margin:0">S&P 500 하락폭</span>${[-10,-20,-30,-40].map(v=>`<button type="button" data-sh="${v}" class="${ST.sh===v?"on":""}" onclick="stSet(${v})">${v}%</button>`).join("")}<span class="sub" style="margin:0 0 0 4px">직접 입력 −</span><input id="pf-st-in" type="number" min="1" max="95" step="1" value="${Math.abs(ST.sh)}" oninput="stSet(this.value)" style="width:58px;padding:3px 6px;border:1px solid var(--bd);border-radius:6px;background:transparent;color:var(--tx);font:inherit"><span class="sub" style="margin:0">%</span><span style="width:10px"></span><span class="sub" style="margin:0">베타 기준</span><button type="button" data-m="all" class="${ST.m==="all"?"on":""}" onclick="stSet(null,'all')">전체</button><button type="button" data-m="dn" class="${ST.m==="dn"?"on":""}" onclick="stSet(null,'dn')">하락일(보수적)</button></div>
+    <div id="pf-stc" class="evbar" style="margin:8px 0 8px"><span class="sub" style="margin:0">기준 지수</span>${Object.keys(ST_B).filter(k=>stBench(k)).map(k=>`<button type="button" data-b="${k}" class="${ST.b===k?"on":""}" onclick="stSet(null,null,'${k}')">${ST_B[k]}</button>`).join("")}<span style="width:8px"></span><span class="sub" style="margin:0">하락폭</span>${[-10,-20,-30,-40].map(v=>`<button type="button" data-sh="${v}" class="${ST.sh===v?"on":""}" onclick="stSet(${v})">${v}%</button>`).join("")}<span class="sub" style="margin:0 0 0 4px">직접 입력 −</span><input id="pf-st-in" type="number" min="1" max="95" step="1" value="${Math.abs(ST.sh)}" oninput="stSet(this.value)" style="width:58px;padding:3px 6px;border:1px solid var(--bd);border-radius:6px;background:transparent;color:var(--tx);font:inherit"><span class="sub" style="margin:0">%</span><span style="width:10px"></span><span class="sub" style="margin:0">베타 기준</span><button type="button" data-m="all" class="${ST.m==="all"?"on":""}" onclick="stSet(null,'all')">전체</button><button type="button" data-m="dn" class="${ST.m==="dn"?"on":""}" onclick="stSet(null,'dn')">하락일(보수적)</button></div>
     <div id="pf-stb"></div></details>
   <details id="pf-tx" style="margin:0 0 12px;border:1px solid var(--bd);border-radius:10px;padding:8px 12px"><summary style="cursor:pointer;font-weight:700">해외주식 양도소득세 계산 <span class="sub" style="margin:0;font-weight:400">올해 실현 손익과 합산해 지금 팔면 세금이 얼마인지</span></summary>
     <div class="evbar" style="margin:8px 0 6px"><span class="sub" style="margin:0">올해 이미 확정한 손익(만원, 손실은 −)</span><input id="tx-r" type="number" step="1" value="${tx.r==null?"":tx.r}" oninput="txIn()" style="width:100px;padding:3px 6px;border:1px solid var(--bd);border-radius:6px;background:transparent;color:var(--tx);font:inherit"><span class="sub" style="margin:0 0 0 10px">매도 수수료·제세금(%)</span><input id="tx-f" type="number" step="0.01" min="0" value="${tx.f==null?0:tx.f}" oninput="txIn()" style="width:70px;padding:3px 6px;border:1px solid var(--bd);border-radius:6px;background:transparent;color:var(--tx);font:inherit"></div>
