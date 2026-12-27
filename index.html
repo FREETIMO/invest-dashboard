@@ -234,6 +234,16 @@ main#v-stock{align-items:start}
 .evk.m{background:#44526f}.evk.s{background:#8f6508}.evk.n{background:#5d6e4e}
 .evt small{color:var(--mut);margin-left:6px}
 .evrow.today{background:rgba(184,134,11,.1);border-radius:6px}
+.evsoon{max-width:1568px;margin:12px auto -2px;box-sizing:border-box;width:calc(100% - 32px);padding:8px 14px;display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;border:1px solid var(--bd);border-radius:12px;background:var(--card);font-size:13px}
+.evsoon[hidden]{display:none}
+.evsoon .ttl{font-weight:700;margin-right:2px;white-space:nowrap}
+.evsoon button.it{font:inherit;font-size:13px;display:inline-flex;align-items:center;gap:6px;padding:3px 10px 3px 4px;border:1px solid var(--bd);border-radius:999px;background:transparent;color:var(--tx);cursor:pointer;text-align:left}
+.evsoon button.it:hover{background:rgba(184,134,11,.1)}
+.evsoon .dd{font-size:11px;font-weight:700;color:#fff;border-radius:999px;padding:1px 7px;white-space:nowrap}
+.evsoon .dd.m{background:#44526f}.evsoon .dd.s{background:#8f6508}.evsoon .dd.n{background:#5d6e4e}.evsoon .dd.t{background:#d9363e}
+.evsoon small{color:var(--mut);font-size:11px}
+.evsoon .more{font:inherit;font-size:12px;border:0;background:none;color:var(--mut);cursor:pointer;text-decoration:underline;padding:0 2px}
+@media(max-width:560px){.evsoon{margin:10px auto -2px;padding:8px 10px}}
 .evbtn{font:inherit;font-size:14px;font-weight:700;padding:8px 16px;border:0;border-radius:999px;background:var(--ac);color:#fff;cursor:pointer;box-shadow:0 2px 8px rgba(184,134,11,.45);white-space:nowrap}
 .evbtn:hover{filter:brightness(1.08)}
 .evgrid{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;margin:4px 0 10px}
@@ -265,6 +275,7 @@ main#v-stock{align-items:start}
 </div></nav>
 <aside class="postit" id="postit" hidden aria-label="투자 명언"><span class="mn">📌 명언</span><ul class="ql" id="pq"></ul><div class="ft"><button type="button" id="pm" title="접기">▁ 접기</button></div></aside>
 <div id="alert" class="alert" hidden></div>
+<div id="evsoon" class="evsoon" hidden></div>
 <main id="v-macro">
   <section class="card c12" id="phase"></section>
   <section class="card c7"><h2>① 시장 열기 지표</h2><p class="sub">투자자예탁금·신용융자·VIX·하이일드 스프레드의 현재 수치와 평균 비교 (한국 지표 1년, 미국 지표 5년)</p><div id="heatbox"></div><div id="mk" class="row2"></div></section>
@@ -602,8 +613,9 @@ function nyDst(y,m,d){const nth=(mo,n)=>1+((0-new Date(Date.UTC(y,mo-1,1)).getUT
 function etToKst(d,et){const [y,m,dd]=d.split("-").map(Number),[h,mi]=(et||"00:00").split(":").map(Number);const k=new Date(Date.UTC(y,m-1,dd,h+(nyDst(y,m,dd)?4:5),mi)+9*36e5).toISOString();return{d:k.slice(0,10),t:et?k.slice(11,16):""}}
 async function evInit(){
   const g=async u=>{try{const r=await fetch(u,{cache:"no-store"});return r.ok?await r.json():null}catch(e){return null}};
+  evInit.n=(evInit.n||0)+1;
   [EVD,EVS,EVN]=await Promise.all([g("events.json"),STK&&STK.stocks?Promise.resolve(STK):g("data/stocks.json"),NOTES?Promise.resolve(NOTES):g("notes.json")]);
-  if(EVN&&!NOTES)NOTES=EVN;if(EVM)evDraw()}
+  if(EVN&&!NOTES)NOTES=EVN;if(EVM)evDraw();evSoon()}
 function evItems(){
   const today=new Date(Date.now()+9*36e5).toISOString().slice(0,10),out=[],vague=[];
   const st=(STK&&STK.stocks)||(EVS&&EVS.stocks)||{},nt=NOTES||EVN||{};
@@ -617,6 +629,17 @@ function evItems(){
     for(const x of (N.timeline||[])){const d=String(x.d||"");if(d.length===10&&d>=today)out.push({d,t:"",g:"n",tag:sym,title:sym+" "+(x.title||x.lab||""),sub:"내 메모 · "+(x.lab||"")});
       else if(d.length===7&&d>=today.slice(0,7))vague.push({d,tag:sym,title:sym+" "+(x.title||""),lab:x.lab||d})}}
   out.sort((a,b)=>a.d===b.d?a.t.localeCompare(b.t):a.d<b.d?-1:1);vague.sort((a,b)=>a.d<b.d?-1:1);return{out,vague,today}}
+// 가까운 일정(오늘~D-3)을 일정 버튼 밖, 화면 위쪽에 바로 보여줌 (매크로·주식 탭)
+function evSoon(){
+  const el=document.getElementById("evsoon");if(!el)return;
+  const v=(window.__view||"macro");if(v==="memo"||(!EVD&&!EVS&&!EVN&&!STK)){el.hidden=true;return}
+  const {out,today}=evItems(),T0=Date.parse(today),dl=d=>Math.round((Date.parse(d)-T0)/864e5);
+  const L=out.filter(x=>{const n=dl(x.d);return n>=0&&n<=3&&!/정부 계약 종료/.test(x.title)});
+  if(!L.length){el.hidden=true;return}
+  const dn=n=>n===0?"오늘":n===1?"내일":"D-"+n,MAX=4,sh=L.slice(0,MAX);
+  el.innerHTML=`<span class="ttl">📅 곧 있는 일정</span>`+sh.map(x=>{const n=dl(x.d);return `<button type="button" class="it" onclick="evGo('${x.d}')" title="누르면 일정 달력에서 그날을 엽니다"><span class="dd ${n===0?"t":x.g}">${dn(n)}</span>${esc(x.title)}<small>${x.d.slice(5).replace("-","/")}${x.t?" "+x.t:""}</small></button>`}).join("")+(L.length>MAX?`<button type="button" class="more" onclick="evGo('${L[MAX].d}')">외 ${L.length-MAX}건</button>`:"");
+  el.hidden=false}
+function evGo(d){evOpen();const m=+d.slice(5,7),y=+d.slice(0,4);if(EVM){EVM.y=y;EVM.m=m;EVM.sel=d;evDraw()}}
 function evOpen(){const t=new Date(Date.now()+9*36e5).toISOString().slice(0,10);EVM={y:+t.slice(0,4),m:+t.slice(5,7),sel:null};
   let m=document.getElementById("evm");if(!m){m=document.createElement("div");m.id="evm";m.onclick=e=>{if(e.target===m)evClose()};document.body.appendChild(m)}
   m.classList.add("on");document.body.style.overflow="hidden";evDraw();if(!EVD&&!EVS&&!EVN)evInit()}
@@ -2700,7 +2723,7 @@ $("lb").addEventListener("click",e=>{if(e.target===$("lb"))lbClose()});
 function setView(v){
   if(v!=="stock"&&v!=="memo")v="macro";
   $("v-macro").hidden=v!=="macro";$("v-stock").hidden=v!=="stock";$("v-memo").hidden=v!=="memo";$("tb-memo").classList.toggle("on",v==="memo");
-  const first=!window.__pillInit;window.__pillInit=1;
+  const first=!window.__pillInit;window.__pillInit=1;window.__view=v;try{evSoon()}catch(e){}
   $("tb-macro").classList.toggle("on",v==="macro");$("tb-stock").classList.toggle("on",v==="stock");
   movePill(!first);
   try{history.replaceState(null,"","#"+v)}catch(e){}
