@@ -1366,12 +1366,13 @@ function stSet(v,m,b){if(b&&ST_B[b])ST.b=b;if(v!=null){const x=Number(v);if(isFi
   document.querySelectorAll("#pf-stc [data-b]").forEach(b=>b.classList.toggle("on",b.dataset.b===ST.b));
   document.querySelectorAll("#pf-stc [data-m]").forEach(b=>b.classList.toggle("on",b.dataset.m===ST.m));
   const i=document.getElementById("pf-st-in");if(i&&document.activeElement!==i)i.value=Math.abs(ST.sh);stRender()}
+const ST_N={SPY:"S&P 500은 ETF(SPY)의 종가 기준이며, 매크로 탭의 S&P 500 지수(^GSPC)와 같은 흐름입니다.",QQQ:"<b style=\"color:var(--tx)\">나스닥 100</b>(대형 기술주 100개)을 따라가는 ETF(QQQ) 기준입니다. 매크로 탭의 <b style=\"color:var(--tx)\">나스닥 종합</b>(^IXIC, 상장 종목 전체)과는 다른 지수라 낙폭이 다르게 나옵니다.",UFO:"우주 ETF(UFO)의 종가 기준이며, 매크로 탭의 지수와는 별개입니다."};
 function stIdx(){
   const B=stBench(ST.b);if(!B||!B.v||B.v.length<20)return"";
   let hi=-1,hd="";B.v.forEach((x,i)=>{if(x>hi){hi=x;hd=B.d[i]}});const last=B.v[B.v.length-1];if(!(hi>0&&last>0))return"";
   const dd=last/hi-1,after=(1+dd)*(1+ST.sh/100)-1,nm=ST_B[ST.b],p=x=>(x>=0?"+":"−")+Math.abs(x*100).toFixed(1)+"%",since=(B.d[0]||"").slice(0,4);
   const near=dd>-0.0005;
-  return `<div style="margin:0 0 8px;padding:7px 10px;border:1px solid var(--bd);border-radius:8px;font-size:13px"><b>${esc(nm)} 전고점 대비</b> · ${near?`지금이 최고점 부근입니다(최고가 ${sd(hd)}). 가정 ${ST.sh}%가 그대로 고점 대비 <b class="dn">${p(after)}</b>입니다.`:`현재 최고점(${sd(hd)}) 대비 <b class="dn">${p(dd)}</b> → 여기서 ${ST.sh}% 더 빠지면 고점 대비 <b class="dn">${p(after)}</b>`}<div class="sub" style="margin:2px 0 0">하락률은 합이 아니라 곱으로 계산합니다(${near?"":`${p(dd)}에서 ${ST.sh}%를 단순히 더하면 ${p(dd+ST.sh/100)}이지만 실제로는 ${p(after)}`}). 최고점은 이 사이트가 가진 ${since}년 이후 일간 종가 기준입니다.</div></div>`}
+  return `<div style="margin:0 0 8px;padding:7px 10px;border:1px solid var(--bd);border-radius:8px;font-size:13px"><b>${esc(nm)} 전고점 대비</b> · ${near?`지금이 최고점 부근입니다(최고가 ${sd(hd)}). 가정 ${ST.sh}%가 그대로 고점 대비 <b class="dn">${p(after)}</b>입니다.`:`현재 최고점(${sd(hd)}) 대비 <b class="dn">${p(dd)}</b> → 여기서 ${ST.sh}% 더 빠지면 고점 대비 <b class="dn">${p(after)}</b>`}<div class="sub" style="margin:2px 0 0">하락률은 합이 아니라 곱으로 계산합니다(${near?"":`${p(dd)}에서 ${ST.sh}%를 단순히 더하면 ${p(dd+ST.sh/100)}이지만 실제로는 ${p(after)}`}). 최고점은 이 사이트가 가진 ${since}년 이후 일간 종가 기준입니다.</div><div class="sub" style="margin:2px 0 0">${ST_N[ST.b]}</div></div>`}
 function stRender(){
   const el=document.getElementById("pf-stb");if(!el||!ST_LAST)return;const {rows,tot,cash,fx}=ST_LAST;
   const usd=x=>"$"+fmN(Math.abs(x),0),sh=ST.sh/100,fk=x=>{const a=Math.abs(x);return(x<0?"−":"+")+(a>=1e8?(a/1e8).toFixed(2)+"억원":Math.round(a/1e4).toLocaleString()+"만원")};
