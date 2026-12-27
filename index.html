@@ -2706,7 +2706,7 @@ function setView(v){
   try{history.replaceState(null,"","#"+v)}catch(e){}
   try{localStorage.setItem("view",v)}catch(e){}
   if(v==="stock"){if(stkState==="ok")renderStock();else loadStocks()}
-  if(v==="memo"&&GAL===null)loadGallery();
+  if(v==="memo"){if(GAL===null)loadGallery();else if(GAL.length)renderGallery()}   // 숨겨진 동안 그려졌으면 폭·선택 표시가 틀어지므로 보일 때 다시 그림
   window.scrollTo(0,0);
 }
 (function(){let v=location.hash.slice(1);if(v!=="macro"&&v!=="stock"&&v!=="memo"){try{v=localStorage.getItem("view")}catch(e){}}setView(v)})();
