@@ -1353,7 +1353,11 @@ function tgtHtml(S){
     const V=S.px.v,P=V[V.length-1],cur=(S.info||{}).cur,sy=(!cur||cur==="USD")?"$":cur+" ",f=n=>sy+Number(n).toFixed(2),pc=a=>(a/P-1)*100,sg=n=>(n>=0?"+":"")+n.toFixed(1)+"%";
     const L=[];
     // 1) 내 매도 구간
-    const B=bpGet(S.sym),SB=B.sb||[];
+    const B=bpGet(S.sym),SB=B.sb||[],BB=B.b||[];
+    // 0) 내 매수 구간
+    if(BB.length){const k=BB.findIndex(x=>bpIn(B,x,P)),tp=Math.max(...BB.map(x=>bpHi(x)).filter(isFinite),0);
+      if(k>=0){const x=BB[k];L.push(`<b style="color:#2a7fd9">내 매수 구간 진입</b> · 현재가(${f(P)})가 매수 구간 ${x.l>0?f(x.l):"아래 제한 없음"} ~ ${x.h==null?"위 제한 없음":f(x.h)}에 들어와 있습니다 <a href="javascript:void 0" onclick="tgtGo('bp-box')">구간 매수 카드 ▸</a>`)}
+      else if(tp>0&&P>tp&&(tp/P-1)*100>=-TG_NEAR)L.push(`<b style="color:#2a7fd9">내 첫 매수 구간 근접</b> · ${f(tp)}까지 <b>${sg((tp/P-1)*100)}</b> 남았습니다 <a href="javascript:void 0" onclick="tgtGo('bp-box')">구간 매수 카드 ▸</a>`)}
     if(SB.length){const k=SB.findIndex(x=>bpIn(B,x,P,SB)),lo=SB[SB.length-1];
       if(k>=0){const x=SB[k];L.push(`<b style="color:#d9742a">내 매도 구간 진입</b> · 현재가(${f(P)})가 매도 구간 ${x.l>0?f(x.l):"아래 제한 없음"} ~ ${x.h==null?"위 제한 없음":f(x.h)}에 들어와 있습니다 <a href="javascript:void 0" onclick="tgtGo()">구간 매도 카드 ▸</a>`)}
       else if(lo.l>0&&P<lo.l&&pc(lo.l)<=TG_NEAR)L.push(`<b style="color:#d9742a">내 첫 매도 구간 근접</b> · ${f(lo.l)}까지 <b>${sg(pc(lo.l))}</b> 남았습니다 <a href="javascript:void 0" onclick="tgtGo()">구간 매도 카드 ▸</a>`)}
@@ -1364,9 +1368,9 @@ function tgtHtml(S){
       else if(P>=pt.mean)L.push(`<b style="color:#d9742a">애널리스트 평균 목표가 ${f(pt.mean)}에 도달·상회</b> <span class="sub" style="margin:0">(현재가 ${f(P)} · 평균 대비 ${sg((P/pt.mean-1)*100)}${pt.high>0?` · 최고 목표가 ${f(pt.high)}까지 ${sg(pc(pt.high))}`:""})</span>`);
       else if(pc(pt.mean)<=TG_NEAR)L.push(`<b style="color:#d9742a">애널리스트 평균 목표가 근접</b> · ${f(pt.mean)}까지 <b>${sg(pc(pt.mean))}</b> 남았습니다${pt.high>0?` <span class="sub" style="margin:0">(최고 ${f(pt.high)})</span>`:""}`)}
     if(!L.length)return"";
-    return `<section class="card c12" style="border-color:#d9742a;background:rgba(217,116,42,.06)"><div class="sub" style="margin:0 0 6px"><b style="color:var(--tx)">${esc(S.sym)}</b> · 지금 보고 있는 종목</div>${L.join('<div style="margin-top:6px"></div>')}<div class="sub" style="margin:6px 0 0">목표가는 참고 지표이고 매도 신호가 아닙니다. 내 매도 구간은 이 브라우저에 저장한 값만 사용합니다. 현재가 기준은 ${esc(S.asof||"")} 종가입니다.</div></section>`
+    return `<section class="card c12" style="border-color:#d9742a;background:rgba(217,116,42,.06)"><div class="sub" style="margin:0 0 6px"><b style="color:var(--tx)">${esc(S.sym)}</b> · 지금 보고 있는 종목</div>${L.join('<div style="margin-top:6px"></div>')}<div class="sub" style="margin:6px 0 0">이 표시는 참고용이고 매수·매도 신호가 아닙니다. 내 매수·매도 구간은 이 브라우저에 저장한 값만 사용합니다. 현재가 기준은 ${esc(S.asof||"")} 종가입니다.</div></section>`
   }catch(e){return""}}
-function tgtGo(){const b=document.getElementById("sl-box");if(b)b.scrollIntoView({behavior:"smooth",block:"start"})}
+function tgtGo(id){const b=document.getElementById(id||"sl-box");if(b)b.scrollIntoView({behavior:"smooth",block:"start"})}
 function tgtDraw(){const b=document.getElementById("tgt-box"),S=STK&&STK.stocks&&STK.stocks[curSym];if(b&&S&&S.px)b.innerHTML=tgtHtml(S)}
 // ===== 하락 스트레스 테스트: 시장(S&P 500)이 X% 빠질 때 종목별 베타로 내 평가금액이 얼마나 줄어드는지 =====
 let ST={sh:-20,m:"all",b:"SPY"};const ST_B={SPY:"S&P 500",QQQ:"나스닥 100",UFO:"우주 ETF(UFO)"};try{const j=JSON.parse(localStorage.getItem("st_v1")||"null");if(j&&typeof j.sh==="number")ST={sh:j.sh,m:j.m==="dn"?"dn":"all",b:ST_B[j.b]?j.b:"SPY"}}catch(e){}
