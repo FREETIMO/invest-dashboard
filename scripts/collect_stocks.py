@@ -177,13 +177,16 @@ def get_analyst(t):
         if rs is not None and not rs.empty:
             r = rs.iloc[0]                               # 가장 최근(0m)
             out["rec"] = {k: int(r[k]) for k in ("strongBuy", "buy", "hold", "sell", "strongSell") if k in rs.columns}
+            # 최근 몇 달(0m, -1m, -2m, -3m) 컨센서스 변화
+            out["recs"] = [{"p": str(x.get("period", "")), **{k: int(x[k]) for k in ("strongBuy", "buy", "hold", "sell", "strongSell") if k in rs.columns}}
+                           for _, x in rs.head(4).iterrows()]
     except Exception:
         pass
     try:
         ud = t.upgrades_downgrades
         rows = []
         if ud is not None and not ud.empty:
-            for idx, r in ud.sort_index(ascending=False).head(8).iterrows():
+            for idx, r in ud.sort_index(ascending=False).head(40).iterrows():
                 rows.append({
                     "d": day(idx),
                     "firm": str(r.get("Firm", "")),
@@ -197,6 +200,20 @@ def get_analyst(t):
     except Exception:
         pass
     return out
+
+
+def merge_ahist(old_a, new_a, today):
+    """목표가·의견 수 일별 스냅샷을 쌓는다(야후는 과거 컨센서스 추이를 주지 않으므로 이 사이트가 직접 기록). 같은 날은 덮어쓰고 최대 600개."""
+    hist = list((old_a or {}).get("hist") or [])
+    pt, rec = (new_a or {}).get("pt") or {}, (new_a or {}).get("rec") or {}
+    if pt.get("mean") is None:
+        return hist
+    snap = {"d": today, "mean": pt.get("mean"), "median": pt.get("median"), "low": pt.get("low"), "high": pt.get("high"),
+            "b": (rec.get("strongBuy") or 0) + (rec.get("buy") or 0), "h": rec.get("hold") or 0,
+            "s": (rec.get("sell") or 0) + (rec.get("strongSell") or 0)}
+    hist = [x for x in hist if x.get("d") != today] + [snap]
+    hist.sort(key=lambda x: x["d"])
+    return hist[-600:]
 
 
 def get_rev_est(t):
@@ -893,6 +910,14 @@ def main():
         s["edates"] = ed or []
         s["next_earn"] = get_next_earn(t, ed)
         s["analyst"] = get_analyst(t)
+        try:
+            oa = (old.get(sym) or {}).get("analyst") or {}
+            if not s["analyst"].get("pt") and oa.get("pt"):            # 이번 수집 실패 시 이전 값 유지
+                s["analyst"] = {**oa, **{k: v for k, v in s["analyst"].items() if v}}
+                warn.append(f"{sym}: 애널리스트 일부 실패 -> 이전 값 유지")
+            s["analyst"]["hist"] = merge_ahist(oa, s["analyst"], datetime.datetime.now(KST).strftime("%Y-%m-%d"))
+        except Exception:
+            s["analyst"]["hist"] = ((old.get(sym) or {}).get("analyst") or {}).get("hist") or []
         for key, fn_, what in (("rev_est", get_rev_est, "매출 컨센서스"), ("inst", get_inst, "기관 보유자")):
             v = retry(lambda: fn_(t), f"{sym} {what}", warn, tries=2)
             if v is None or (not v and (old.get(sym) or {}).get(key)):
