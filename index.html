@@ -27,6 +27,7 @@ nav{position:sticky;top:env(safe-area-inset-top,0px);z-index:10;background:var(-
 .gseg button.on{color:#111}
 .gseg .gpill{position:absolute;z-index:0;top:3px;bottom:3px;left:0;width:0;border-radius:99px;background:var(--ac);transition:transform .32s cubic-bezier(.4,0,.2,1),width .32s cubic-bezier(.4,0,.2,1);pointer-events:none}
 .gseg .gpill.noanim{transition:none}
+.rkF{display:none}tr.rkopen .rkF{display:block}tr.rkopen .rkS{display:none}
 @media (prefers-reduced-motion:reduce){.gseg .gpill,.gseg button{transition:none}}
 @media (max-width:560px){.gseg{display:flex;width:100%;box-sizing:border-box}.gseg button{flex:1 1 0;min-width:0;white-space:normal;word-break:keep-all;padding:6px 4px;font-size:11.5px;line-height:1.25}}
 
@@ -938,7 +939,13 @@ function rsSetS(k,r){RS[k]=r;renderStock()}
 function rsBtnsS(key,cur){return `<div class="tabs" style="margin:0">${RNG2.map(r=>`<button class="${r[0]===cur?'on':''}" onclick='rsSetS(${JSON.stringify(key)},"${r[0]}")'>${r[0]}</button>`).join("")}</div>`}
 const pctS=(a,b)=>(a==null||b==null||!b)?null:(a/b-1)*100;
 const pcell=x=>x==null?"-":`<span class="${x>=0?'up':'dn'}">${x>=0?"+":""}${x.toFixed(1)}%</span>`;
-// 기술 지표 + 상대강도(S&P 500·우주 ETF 대비)
+// 상대강도 차트에 겹쳐 그릴 선 선택 (기본: 이 종목 + SPY·QQQ·UFO, 나머지 관심종목은 필요할 때 켜기)
+const REL_COL=["#f59e0b","#10b981","#ec4899","#06b6d4","#84cc16","#f97316","#a855f7","#64748b"];
+let RELS=null;
+function relLoad(){if(RELS)return RELS;let o=null;try{o=JSON.parse(localStorage.getItem("rel_v1")||"null")}catch(e){}RELS=Object.assign({b:{},x:[]},o||{});if(!RELS.b||typeof RELS.b!=="object")RELS.b={};if(!Array.isArray(RELS.x))RELS.x=[];return RELS}
+function relTog(id,isB){const R=relLoad();if(isB)R.b[id]=R.b[id]===0?1:0;else{const i=R.x.indexOf(id);if(i>=0)R.x.splice(i,1);else R.x.push(id)}try{localStorage.setItem("rel_v1",JSON.stringify(R))}catch(e){}renderStock()}
+function relReset(){RELS={b:{},x:[]};try{localStorage.removeItem("rel_v1")}catch(e){}renderStock()}
+// 기술 지표 + 상대강도(S&P 500·나스닥·우주 ETF·다른 관심종목 대비)
 function techRel(S,tile,up,dn,ac,mut){
   const V=S.px.v,D=S.px.d,n=V.length,last=V[n-1],bd=C("--bd");
   const m50=sma(V,50),m200=sma(V,200),a=m50[n-1],b=m200[n-1],rs=rsi14(V);
@@ -954,7 +961,13 @@ function techRel(S,tile,up,dn,ac,mut){
   // 상대강도
   const B=(STK&&STK.bench)||{},cur=RS.rel||"1년",days=(RNG2.find(x=>x[0]===cur)||RNG2[1])[1],last0=D[n-1];
   const cut=days?new Date(Date.parse(last0)-days*864e5).toISOString().slice(0,10):D[0],start=cut>D[0]?cut:D[0],shortR=days&&cut<D[0];
-  const src=[{n:S.sym,d:D,v:V,c:ac}];if(B.SPY)src.push({n:B.SPY.name,d:B.SPY.d,v:B.SPY.v,c:"#94a3b8"});if(B.UFO)src.push({n:B.UFO.name,d:B.UFO.d,v:B.UFO.v,c:"#8b5cf6"});
+  const R=relLoad(),BC={SPY:"#94a3b8",QQQ:"#38bdf8",UFO:"#8b5cf6"},ALL=[{id:S.sym,n:S.sym,d:D,v:V,c:ac,me:1,on:1}];
+  ["SPY","QQQ","UFO"].forEach(k=>{if(B[k]&&k!==S.sym)ALL.push({id:k,n:B[k].name,d:B[k].d,v:B[k].v,c:BC[k],b:1,on:R.b[k]!==0})});
+  const WL=Object.keys(STK.stocks||{}).filter(k=>{const T=STK.stocks[k];return T&&T.px&&T.px.v&&T.px.v.length>1&&T.kind!=="bond"&&!BC[k]});
+  WL.forEach((k,i)=>{if(k!==S.sym)ALL.push({id:k,n:k,d:STK.stocks[k].px.d,v:STK.stocks[k].px.v,c:REL_COL[i%REL_COL.length],on:R.x.includes(k)})});
+  const lateLim=new Date(Date.parse(start)+7*864e5).toISOString().slice(0,10);
+  ALL.forEach(x=>{x.short=!x.me&&x.d[0]>lateLim});   // 선택한 기간 시작 시점에 상장 전이면 같은 기준(시작일=100)으로 비교할 수 없음
+  const src=ALL.filter(x=>x.on&&!x.short);
   const P=src.map(x=>{const i0=x.d.findIndex(t=>t>=start);if(i0<0)return null;const b0=x.v[i0];return{...x,d:x.d.slice(i0),r:x.v.slice(i0).map(t=>t/b0*100)}}).filter(Boolean);
   const W=Math.max(300,Math.min(1210,($("v-stock").clientWidth||640)-68)),H=210,PL=6,PR=52,PT=12,PB=22;
   let all=[100];P.forEach(x=>x.r.forEach(t=>all.push(t)));let lo=Math.min(...all),hi=Math.max(...all);const pd=(hi-lo)*.08||1;lo-=pd;hi+=pd;
@@ -964,26 +977,31 @@ function techRel(S,tile,up,dn,ac,mut){
   const rvi=P.length?RV.push({S:P})-1:-1;
   const rvEl=P.length?`<line class="rvl" y1="${PT}" y2="${H-PB}" stroke="${mut}" stroke-dasharray="3" stroke-width=".9" pointer-events="none" visibility="hidden"/>`+P.map((x,j)=>`<circle class="rvd rvd${j}" r="3.6" fill="${x.c}" stroke="var(--card)" stroke-width="1.3" pointer-events="none" visibility="hidden"/>`).join(""):"";
   const lines=P.map(x=>`<polyline fill="none" stroke="${x.c}" stroke-width="${x.c===ac?2:1.4}" points="${x.d.map((d,i)=>X(d).toFixed(1)+","+Y(x.r[i]).toFixed(1)).join(" ")}"/>`).join("");
-  const leg=P.map(x=>`<span style="display:inline-flex;align-items:center;gap:5px;margin-right:14px"><i style="width:14px;height:3px;background:${x.c};display:inline-block"></i>${esc(x.n)} <b>${sgn(x.r[x.r.length-1]-100)}</b></span>`).join("");
+  const rOf=x=>{const i0=x.d.findIndex(t=>t>=start);return i0<0?null:(x.v[x.v.length-1]/x.v[i0]-1)*100};
+  const leg=ALL.map(x=>{const r=x.short?null:rOf(x),on=x.on&&!x.short,tx=`${esc(x.n)} <b>${x.short?'<span class="sub" style="margin:0;font-weight:400">이력 부족</span>':r==null?"":sgn(r)}</b>`,
+    st=`display:inline-flex;align-items:center;gap:5px;margin:0 6px 6px 0;padding:2px 9px;border-radius:14px;font:inherit;font-size:12px;border:1px solid ${on?x.c:"var(--bd)"};background:${on?"transparent":"transparent"};color:${on?"var(--tx)":"var(--mut)"};${on?"":"opacity:.62;border-style:dashed"}`,
+    dot=`<i style="width:12px;height:3px;background:${x.c};display:inline-block;${on?"":"opacity:.5"}"></i>`;
+    return x.me?`<span style="${st};opacity:1;border-style:solid">${dot}${tx}</span>`:`<button type="button" style="${st};cursor:pointer" onclick="relTog('${esc(x.id)}',${x.b?1:0})" title="${on?"차트에서 빼기":"차트에 겹쳐 보기"}">${dot}${tx}</button>`}).join("")+((R.x.length||Object.values(R.b).includes(0))?`<button type="button" onclick="relReset()" style="margin:0 0 6px;padding:2px 9px;border-radius:14px;border:1px solid var(--bd);background:transparent;color:var(--mut);font:inherit;font-size:12px;cursor:pointer">기본값으로</button>`:"");
   const chart=P.length&&P[0].d.length>1?`<svg viewBox="0 0 ${W} ${H}" data-rv="${rvi}" style="margin-top:6px;cursor:crosshair;touch-action:pan-y"><line x1="${PL}" x2="${W-PR}" y1="${Y(100)}" y2="${Y(100)}" stroke="${mut}" stroke-dasharray="4 3" stroke-width="1"/>${g}${lines}<text x="${PL}" y="${H-6}" font-size="11" fill="${mut}">${sd(start)}</text><text x="${W-PR}" y="${H-6}" font-size="11" text-anchor="end" fill="${mut}">${sd(last0)}</text>${rvEl}</svg>`:`<div class="sub">비교 데이터가 부족합니다.</div>`;
   const ret=(d,v,m)=>{const i=cutIdx(d,m);if(d[0]>new Date(Date.parse(d[d.length-1])-m*30.4*864e5).toISOString().slice(0,10))return null;return pctS(v[v.length-1],v[i])};
   const PER=[["1개월",1],["3개월",3],["6개월",6],["1년",12]];
   const rows=src.map(x=>`<tr><td>${esc(x.n)}</td>${PER.map(p=>`<td>${pcell(ret(x.d,x.v,p[1]))}</td>`).join("")}</tr>`).join("")
-    +src.slice(1).map(x=>`<tr><td class="sub" style="margin:0">${esc(S.sym)} − ${esc(x.n)}</td>${PER.map(p=>{const a=ret(D,V,p[1]),b=ret(x.d,x.v,p[1]);return `<td>${a==null||b==null?"-":pcell(a-b)}</td>`}).join("")}</tr>`).join("");
+    +src.filter(x=>x.b).map(x=>`<tr><td class="sub" style="margin:0">${esc(S.sym)} − ${esc(x.n)}</td>${PER.map(p=>{const a=ret(D,V,p[1]),b=ret(x.d,x.v,p[1]);return `<td>${a==null||b==null?"-":pcell(a-b)}</td>`}).join("")}</tr>`).join("");
   // 관심종목 중 기간별 수익률 순위 (채권 ETF 제외)
   let rankRow="";
   if(S.kind!=="bond"){
     const univ=Object.keys(STK.stocks||{}).filter(k=>{const T=STK.stocks[k];return T&&T.px&&T.px.v&&T.px.v.length>1&&T.kind!=="bond"});
-    rankRow=`<tr><td style="white-space:nowrap"><b>관심종목 중 순위</b></td>${PER.map(p=>{
+    rankRow=`<tr style="cursor:pointer" onclick="this.classList.toggle('rkopen')" title="마우스를 올리면 전체 순위가 보이고, 누르면 펼쳐집니다"><td style="white-space:nowrap"><b>관심종목 중 순위</b> <span class="sub" style="margin:0">▾</span></td>${PER.map(p=>{
       const arr=univ.map(k=>({k,r:ret(STK.stocks[k].px.d,STK.stocks[k].px.v,p[1])})).filter(x=>x.r!=null).sort((x,y)=>y.r-x.r),me=arr.findIndex(x=>x.k===S.sym);
       if(me<0||arr.length<2)return"<td>-</td>";
-      const o=me===0?arr[1]:arr[0];
-      return `<td><b>${me+1}위</b> <span class="sub" style="margin:0">/ ${arr.length}종목</span><div class="sub" style="margin:2px 0 0;font-weight:400">${me===0?"2위":"1위"} ${esc(o.k)} ${pcell(o.r)}</div></td>`}).join("")}</tr>`}
+      const o=me===0?arr[1]:arr[0],tt=arr.map((x,i)=>`${i+1}위 ${x.k} ${x.r>=0?"+":""}${x.r.toFixed(1)}%${x.k===S.sym?"  ◀ 이 종목":""}`).join("\n"),
+        full=arr.map((x,i)=>`<div style="${x.k===S.sym?"font-weight:700":""}">${i+1}위 ${esc(x.k)} ${pcell(x.r)}</div>`).join("");
+      return `<td title="${esc(tt)}"><b>${me+1}위</b> <span class="sub" style="margin:0">/ ${arr.length}종목</span><div class="rkS sub" style="margin:2px 0 0;font-weight:400">${me===0?"2위":"1위"} ${esc(o.k)} ${pcell(o.r)}</div><div class="rkF sub" style="margin:2px 0 0;font-weight:400;font-size:12px;line-height:1.55">${full}</div></td>`}).join("")}</tr>`}
   return `<section class="card c12"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><h2 style="margin:0">기술·상대 지표 <span class="sub" style="margin:0">이동평균 · RSI · 변동성 · 시장·테마 대비 상대강도</span></h2></div>${tiles}
     <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-top:14px"><div class="sub" style="margin:0"><b style="color:var(--tx)">상대강도</b> · 시작일을 100으로 맞춘 수익률 비교 · 마우스를 올리면 날짜별 수익률이 보입니다${shortR?" · 상장 이후 가용 구간":""}</div>${rsBtnsS("rel",cur)}</div>
-    <div class="sub" style="margin:6px 0 0">${leg}</div>${chart}
+    <div style="margin:8px 0 0;display:flex;flex-wrap:wrap;align-items:center">${leg}</div>${chart}
     <div class="scroll"><table><tr><th>수익률</th>${PER.map(p=>`<th>${p[0]}</th>`).join("")}</tr>${rows}${rankRow}</table></div>
-    <div class="sub" style="margin:8px 0 0">종목이 오른 게 시장·우주 테마 전체가 오른 것인지, 이 종목만 강한 것인지 구분하는 용도입니다(− 행이 플러스면 비교 대상보다 더 올랐다는 뜻). RSI 70↑ 과매수·30↓ 과매도는 참고용 신호일 뿐 매매 신호가 아니며, 이동평균 추세는 후행 지표입니다. 상장 후 기간이 짧은 종목은 200일선 등 일부 값이 비어 있습니다. 상대강도 비교 대상은 SPY(S&P 500 ETF)와 UFO(우주 ETF)입니다. "관심종목 중 순위"는 같은 기간 수익률을 관심종목끼리 비교한 순위이고(채권 ETF 제외, 그 기간 가격 이력이 충분한 종목만 포함), 종목 수가 적어 순위 차이가 실제 차이보다 커 보일 수 있습니다.</div></section>`;
+    <div class="sub" style="margin:8px 0 0">종목이 오른 게 시장·우주 테마 전체가 오른 것인지, 이 종목만 강한 것인지 구분하는 용도입니다(− 행이 플러스면 비교 대상보다 더 올랐다는 뜻). RSI 70↑ 과매수·30↓ 과매도는 참고용 신호일 뿐 매매 신호가 아니며, 이동평균 추세는 후행 지표입니다. 상장 후 기간이 짧은 종목은 200일선 등 일부 값이 비어 있습니다. 차트에는 기본으로 SPY(S&P 500)·QQQ(나스닥 100)·UFO(우주 ETF)가 함께 나오고, 위의 이름 칩을 누르면 다른 관심종목도 겹쳐 볼 수 있습니다(선택한 기간 시작 시점에 상장 전이었던 종목은 같은 기준으로 비교할 수 없어 "이력 부족"으로 표시). "관심종목 중 순위"는 같은 기간 수익률을 관심종목끼리 비교한 순위이고(칸에 마우스를 올리면 전체 순위가 보이고, 줄을 누르면 펼쳐집니다)(채권 ETF 제외, 그 기간 가격 이력이 충분한 종목만 포함), 종목 수가 적어 순위 차이가 실제 차이보다 커 보일 수 있습니다.</div></section>`;
 }
 
 // ===== 매크로 민감도: 종목 일간 등락과 매크로 요인 등락의 상관 =====
