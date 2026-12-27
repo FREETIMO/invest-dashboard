@@ -2197,7 +2197,8 @@ function renderStock0(){
   if(R){const parts=[["strongBuy","적극매수",up,1],["buy","매수",up,.55],["hold","중립",mut,.6],["sell","매도",dn,.55],["strongSell","적극매도",dn,1]],tot=parts.reduce((a,p)=>a+(R[p[0]]||0),0);
     if(tot)an+=`<div class="sub" style="margin:6px 0 4px">애널리스트 의견 ${tot}명</div><div class="stk">${parts.map(p=>R[p[0]]?`<div style="width:${R[p[0]]/tot*100}%;background:${p[2]};opacity:${p[3]}"></div>`:"").join("")}</div><div style="font-size:12px;margin-top:4px;display:flex;gap:10px;flex-wrap:wrap">${parts.map(p=>`<span>${p[1]} <b>${R[p[0]]||0}</b></span>`).join("")}</div>`}
   const UD=A.ud||[],AM={up:"상향",down:"하향",init:"신규",main:"유지",reit:"재확인",target:"목표가"};
-  if(UD.length)an+=`<div class="sub" style="margin:14px 0 2px">최근 의견·목표가 변경</div><div class="lst">${UD.map(u=>`<div><span class="sub" style="margin:0">${sd(u.d)}</span> <b>${esc(u.firm)}</b> ${esc(AM[u.act]||u.act)}${u.to?` · ${u.from&&u.from!==u.to?esc(u.from)+" → ":""}${esc(u.to)}`:""}${u.pt!=null?` · 목표가 ${u.ppt!=null&&u.ppt!==u.pt?fmN(u.ppt,0)+" → ":""}<b>${fmN(u.pt,0)}</b>`:""}</div>`).join("")}</div>`;
+  if(UD.length)an+=`<div class="sub" style="margin:14px 0 2px">최근 의견·목표가 변경</div><div class="lst">${UD.slice(0,8).map(u=>`<div><span class="sub" style="margin:0">${sd(u.d)}</span> <b>${esc(u.firm)}</b> ${esc(AM[u.act]||u.act)}${u.to?` · ${u.from&&u.from!==u.to?esc(u.from)+" → ":""}${esc(u.to)}`:""}${u.pt!=null?` · 목표가 ${u.ppt!=null&&u.ppt!==u.pt?fmN(u.ppt,0)+" → ":""}<b>${fmN(u.pt,0)}</b>`:""}</div>`).join("")}</div>`;
+  an+=analystTrend(S,A,cur,up,dn,ac,mut);
   if(!an)an=`<div class="sub">애널리스트 커버리지 데이터가 없습니다. (상장 직후이거나 소형주면 비어 있을 수 있습니다)</div>`;
   // 뉴스
   const NW=S.news||[],TG=["전체","계약","실적","리스크","애널리스트"],nf=newsTag==="전체"?NW:NW.filter(x=>(x.tg||[]).includes(newsTag));
@@ -2268,6 +2269,33 @@ function revEst(R,cur,VL,mcap){
   const fy=R.find(r=>r.p==="0y"),fp=(mcap&&fy&&fy.avg>0)?mcap/fy.avg:null;
   return `<div class="sub" style="margin:14px 0 2px">매출 컨센서스 (월가 애널리스트 예상 · 성장률 = 전년 동기 대비)</div><div class="scroll"><table><tr><th>기간</th><th>평균 예상</th><th>최저 ~ 최고</th><th>예상 성장률</th><th>애널리스트</th></tr>${rows}</table></div>${fp!=null?`<div class="sub" style="margin:6px 0 0">올해 예상 매출 기준 PSR(선행) <b style="color:var(--tx)">${fmN(fp,1)}배</b> · 최저~최고 예상 폭이 클수록 의견이 갈린다는 뜻입니다.</div>`:""}`;
 }
+// 애널리스트: 목표가 상향·하향 요약, 최근 몇 달 의견 변화, 목표가 평균 추이
+function analystTrend(S,A,cur,up,dn,ac,mut){
+  let h="";const px0=((!cur||cur==="USD")?"$":cur+" ");
+  // 1) 최근 90일 목표가 변경 요약
+  const UD=A.ud||[];
+  if(UD.length){const c90=new Date(Date.now()-90*864e5).toISOString().slice(0,10),ch=UD.filter(u=>u.d>=c90&&u.pt>0&&u.ppt>0&&u.pt!==u.ppt),
+      u1=ch.filter(u=>u.pt>u.ppt).length,d1=ch.length-u1,avg=ch.length?ch.reduce((a,u)=>a+(u.pt/u.ppt-1)*100,0)/ch.length:null;
+    h+=`<div class="sub" style="margin:14px 0 2px"><b style="color:var(--tx)">목표가 변경 흐름</b> · 최근 90일</div><div style="color:var(--tx)">${ch.length?`${ch.length}건 중 <b class="up">상향 ${u1}</b> · <b class="dn">하향 ${d1}</b> · 평균 변경폭 <b class="${avg>=0?'up':'dn'}">${avg>=0?"+":""}${avg.toFixed(1)}%</b>${u1>d1?" — 올리는 쪽이 더 많음":u1<d1?" — 내리는 쪽이 더 많음":""}`:"목표가를 바꾼 기록이 없습니다."}</div>`}
+  // 2) 최근 몇 달 의견 변화 (야후 제공 4개월치)
+  const RC=A.recs||[];
+  if(RC.length>=2){const lab={"0m":"이번 달","-1m":"1개월 전","-2m":"2개월 전","-3m":"3개월 전"},rows=RC.map(r=>({p:lab[r.p]||r.p,b:(r.strongBuy||0)+(r.buy||0),h:r.hold||0,s:(r.sell||0)+(r.strongSell||0)})).reverse(),
+      f=rows[0],l=rows[rows.length-1],tot=r=>r.b+r.h+r.s||1;
+    h+=`<div class="sub" style="margin:14px 0 4px"><b style="color:var(--tx)">의견 변화</b> · 매수 의견 <b>${f.b}명 → ${l.b}명</b> (${f.p} 대비 ${l.b-f.b>=0?"+":""}${l.b-f.b}명)${l.s!==f.s?` · 매도 의견 ${f.s} → ${l.s}명`:""}</div>`
+      +rows.map(r=>`<div style="display:flex;align-items:center;gap:8px;margin:3px 0;font-size:12px"><span style="width:62px;color:var(--mut)">${r.p}</span><div style="flex:1;display:flex;height:10px;border-radius:5px;overflow:hidden;background:var(--bd)"><div style="width:${r.b/tot(r)*100}%;background:${up};opacity:.8"></div><div style="width:${r.h/tot(r)*100}%;background:${mut};opacity:.5"></div><div style="width:${r.s/tot(r)*100}%;background:${dn};opacity:.8"></div></div><span style="width:58px;text-align:right;white-space:nowrap">${r.b} / ${r.h} / ${r.s}</span></div>`).join("")+`<div class="sub" style="margin:2px 0 0">빨강 = 매수, 회색 = 중립, 파랑 = 매도 (적극 의견 포함) · 오른쪽 숫자는 매수 / 중립 / 매도 의견 수</div>`}
+  // 3) 평균 목표가 추이 (이 사이트가 갱신 때마다 쌓은 기록) vs 주가
+  const HS=(A.hist||[]).filter(x=>x.mean!=null);
+  if(HS.length>=2){const W=560,Ht=150,PL=8,PR=78,PT=12,PB=22,t0=Date.parse(HS[0].d),t1=Date.parse(HS[HS.length-1].d)||t0+1,
+      pxs=(S.px&&S.px.d||[]).map((d,i)=>({d,v:S.px.v[i]})).filter(x=>x.d>=HS[0].d),
+      vals=HS.map(x=>x.mean).concat(pxs.map(x=>x.v)),lo=Math.min(...vals)*.95,hi=Math.max(...vals)*1.05,
+      X=d=>PL+(Date.parse(d)-t0)/((t1-t0)||1)*(W-PL-PR),Y=v=>PT+(hi-v)/(hi-lo)*(Ht-PT-PB),
+      line=(a,k)=>a.map((x,i)=>(i?"L":"M")+X(x.d).toFixed(1)+","+Y(x[k]).toFixed(1)).join(" "),
+      ch=(HS[HS.length-1].mean/HS[0].mean-1)*100;
+    h+=`<div class="sub" style="margin:14px 0 2px"><b style="color:var(--tx)">평균 목표가 추이</b> · ${sd(HS[0].d)} 이후 ${HS.length}번 기록 · ${px0}${fmN(HS[0].mean)} → ${px0}${fmN(HS[HS.length-1].mean)} (<b class="${ch>=0?'up':'dn'}">${ch>=0?"+":""}${ch.toFixed(1)}%</b>)</div>
+      <svg viewBox="0 0 ${W} ${Ht}" style="width:100%;height:auto;display:block"><path d="${line(HS,"mean")}" fill="none" stroke="${ac}" stroke-width="2"/>${HS.map(x=>`<circle cx="${X(x.d).toFixed(1)}" cy="${Y(x.mean).toFixed(1)}" r="2.2" fill="${ac}"/>`).join("")}${pxs.length>1?`<path d="${line(pxs,"v")}" fill="none" stroke="${mut}" stroke-width="1.3" stroke-dasharray="3 2"/>`:""}
+      <text x="${W-PR+4}" y="${Y(HS[HS.length-1].mean)+4}" font-size="11" fill="${ac}">목표가 ${fmN(HS[HS.length-1].mean)}</text>${pxs.length>1?`<text x="${W-PR+4}" y="${Y(pxs[pxs.length-1].v)+4}" font-size="11" fill="${mut}">주가 ${fmN(pxs[pxs.length-1].v)}</text>`:""}<text x="${PL}" y="${Ht-6}" font-size="11" fill="${mut}">${sd(HS[0].d)}</text><text x="${W-PR}" y="${Ht-6}" font-size="11" text-anchor="end" fill="${mut}">${sd(HS[HS.length-1].d)}</text></svg>`}
+  else if(A.pt&&A.pt.mean!=null)h+=`<div class="sub" style="margin:14px 0 0">평균 목표가 추이는 이 사이트가 수집할 때마다 기록을 쌓아 그립니다. 기록이 2번 이상 쌓이면 표시됩니다(현재 ${HS.length}번).</div>`;
+  return h}
 function instTable(L,PV){
   if(!L||!L.length)return`<div class="sub" style="margin-top:8px">기관 보유자 데이터가 없습니다. (다음 갱신 후 표시되거나 야후에 데이터가 없는 경우)</div>`;
   const key=x=>String(x.h||"").toLowerCase().replace(/[^a-z0-9가-힣]/g,"");
