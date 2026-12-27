@@ -1046,7 +1046,7 @@ function techRel(S,tile,up,dn,ac,mut){
 }
 
 // ===== 매크로 민감도: 종목 일간 등락과 매크로 요인 등락의 상관 =====
-let msSel=null,msSrt=null;function setMs(k){msSel=k;renderStock()}
+let msSel=null,msSrt=null,MSD=false;function setMs(k){msSel=k;renderStock()}
 function msSort(c){const o=msSrt&&msSrt.c===c?msSrt.o:0;msSrt=o>=2?null:{c,o:o+1};renderStock()}
 function msAt(d,v,T){const o=[];let j=-1;for(const t of T){while(j+1<d.length&&d[j+1]<=t)j++;o.push(j>=0?v[j]:null)}return o}
 function msRet(a,t){const r=[];for(let i=1;i<a.length;i++){const x=a[i-1],y=a[i];r.push(x==null||y==null?null:t==="pct"?(x?y/x-1:null):y-x)}return r}
@@ -1094,7 +1094,7 @@ function msVerdict(rows,nT){
   const why=(gd.length?`<span style="color:#2e9e6b"><b>순풍</b></span> ${gd.map(ph).join(" · ")}`:"")+(gd.length&&bd.length?"<br>":"")+(bd.length?`<span style="color:#e07b00"><b>역풍</b></span> ${bd.map(ph).join(" · ")}`:"");
   const det=use.slice().sort((a,b)=>Math.abs(b.sc)-Math.abs(a.sc)).map(u=>`<tr><td>${esc(u.r.n)}${u.flip?` <span class="sub" style="margin:0">(최근 60일은 반대 방향)</span>`:""}</td><td>${u.cum>=0?"+":""}${u.r.t==="pct"?(u.cum*100).toFixed(1)+"%":u.cum.toFixed(2)+"%p"}</td><td>${u.r.c1>=0?"+":""}${u.r.c1.toFixed(2)}</td><td><b style="color:${u.sc>=.3?"#2e9e6b":u.sc<=-.3?"#e07b00":"var(--mut)"}">${u.sc>=.3?"순풍":u.sc<=-.3?"역풍":"영향 작음"}</b></td></tr>`).join("");
   return box(ttl+`<div style="font-size:15px">최근 매크로 흐름은 이 종목 주가에 <b style="color:${lab[1]}">${lab[0]}</b>이었습니다. <span class="sub" style="margin:0">(매수 신호가 아닙니다)</span></div>${why?`<div style="margin-top:5px">${why}</div>`:""}
-    <details style="margin-top:7px"><summary class="sub" style="cursor:pointer;margin:0">요인별 근거 보기</summary><div class="scroll"><table><tr><th>요인</th><th>최근 20거래일 변화</th><th>1년 상관</th><th>이 종목 주가에는</th></tr>${det}</table></div></details>
+    <details ${MSD?"open":""} ontoggle="MSD=this.open" style="margin-top:7px"><summary class="sub" style="cursor:pointer;margin:0">요인별 근거 보기</summary><div class="scroll"><table><tr><th>요인</th><th>최근 20거래일 변화</th><th>1년 상관</th><th>이 종목 주가에는</th></tr>${det}</table></div></details>
     <div class="sub" style="margin:7px 0 0">예측이 아니라 "최근 흐름이 과거 패턴상 이 종목에 어느 쪽이었나"를 요약한 것입니다. 상관 ±0.15 미만 요인과 시장(S&P·QQQ·UFO), 종합 시장 열기(VIX·하이일드와 겹침)는 제외했고, 인과가 아닌 같이 움직인 정도라 개별 뉴스가 있으면 어긋날 수 있습니다.</div>`);
 }
 function msCard(S,order,up,dn,ac,mut){
@@ -1444,7 +1444,7 @@ function pfUpd(){
   }
   ST_LAST={rows,tot,cash,fx};try{stRender()}catch(e){}try{txRender()}catch(e){}
 }
-let PF_SHOW=false,PF_DET=null;
+let PF_SHOW=false,PF_DET=null,PF_OPEN=null,PF_STO=false,PF_TXO=false;
 function pfDet(){PF_DET=!PF_DET;pfDetVis()}
 function pfDetVis(){const d=document.getElementById("pf-det"),b=document.getElementById("pf-dtb");if(!d||!b)return;d.style.display=PF_DET?"":"none";b.textContent=PF_DET?"▴ 종목별 표 접기":"▾ 종목별 상세 · 입력 표 펼치기"}
 function pfTog(){PF_SHOW=!PF_SHOW;pfRowVis()}
@@ -1459,13 +1459,13 @@ function pfCard(order){
     return `<tr data-pfk="${esc(k)}"${p.q>0||PF_SHOW?"":' style="display:none"'}><td><b>${esc(k)}</b>${((!cu||cu==="USD")&&S.kind==="bond")?`<label class="sub" style="margin:0;display:block;white-space:nowrap;cursor:pointer" title="SGOV처럼 달러 현금과 같은 용도로 들고 있는 종목이면 체크하세요. 달러 현금 비중·목표 대비에 합산됩니다(기대수익은 종목 값 그대로)."><input type="checkbox" id="pf-x-${esc(k)}" onchange="pfUpd()"${p.c?" checked":""} style="vertical-align:-2px"> 현금성</label>`:""}</td><td>${(!cu||cu==="USD")?"$":esc(cu)+" "}${fmN(last)}</td><td>${inp("pf-q-"+k,p.q,80,"any")}</td><td>${inp("pf-a-"+k,p.a,90,"any")}</td><td>${inp("pf-t-"+k,p.t,64,1)}</td><td id="pf-v-${esc(k)}">-</td><td id="pf-p-${esc(k)}">-</td><td id="pf-w-${esc(k)}">-</td><td id="pf-g-${esc(k)}">-</td><td id="pf-e-${esc(k)}">-</td></tr>`}).join("")+`<tr><td style="white-space:nowrap"><span style="display:inline-block;width:20px;height:20px;border-radius:50%;background:#8e99a8;color:#fff;text-align:center;line-height:20px;font-size:12px;font-weight:700;margin-right:7px">$</span><b>달러 현금</b></td><td>-</td><td colspan="2" style="white-space:nowrap">$ ${inp("pf-c-q",pcs.q,120,"any")}</td><td>${inp("pf-c-t",pcs.t,64,1)}</td><td id="pf-c-v">-</td><td>-</td><td id="pf-c-w">-</td><td id="pf-c-g">-</td><td><span class="sub" style="margin:0">0% 가정</span></td></tr><tr><td style="white-space:nowrap"><span style="display:inline-block;width:20px;height:20px;border-radius:50%;background:#b9a07a;color:#fff;text-align:center;line-height:20px;font-size:12px;font-weight:700;margin-right:7px">₩</span><b>원화 현금</b></td><td>-</td><td colspan="2" style="white-space:nowrap">₩ ${inp("pf-k-q",pks.k,130,"any")}</td><td>${inp("pf-k-t",pks.t,64,1)}</td><td id="pf-k-v">-</td><td>-</td><td id="pf-k-w">-</td><td id="pf-k-g">-</td><td><span class="sub" style="margin:0">0% 가정</span></td></tr><tr><td style="white-space:nowrap"><span style="display:inline-block;width:20px;height:20px;border-radius:50%;background:#6b7482;color:#fff;text-align:center;line-height:20px;font-size:12px;font-weight:700;margin-right:7px">환</span><b>평균 매수 환율</b></td><td>-</td><td colspan="2" style="white-space:nowrap">₩ ${inp("pf-fxb",pfx.r,100,"any")} /$</td><td colspan="6"><span class="sub" style="margin:0">달러를 산 평균 환율(선택). 넣으면 원화 손익을 주가 손익과 환율 손익으로 나눠 보여줍니다.</span></td></tr>`;
   if(PF_DET==null)PF_DET=!has;      // 보유 내역이 없으면 처음부터 입력 표를 펼쳐 둠
   setTimeout(()=>{try{pfUpd();pfRowVis();pfDetVis()}catch(e){}},0);
-  return `<section class="card c12"><details ${has?"open":""}><summary style="cursor:pointer;font-weight:700;font-size:16px">내 포트폴리오 <span class="sub" style="margin:0;font-weight:400">수량·매수가·현금($·₩)을 입력하면 평가손익·비중·기대수익 계산 · 입력값은 이 브라우저에만 저장(서버로 전송 안 됨)</span> <span id="pf-sl" style="margin-left:10px;font-weight:400"></span></summary>
+  return `<section class="card c12"><details ${(PF_OPEN==null?has:PF_OPEN)?"open":""} ontoggle="PF_OPEN=this.open"><summary style="cursor:pointer;font-weight:700;font-size:16px">내 포트폴리오 <span class="sub" style="margin:0;font-weight:400">수량·매수가·현금($·₩)을 입력하면 평가손익·비중·기대수익 계산 · 입력값은 이 브라우저에만 저장(서버로 전송 안 됨)</span> <span id="pf-sl" style="margin-left:10px;font-weight:400"></span></summary>
   <div id="pf-sum" style="margin-top:10px"></div>
   <div id="pf-bar" style="margin:10px 0 12px"></div>
-  <details id="pf-st" style="margin:0 0 12px;border:1px solid var(--bd);border-radius:10px;padding:8px 12px"><summary style="cursor:pointer;font-weight:700">하락 스트레스 테스트 <span class="sub" style="margin:0;font-weight:400">시장이 크게 빠지면 내 평가금액은 얼마나 줄어드나</span></summary>
+  <details id="pf-st" ${PF_STO?"open":""} ontoggle="PF_STO=this.open" style="margin:0 0 12px;border:1px solid var(--bd);border-radius:10px;padding:8px 12px"><summary style="cursor:pointer;font-weight:700">하락 스트레스 테스트 <span class="sub" style="margin:0;font-weight:400">시장이 크게 빠지면 내 평가금액은 얼마나 줄어드나</span></summary>
     <div id="pf-stc" class="evbar" style="margin:8px 0 8px"><span class="sub" style="margin:0">기준 지수</span>${Object.keys(ST_B).filter(k=>stBench(k)).map(k=>`<button type="button" data-b="${k}" class="${ST.b===k?"on":""}" onclick="stSet(null,null,'${k}')">${ST_B[k]}</button>`).join("")}<span style="width:8px"></span><span class="sub" style="margin:0">하락폭</span>${[-10,-20,-30,-40].map(v=>`<button type="button" data-sh="${v}" class="${ST.sh===v?"on":""}" onclick="stSet(${v})">${v}%</button>`).join("")}<span class="sub" style="margin:0 0 0 4px">직접 입력 −</span><input id="pf-st-in" type="number" min="1" max="95" step="1" value="${Math.abs(ST.sh)}" oninput="stSet(this.value)" style="width:58px;padding:3px 6px;border:1px solid var(--bd);border-radius:6px;background:transparent;color:var(--tx);font:inherit"><span class="sub" style="margin:0">%</span><span style="width:10px"></span><span class="sub" style="margin:0">베타 기준</span><button type="button" data-m="all" class="${ST.m==="all"?"on":""}" onclick="stSet(null,'all')">전체</button><button type="button" data-m="dn" class="${ST.m==="dn"?"on":""}" onclick="stSet(null,'dn')">하락일(보수적)</button></div>
     <div id="pf-stb"></div></details>
-  <details id="pf-tx" style="margin:0 0 12px;border:1px solid var(--bd);border-radius:10px;padding:8px 12px"><summary style="cursor:pointer;font-weight:700">해외주식 양도소득세 계산 <span class="sub" style="margin:0;font-weight:400">올해 실현 손익과 합산해 지금 팔면 세금이 얼마인지</span></summary>
+  <details id="pf-tx" ${PF_TXO?"open":""} ontoggle="PF_TXO=this.open" style="margin:0 0 12px;border:1px solid var(--bd);border-radius:10px;padding:8px 12px"><summary style="cursor:pointer;font-weight:700">해외주식 양도소득세 계산 <span class="sub" style="margin:0;font-weight:400">올해 실현 손익과 합산해 지금 팔면 세금이 얼마인지</span></summary>
     <div class="evbar" style="margin:8px 0 6px"><span class="sub" style="margin:0">올해 이미 확정한 손익(만원, 손실은 −)</span><input id="tx-r" type="number" step="1" value="${tx.r==null?"":tx.r}" oninput="txIn()" style="width:100px;padding:3px 6px;border:1px solid var(--bd);border-radius:6px;background:transparent;color:var(--tx);font:inherit"><span class="sub" style="margin:0 0 0 10px">매도 수수료·제세금(%)</span><input id="tx-f" type="number" step="0.01" min="0" value="${tx.f==null?0:tx.f}" oninput="txIn()" style="width:70px;padding:3px 6px;border:1px solid var(--bd);border-radius:6px;background:transparent;color:var(--tx);font:inherit"></div>
     <div class="scroll"><table><tr><th>종목</th><th>보유</th><th>평가손익(원화)</th><th>팔 수량 가정(주)</th><th>그 매도의 손익</th><th>공제 한도 안에서 팔 수 있는 최대 주</th></tr>${order.map(k=>{const p=P[k]||{};return `<tr data-txk="${esc(k)}" style="display:none"><td><b>${esc(k)}</b></td><td>${p.q>0?p.q+"주":"-"}</td><td data-un>-</td><td><input type="number" min="0" step="1" data-txs="${esc(k)}" value="${(tx.s&&tx.s[k])||""}" oninput="txIn()" style="width:80px;padding:3px 6px;border:1px solid var(--bd);border-radius:6px;background:transparent;color:var(--tx);font:inherit"></td><td data-sg>-</td><td data-mx>-</td></tr>`}).join("")}</table></div>
     <div id="tx-out" style="margin-top:10px"></div>
@@ -2900,7 +2900,7 @@ async function checkHealth(){
   box.hidden=false;
 })();
 
-let rzT;addEventListener("resize",()=>{clearTimeout(rzT);rzT=setTimeout(()=>{if(stkState==="ok"&&!$("v-stock").hidden)renderStock()},150)});
+let rzT,rzW=innerWidth;addEventListener("resize",()=>{clearTimeout(rzT);rzT=setTimeout(()=>{if(innerWidth===rzW)return;rzW=innerWidth;if(stkState==="ok"&&!$("v-stock").hidden)renderStock()},150)});   // 폰에서 스크롤할 때 주소창이 숨고 보이며 높이만 바뀌는 resize 는 무시(가로 폭이 바뀔 때만 다시 그림)
 matchMedia("(prefers-color-scheme: dark)").addEventListener("change",render);
 </script>
 </body>
