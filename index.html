@@ -1038,6 +1038,10 @@ function msFactors(curSym){
   const yh=D.yh||{};if(yh.us10&&yh.us10.d)add("us10","미국 10년 금리","금리 변화(%p)",yh.us10.d,yh.us10.v,"diff");
   (D.econ||[]).forEach(it=>{if(!it.h)return;if(/실질금리/.test(it.t))add("real","10년 실질금리(TIPS)","실질금리 변화(%p)",it.h.d,it.h.v,"diff");else if(/BEI|기대인플레/.test(it.t))add("bei","10년 기대인플레(BEI)","기대인플레 변화(%p)",it.h.d,it.h.v,"diff")});
   (D.market||[]).forEach(m=>{const h=m.hist||(m.dates?{d:m.dates,v:m.series}:null);if(!h)return;if(/VIX/.test(m.name))add("vix","VIX(공포지수)","변동성 변화(%)",h.d,h.v,"pct");else if(/하이일드/.test(m.name))add("hy","하이일드 스프레드","신용 위험 변화(%p)",h.d,h.v,"diff")});
+  {const H=D.heat;if(H){const dd=H.dates,ss=H.series,hh=H.hist;let d=[],v=[];
+    if(dd&&ss&&dd.length===ss.length&&dd.length){if(hh&&hh.d&&hh.v&&hh.d.length===hh.v.length)hh.d.forEach((x,i)=>{if(x<dd[0]){d.push(x);v.push(hh.v[i])}});d=d.concat(dd);v=v.concat(ss)}
+    else if(hh&&hh.d&&hh.v){d=hh.d;v=hh.v}
+    add("heat","종합 시장 열기","분위기 점수 변화(점) · VIX·하이일드와 일부 겹침, 참고용",d,v,"diff")}}
   const B=(STK&&STK.bench)||{};
   if(B.SPY)add("spy","S&P 500 (SPY)","미국 증시 전체",B.SPY.d,B.SPY.v,"pct");
   if(B.UFO)add("ufo","우주 ETF (UFO)","우주 테마 전체",B.UFO.d,B.UFO.v,"pct");
@@ -1050,7 +1054,7 @@ function msVerdict(rows,nT){
   const ttl=`<div class="sub" style="margin:0 0 4px"><b style="color:var(--tx)">지금 매크로 상태 요약</b> · 최근 한 달(20거래일) 변화 × 과거 1년 상관</div>`;
   if(nT<90)return box(ttl+`<div>이력이 짧아(${nT}거래일) 판단을 보류합니다. 약 90거래일 이상 쌓이면 표시됩니다.</div>`);
   const use=[];
-  rows.filter(r=>!/^(spy|ufo|qqq)$/.test(r.k)).forEach(r=>{
+  rows.filter(r=>!/^(spy|ufo|qqq|heat)$/.test(r.k)).forEach(r=>{
     const all=r.fr.filter(a=>a!=null),x=r.fr.slice(-20).filter(a=>a!=null);if(all.length<40||x.length<12)return;
     const m=all.reduce((p,a)=>p+a,0)/all.length,sd=Math.sqrt(all.reduce((p,a)=>p+(a-m)*(a-m),0)/all.length);if(!(sd>0))return;
     const cum=r.t==="pct"?x.reduce((p,a)=>p*(1+a),1)-1:x.reduce((p,a)=>p+a,0),z=Math.max(-3,Math.min(3,cum/(sd*Math.sqrt(x.length))));
@@ -1067,7 +1071,7 @@ function msVerdict(rows,nT){
   const det=use.slice().sort((a,b)=>Math.abs(b.sc)-Math.abs(a.sc)).map(u=>`<tr><td>${esc(u.r.n)}${u.flip?` <span class="sub" style="margin:0">(최근 60일은 반대 방향)</span>`:""}</td><td>${u.cum>=0?"+":""}${u.r.t==="pct"?(u.cum*100).toFixed(1)+"%":u.cum.toFixed(2)+"%p"}</td><td>${u.r.c1>=0?"+":""}${u.r.c1.toFixed(2)}</td><td><b style="color:${u.sc>=.3?"#2e9e6b":u.sc<=-.3?"#e07b00":"var(--mut)"}">${u.sc>=.3?"순풍":u.sc<=-.3?"역풍":"영향 작음"}</b></td></tr>`).join("");
   return box(ttl+`<div style="font-size:15px">최근 매크로 흐름은 이 종목 주가에 <b style="color:${lab[1]}">${lab[0]}</b>이었습니다. <span class="sub" style="margin:0">(매수 신호가 아닙니다)</span></div>${why?`<div style="margin-top:5px">${why}</div>`:""}
     <details style="margin-top:7px"><summary class="sub" style="cursor:pointer;margin:0">요인별 근거 보기</summary><div class="scroll"><table><tr><th>요인</th><th>최근 20거래일 변화</th><th>1년 상관</th><th>이 종목 주가에는</th></tr>${det}</table></div></details>
-    <div class="sub" style="margin:7px 0 0">예측이 아니라 "최근 흐름이 과거 패턴상 이 종목에 어느 쪽이었나"를 요약한 것입니다. 상관 ±0.15 미만 요인과 시장(S&P·QQQ·UFO)은 제외했고, 인과가 아닌 같이 움직인 정도라 개별 뉴스가 있으면 어긋날 수 있습니다.</div>`);
+    <div class="sub" style="margin:7px 0 0">예측이 아니라 "최근 흐름이 과거 패턴상 이 종목에 어느 쪽이었나"를 요약한 것입니다. 상관 ±0.15 미만 요인과 시장(S&P·QQQ·UFO), 종합 시장 열기(VIX·하이일드와 겹침)는 제외했고, 인과가 아닌 같이 움직인 정도라 개별 뉴스가 있으면 어긋날 수 있습니다.</div>`);
 }
 function msCard(S,order,up,dn,ac,mut){
   const D=S.px.d,V=S.px.v,n=D.length,cut=new Date(Date.parse(D[n-1])-370*864e5).toISOString().slice(0,10);
