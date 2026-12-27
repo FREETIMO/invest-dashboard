@@ -1059,14 +1059,14 @@ function msVerdict(rows,nT){
   if(use.length<2)return box(ttl+`<div>이 종목과 뚜렷하게 같이 움직인 매크로 요인(상관 ±0.15 이상)이 ${use.length}개뿐이라 <b>판단을 보류</b>합니다. 이 종목은 매크로보다 개별 요인(수주·증자·뉴스)의 영향이 더 클 가능성이 있습니다.</div>`);
   const tot=use.reduce((p,u)=>p+u.sc,0),A=Math.abs(tot);
   const lv=A>=2.5?2:A>=1?1:0,fav=tot>0;
-  const lab=lv===0?["중립·엇갈림","#8a929c"]:fav?[lv===2?"우호적":"약한 우호","#2e9e6b"]:[lv===2?"불리":"약한 불리","#e07b00"];
+  const lab=lv===0?["순풍·역풍이 엇갈림","#8a929c"]:fav?[lv===2?"강한 순풍":"약한 순풍","#2e9e6b"]:[lv===2?"강한 역풍":"약한 역풍","#e07b00"];
   const fmt=u=>u.r.t==="pct"?`${u.cum>=0?"+":""}${(u.cum*100).toFixed(1)}%`:`${u.cum>=0?"+":""}${u.cum.toFixed(2)}%p`;
   const ph=u=>`${esc(u.r.n)} ${u.cum>=0?"상승":"하락"}(${fmt(u)})`;
   const gd=use.filter(u=>u.sc>=.3).sort((a,b)=>b.sc-a.sc).slice(0,2),bd=use.filter(u=>u.sc<=-.3).sort((a,b)=>a.sc-b.sc).slice(0,2);
-  const why=(gd.length?`<span style="color:#2e9e6b"><b>유리</b></span> ${gd.map(ph).join(" · ")}`:"")+(gd.length&&bd.length?"<br>":"")+(bd.length?`<span style="color:#e07b00"><b>불리</b></span> ${bd.map(ph).join(" · ")}`:"");
-  const det=use.slice().sort((a,b)=>Math.abs(b.sc)-Math.abs(a.sc)).map(u=>`<tr><td>${esc(u.r.n)}${u.flip?` <span class="sub" style="margin:0">(최근 60일은 반대 방향)</span>`:""}</td><td>${u.cum>=0?"+":""}${u.r.t==="pct"?(u.cum*100).toFixed(1)+"%":u.cum.toFixed(2)+"%p"}</td><td>${u.r.c1>=0?"+":""}${u.r.c1.toFixed(2)}</td><td><b style="color:${u.sc>=.3?"#2e9e6b":u.sc<=-.3?"#e07b00":"var(--mut)"}">${u.sc>=.3?"유리":u.sc<=-.3?"불리":"영향 작음"}</b></td></tr>`).join("");
-  return box(ttl+`<div style="font-size:15px">최근 매크로 흐름은 이 종목에 <b style="color:${lab[1]}">${lab[0]}</b>이었습니다.</div>${why?`<div style="margin-top:5px">${why}</div>`:""}
-    <details style="margin-top:7px"><summary class="sub" style="cursor:pointer;margin:0">요인별 근거 보기</summary><div class="scroll"><table><tr><th>요인</th><th>최근 20거래일 변화</th><th>1년 상관</th><th>이 종목에는</th></tr>${det}</table></div></details>
+  const why=(gd.length?`<span style="color:#2e9e6b"><b>순풍</b></span> ${gd.map(ph).join(" · ")}`:"")+(gd.length&&bd.length?"<br>":"")+(bd.length?`<span style="color:#e07b00"><b>역풍</b></span> ${bd.map(ph).join(" · ")}`:"");
+  const det=use.slice().sort((a,b)=>Math.abs(b.sc)-Math.abs(a.sc)).map(u=>`<tr><td>${esc(u.r.n)}${u.flip?` <span class="sub" style="margin:0">(최근 60일은 반대 방향)</span>`:""}</td><td>${u.cum>=0?"+":""}${u.r.t==="pct"?(u.cum*100).toFixed(1)+"%":u.cum.toFixed(2)+"%p"}</td><td>${u.r.c1>=0?"+":""}${u.r.c1.toFixed(2)}</td><td><b style="color:${u.sc>=.3?"#2e9e6b":u.sc<=-.3?"#e07b00":"var(--mut)"}">${u.sc>=.3?"순풍":u.sc<=-.3?"역풍":"영향 작음"}</b></td></tr>`).join("");
+  return box(ttl+`<div style="font-size:15px">최근 매크로 흐름은 이 종목 주가에 <b style="color:${lab[1]}">${lab[0]}</b>이었습니다. <span class="sub" style="margin:0">(매수 신호가 아닙니다)</span></div>${why?`<div style="margin-top:5px">${why}</div>`:""}
+    <details style="margin-top:7px"><summary class="sub" style="cursor:pointer;margin:0">요인별 근거 보기</summary><div class="scroll"><table><tr><th>요인</th><th>최근 20거래일 변화</th><th>1년 상관</th><th>이 종목 주가에는</th></tr>${det}</table></div></details>
     <div class="sub" style="margin:7px 0 0">예측이 아니라 "최근 흐름이 과거 패턴상 이 종목에 어느 쪽이었나"를 요약한 것입니다. 상관 ±0.15 미만 요인과 시장(S&P·QQQ·UFO)은 제외했고, 인과가 아닌 같이 움직인 정도라 개별 뉴스가 있으면 어긋날 수 있습니다.</div>`);
 }
 function msCard(S,order,up,dn,ac,mut){
