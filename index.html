@@ -1364,7 +1364,7 @@ function tgtHtml(S){
       else if(P>=pt.mean)L.push(`<b style="color:#d9742a">애널리스트 평균 목표가 ${f(pt.mean)}에 도달·상회</b> <span class="sub" style="margin:0">(현재가 ${f(P)} · 평균 대비 ${sg((P/pt.mean-1)*100)}${pt.high>0?` · 최고 목표가 ${f(pt.high)}까지 ${sg(pc(pt.high))}`:""})</span>`);
       else if(pc(pt.mean)<=TG_NEAR)L.push(`<b style="color:#d9742a">애널리스트 평균 목표가 근접</b> · ${f(pt.mean)}까지 <b>${sg(pc(pt.mean))}</b> 남았습니다${pt.high>0?` <span class="sub" style="margin:0">(최고 ${f(pt.high)})</span>`:""}`)}
     if(!L.length)return"";
-    return `<section class="card c12" style="border-color:#d9742a;background:rgba(217,116,42,.06)">${L.join('<div style="margin-top:6px"></div>')}<div class="sub" style="margin:6px 0 0">목표가는 참고 지표이고 매도 신호가 아닙니다. 내 매도 구간은 이 브라우저에 저장한 값만 사용합니다. 현재가 기준은 ${esc(S.asof||"")} 종가입니다.</div></section>`
+    return `<section class="card c12" style="border-color:#d9742a;background:rgba(217,116,42,.06)"><div class="sub" style="margin:0 0 6px"><b style="color:var(--tx)">${esc(S.sym)}</b> · 지금 보고 있는 종목</div>${L.join('<div style="margin-top:6px"></div>')}<div class="sub" style="margin:6px 0 0">목표가는 참고 지표이고 매도 신호가 아닙니다. 내 매도 구간은 이 브라우저에 저장한 값만 사용합니다. 현재가 기준은 ${esc(S.asof||"")} 종가입니다.</div></section>`
   }catch(e){return""}}
 function tgtGo(){const b=document.getElementById("sl-box");if(b)b.scrollIntoView({behavior:"smooth",block:"start"})}
 function tgtDraw(){const b=document.getElementById("tgt-box"),S=STK&&STK.stocks&&STK.stocks[curSym];if(b&&S&&S.px)b.innerHTML=tgtHtml(S)}
@@ -2432,7 +2432,7 @@ function renderStock0(){
   const w=(STK.meta&&STK.meta.warnings||[]).filter(x=>String(x).startsWith(curSym+":")||String(x).startsWith(curSym+" "));
   const techCard=techRel(S,tile,up,dn,ac,mut),msC=msCard(S,order,up,dn,ac,mut),cmpCard=compCard(order),finC=finCard(S,tile,cur),evC=evCard(S),scC=scCard(S),hiC=hiCard(S,cur,up,dn,ac,mut),volC=volCard(S,tile,up,dn,ac,mut),blC=blCard(S,up,dn,ac,mut);
   let top="";try{top=chgCard(order)+pfCard(order)}catch(e){top=""}
-  el.innerHTML=stkNav(curSym)+top+tabs+head+dilBanner(S)+`<div id="tgt-box" style="display:contents">${tgtHtml(S)}</div>`+chart+ntCard(curSym,S)+(()=>{try{return sigCard(curSym,S)}catch(e){return""}})()+techCard+volC+hiC+msC+evC+`<section class="card c12" id="dca-box">${dcaHtml(S,cur)}</section><section class="card c12" id="bp-box">${bpSafe(S,cur)}</section><section class="card c12" id="sl-box">${slSafe(S,cur)}</section>`+scC+cmpCard+blC+finC+insCard+instCard
+  el.innerHTML=stkNav(curSym)+top+`<div id="tgt-box" style="display:contents">${tgtHtml(S)}</div>`+tabs+head+dilBanner(S)+chart+ntCard(curSym,S)+(()=>{try{return sigCard(curSym,S)}catch(e){return""}})()+techCard+volC+hiC+msC+evC+`<section class="card c12" id="dca-box">${dcaHtml(S,cur)}</section><section class="card c12" id="bp-box">${bpSafe(S,cur)}</section><section class="card c12" id="sl-box">${slSafe(S,cur)}</section>`+scC+cmpCard+blC+finC+insCard+instCard
     +`<section class="card c6"><h2>수익</h2><p class="sub">분기 매출·순이익·EPS</p>${earn}</section>`
     +`<div class="c6" style="display:flex;flex-direction:column;gap:14px;min-width:0"><section class="card"><h2>애널리스트 목표주가</h2><p class="sub">월가 평균 목표가와 현재가 비교</p>${an}</section>${riskCard}</div>`
     +newsCard+secCard+conCard
