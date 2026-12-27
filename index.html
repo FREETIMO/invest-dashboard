@@ -2280,9 +2280,9 @@ function analystTrend(S,A,cur,up,dn,ac,mut){
   // 2) 최근 몇 달 의견 변화 (야후 제공 4개월치)
   const RC=A.recs||[];
   if(RC.length>=2){const lab={"0m":"이번 달","-1m":"1개월 전","-2m":"2개월 전","-3m":"3개월 전"},rows=RC.map(r=>({p:lab[r.p]||r.p,b:(r.strongBuy||0)+(r.buy||0),h:r.hold||0,s:(r.sell||0)+(r.strongSell||0)})).reverse(),
-      f=rows[0],l=rows[rows.length-1],tot=r=>r.b+r.h+r.s||1;
+      f=rows[0],l=rows[rows.length-1],tot=r=>r.b+r.h+r.s||1,mx=Math.max(...rows.map(tot));
     h+=`<div class="sub" style="margin:14px 0 4px"><b style="color:var(--tx)">의견 변화</b> · 매수 의견 <b>${f.b}명 → ${l.b}명</b> (${f.p} 대비 ${l.b-f.b>=0?"+":""}${l.b-f.b}명)${l.s!==f.s?` · 매도 의견 ${f.s} → ${l.s}명`:""}</div>`
-      +rows.map(r=>`<div style="display:flex;align-items:center;gap:8px;margin:3px 0;font-size:12px"><span style="width:62px;color:var(--mut)">${r.p}</span><div style="flex:1;display:flex;height:10px;border-radius:5px;overflow:hidden;background:var(--bd)"><div style="width:${r.b/tot(r)*100}%;background:${up};opacity:.8"></div><div style="width:${r.h/tot(r)*100}%;background:${mut};opacity:.5"></div><div style="width:${r.s/tot(r)*100}%;background:${dn};opacity:.8"></div></div><span style="width:58px;text-align:right;white-space:nowrap">${r.b} / ${r.h} / ${r.s}</span></div>`).join("")+`<div class="sub" style="margin:2px 0 0">빨강 = 매수, 회색 = 중립, 파랑 = 매도 (적극 의견 포함) · 오른쪽 숫자는 매수 / 중립 / 매도 의견 수</div>`}
+      +rows.map(r=>`<div style="display:flex;align-items:center;gap:8px;margin:3px 0;font-size:12px"><span style="width:62px;color:var(--mut)">${r.p}</span><div style="flex:1"><div style="display:flex;height:10px;border-radius:5px;overflow:hidden;width:${tot(r)/mx*100}%"><div style="width:${r.b/tot(r)*100}%;background:${up};opacity:.8"></div><div style="width:${r.h/tot(r)*100}%;background:${mut};opacity:.5"></div><div style="width:${r.s/tot(r)*100}%;background:${dn};opacity:.8"></div></div></div><span style="width:58px;text-align:right;white-space:nowrap">${r.b} / ${r.h} / ${r.s}</span></div>`).join("")+`<div class="sub" style="margin:2px 0 0">막대 길이 = 의견을 낸 애널리스트 수, 색 = 빨강 매수 · 회색 중립 · 파랑 매도 (적극 의견 포함) · 오른쪽 숫자는 매수 / 중립 / 매도 수</div>`}
   // 3) 평균 목표가 추이 (이 사이트가 갱신 때마다 쌓은 기록) vs 주가
   const HS=(A.hist||[]).filter(x=>x.mean!=null);
   if(HS.length>=2){const W=560,Ht=150,PL=8,PR=78,PT=12,PB=22,t0=Date.parse(HS[0].d),t1=Date.parse(HS[HS.length-1].d)||t0+1,
