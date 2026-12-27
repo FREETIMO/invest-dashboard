@@ -1469,7 +1469,7 @@ function rwAll(){if(RW)return RW;try{RW=JSON.parse(localStorage.getItem("rw_v1")
 function rwSave(){try{localStorage.setItem("rw_v1",JSON.stringify(RW))}catch(e){}}
 function rwGet(sym){const A=rwAll();if(!A[sym])A[sym]={add:null,mode:"avg",man:null,g:0,buf:null};return A[sym]}
 function rwNum(id){const e=document.getElementById(id);if(!e||e.value==="")return null;const x=parseFloat(e.value);return isFinite(x)?x:null}
-function rwIn(){const B=rwGet(curSym),m=$("rw-mode");B.add=rwNum("rw-add");B.mode=m?m.value:"avg";B.man=rwNum("rw-man");B.g=rwNum("rw-g")||0;B.buf=rwNum("rw-buf");rwSave();rwDraw()}
+function rwIn(){const B=rwGet(curSym),m=$("rw-mode");B.add=rwNum("rw-add");B.mode=m?m.value:"avg";B.man=rwNum("rw-man");B.g=rwNum("rw-g")||0;B.buf=rwNum("rw-buf");B.eq=rwNum("rw-eq");B.ep=rwNum("rw-ep");rwSave();rwDraw()}
 function rwDraw(){const S=STK&&STK.stocks&&STK.stocks[curSym],el=$("rw-out");if(el&&S)el.innerHTML=rwOut(S,(S.info||{}).cur)}
 function rwQE(base,k){const d=new Date(base+"T00:00:00Z");return new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+3*k+1,0))}
 function rwDt(base,q){const d=new Date(Date.parse(base+"T00:00:00Z")+q*91.3125*864e5);return d.getUTCFullYear()+"년 "+(d.getUTCMonth()+1)+"월경"}
@@ -1478,7 +1478,7 @@ function rwCalc(S,B){
   const lastQ=H.length?H[H.length-1].fcf:null;
   const b0=B.mode==="man"?(B.man>0?B.man*1e6:null):B.mode==="last"?(lastQ!=null&&lastQ<0?-lastQ:null):(F.fcf_q!=null&&F.fcf_q<0?-F.fcf_q:null);
   if(b0==null)return{err:B.mode==="man"?"분기 소진액을 직접 입력해 주세요.":"최근 잉여현금흐름이 흑자라 소진 속도를 계산할 수 없습니다."};
-  const g=(+B.g||0)/100,buf=Math.max(0,(+B.buf||0)*1e6),start=F.cash+(+B.add||0)*1e6;
+  const g=(+B.g||0)/100,buf=Math.max(0,(+B.buf||0)*1e6),start=F.cash+(+B.add||0)*1e6+(+B.eq||0)*1e6;
   let cash=start,hit=start<buf?0:null,zero=null;const rows=[];
   for(let k=0;k<40;k++){const b=b0*Math.pow(1+g,k),nx=cash-b;
     if(hit==null&&nx<buf)hit=(k)+Math.max(0,cash-buf)/b;
@@ -1495,7 +1495,20 @@ function rwOut(S,cur){
   const tiles=`<div class="stats">${tile("계산 시작 현금",mny(R.start,cur))}${tile("첫 분기 소진액",mny(R.b0,cur))}${tile("런웨이 ("+hitLab+")",q(R.hit)+when(R.hit))}${R.buf>0?tile("현금이 완전히 바닥나는 때",q(R.zero)+when(R.zero)):""}</div>`;
   const show=R.rows.slice(0,Math.min(R.rows.length,8));
   const tbl=`<div class="scroll" style="margin-top:8px"><table><tr><th>분기</th><th>그 분기 소진</th><th>분기말 남는 현금</th></tr>${show.map(r=>{const low=r.c<R.buf||r.c<=0;return `<tr><td>${r.k}${R.base?` <span class="sub" style="margin:0">(${(d=>d.getUTCFullYear()+"."+String(d.getUTCMonth()+1).padStart(2,"0"))(rwQE(R.base,r.k))})</span>`:""}</td><td>${mny(r.b,cur)}</td><td class="${low?'dn':''}">${mny(r.c,cur)}</td></tr>`}).join("")}</table></div>`;
-  return tiles+tbl}
+  // 증자 가정: 신주 발행 수·희석률·런웨이 증가분 (증자 금액을 넣었을 때만)
+  let eqBox="";
+  if(+B.eq>0){
+    const H=(S.fin&&S.fin.hist)||[],px=S.px&&S.px.v&&S.px.v.length?S.px.v[S.px.v.length-1]:null,ep=+B.ep>0?+B.ep:px,
+      sh0=(H.length&&H[H.length-1].sh>0)?H[H.length-1].sh:((S.info||{}).mcap>0&&px>0?(S.info||{}).mcap/px:null);
+    let R0=null;try{R0=rwCalc(S,{...B,eq:0})}catch(e){}
+    const nw=ep>0?(+B.eq*1e6)/ep:null,dil=(nw!=null&&sh0>0)?nw/sh0*100:null;
+    const d=(R0&&!R0.err&&R.hit!=null&&R0.hit!=null)?R.hit-R0.hit:null;
+    eqBox=`<div style="margin-top:12px"><div class="sub" style="margin:0 0 2px"><b style="color:var(--tx)">증자 가정 결과</b> · ${mny(+B.eq*1e6,cur)}를 주당 ${((!cur||cur==="USD")?"$":cur+" ")+fmN(ep)}에 발행한다고 가정${+B.ep>0?"":" (발행가를 비워서 현재가 기준)"}</div><div class="stats">`
+      +tile("런웨이 증가",R0&&!R0.err?(d!=null?`<span class="up">+${d.toFixed(1)}분기</span>`:R.hit==null?"10년 이상":"-")+`<div class="sub" style="margin:2px 0 0;font-weight:400">증자 전 ${R0.hit==null?"10년 이상":R0.hit.toFixed(1)+"분기"} → 후 ${R.hit==null?"10년 이상":R.hit.toFixed(1)+"분기"}</div>`:"-")
+      +tile("새로 찍는 주식 수",nw==null?"-":fmN(nw,0)+"주")
+      +tile("기존 주주 희석",dil==null?"-":`<span class="dn">+${dil.toFixed(1)}%</span><div class="sub" style="margin:2px 0 0;font-weight:400">기존 지분 ${(100/(1+dil/100)).toFixed(1)}%로 감소 · 기준 주식 수 ${sh0?fmN(sh0,0):"-"}</div>`)
+      +`</div></div>`}
+  return tiles+tbl+eqBox}
 function rwHtml(S,cur){
   const B=rwGet(S.sym),F=S.fin||{};if(F.cash==null)return"";
   const IN=w=>`style="width:${w}px;padding:4px 6px;border:1px solid var(--bd);border-radius:8px;background:transparent;color:var(--tx);font:inherit;font-size:13px;text-align:right"`,LB='class="sub" style="margin:0;display:flex;flex-direction:column;gap:3px"',v=x=>x==null?"":x;
@@ -1505,9 +1518,11 @@ function rwHtml(S,cur){
       <label ${LB}>소진액 기준<select id="rw-mode" onchange="rwIn()" ${IN(170).replace("text-align:right","text-align:left")}><option value="avg" ${B.mode==="avg"?"selected":""}>최근 4분기 평균</option><option value="last" ${B.mode==="last"?"selected":""}>최근 1분기</option><option value="man" ${B.mode==="man"?"selected":""}>직접 입력</option></select></label>
       <label ${LB}>직접 입력 소진액(분기)<input id="rw-man" type="number" step="any" placeholder="예: 90" value="${v(B.man)}" oninput="rwIn()" ${IN(110)}></label>
       <label ${LB}>분기마다 소진 증가율(%)<input id="rw-g" type="number" step="any" placeholder="0" value="${B.g?B.g:""}" oninput="rwIn()" ${IN(90)}></label>
-      <label ${LB}>최소 유지 현금<input id="rw-buf" type="number" step="any" placeholder="0" value="${v(B.buf)}" oninput="rwIn()" ${IN(110)}></label></div>
+      <label ${LB}>최소 유지 현금<input id="rw-buf" type="number" step="any" placeholder="0" value="${v(B.buf)}" oninput="rwIn()" ${IN(110)}></label>
+      <label ${LB}>증자 금액 (가정)<input id="rw-eq" type="number" step="any" placeholder="예: 100" value="${v(B.eq)}" oninput="rwIn()" ${IN(110)}></label>
+      <label ${LB}>발행가 (비우면 현재가)<input id="rw-ep" type="number" step="any" placeholder="현재가" value="${v(B.ep)}" oninput="rwIn()" ${IN(110)}></label></div>
     <div id="rw-out" style="margin-top:8px">${rwOut(S,cur)}</div>
-    <div class="sub" style="margin:8px 0 0">추가 유입 현금에는 계약금처럼 앞으로 들어올 돈을 직접 넣습니다(예: 입금 확인된 금액). 입금 시점이 분기 공시에 나오기 전이면 비워 두세요. 최소 유지 현금은 이 밑으로 내려가기 전에 증자할 것으로 보는 선입니다. 소진 증가율은 투자 확대로 소진이 분기마다 늘어난다고 볼 때 넣습니다. 분기 재무제표 기준 현금에서 출발한 단순 추정이라, 마지막 분기 이후의 증자나 입금은 반영되지 않습니다.</div></div>`}
+    <div class="sub" style="margin:8px 0 0">추가 유입 현금에는 계약금처럼 앞으로 들어올 돈을 직접 넣습니다(예: 입금 확인된 금액). 입금 시점이 분기 공시에 나오기 전이면 비워 두세요. 최소 유지 현금은 이 밑으로 내려가기 전에 증자할 것으로 보는 선입니다. 소진 증가율은 투자 확대로 소진이 분기마다 늘어난다고 볼 때 넣습니다. 분기 재무제표 기준 현금에서 출발한 단순 추정이라, 마지막 분기 이후의 증자나 입금은 반영되지 않습니다.<br><b>증자 금액·발행가</b>는 "만약 이만큼 증자하면"을 보는 가정 칸입니다. 증자 금액은 계산 시작 현금에 더해져 런웨이가 얼마나 늘어나는지 보이고, 같은 금액을 발행가로 나눈 만큼 새 주식이 생겨 기존 주주 지분이 희석되는 비율도 계산합니다. 인수 수수료·워런트·전환사채·주식 보상은 반영하지 않았고, 희석률의 기준 주식 수는 최근 분기말 발행주식수입니다.</div></div>`}
 // 현금·희석 카드
 function shCmp(S){
   const rows=Object.keys(STK.stocks||{}).map(k=>{const s=STK.stocks[k],F=s&&s.fin;if(!F||F.sh_chg==null)return null;
