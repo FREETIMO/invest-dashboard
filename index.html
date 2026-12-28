@@ -2987,7 +2987,7 @@ function rvCk(R){const st=rvStale(),last=R.ck[0],ok=R.cd.ok;
    ${stBlk}<div style="margin-top:12px;font-size:13px;font-weight:700">점검 항목</div><div style="margin-top:2px">${list}</div><textarea class="rvt" style="margin-top:8px;min-height:60px" placeholder="이번 점검에서 느낀 점, 바꿀 것 (선택)" oninput="rvCkMemo(this.value)">${esc(R.cd.memo)}</textarea>
    <div style="margin-top:10px;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button type="button" class="bpb" onclick="rvCkDone()">이번 점검 완료로 기록</button><span class="sub" style="margin:0">확인 <b id="rv-cnt" style="color:var(--tx)">${ok.length} / ${RV_CK.length}</b>${RVC?` · <b style="color:var(--tx)">${esc(RVC)}</b>`:""}</span></div>${hist}</section>`}
 const RV_ACT={buy:["매수","#d9363e"],sell:["매도","#2f6fd1"],plan:["계획 변경","#8f6508"],wait:["관망","#7a8699"]},RV_CF={h:"확신 상",m:"확신 중",l:"확신 하"},RV_RDAYS=90,RV_ST={ok:["유지","#2f9e5b"],weak:["약화","#e08a2b"],broken:["깨짐","#d9363e"]};
-let RVE=null,RVR=null,RVF="",RVN=10,RVJM="",RVSM="",RVSE=null,RVSW=null;
+let RVE=null,RVR=null,RVF="",RVN=10,RVJM="",RVSM="",RVSE=null,RVSW=null,RVSF=false;
 const rvToday=()=>lkKst(Date.now()),rvAge=e=>lkDays(Date.parse(e.d+"T00:00:00+09:00")),rvId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,5),
   rvSpan=d=>{const n=lkDays(Date.parse(d+"T00:00:00+09:00"));return n===0?"오늘 시작":n>=60?Math.floor(n/30)+"개월":n+"일"};
 function rvSortJ(){rvAll().jl.sort((a,b)=>a.d<b.d?1:a.d>b.d?-1:(b.t||0)-(a.t||0))}
@@ -3031,10 +3031,11 @@ function rvJr(R,syms){
   const list=L.length?top.map(rvJRow).join("")+Object.keys(gm).sort().reverse().map(m=>`<details style="border-top:1px solid var(--bd);padding:8px 0"><summary style="cursor:pointer;font-size:13px">${m.replace("-",".")} · ${gm[m].length}건</summary>${gm[m].map(rvJRow).join("")}</details>`).join(""):(all.length?"":`<div class="sub" style="margin-top:12px;padding-top:10px;border-top:1px solid var(--bd)">아직 쓴 일지가 없습니다. 새로 사거나 팔거나 계획을 바꿀 때 한 줄 남겨 보세요.</div>`);
   return `<section class="card c12"><h2>② 매매일지</h2><p class="sub">새로 사거나 팔 때, 계획을 바꿀 때만 이유를 한 줄 남기는 곳입니다. 기다리는 동안은 일지 대신 위의 "진행 중인 입장"에 적습니다. 구간 매수·매도 카드의 체결은 종목·방향별로 한 달에 한 항목으로 묶여 자동으로 생기니, 이유만 적으면 됩니다. 쓴 지 3개월쯤 지나면 "그 판단이 맞았나"를 돌아보는 칸이 열립니다.</p>${form}${sum}<div style="margin-top:6px">${list}</div></section>`}
 /* ===== 진행 중인 입장 (기다리는 동안은 하루하루 쓰지 않고, 입장 하나로 둠) ===== */
+function rvSTog(){RVSF=!RVSF;RVSM="";renderReview()}
 function rvSd(f,v){rvAll().sd[f]=v;rvSv()}
 function rvSAdd(){const R=rvAll(),s=R.sd,title=(s.title||"").trim(),why=(s.why||"").trim();
   if(!title||!why){RVSM="이름과 이유를 모두 적어 주세요";renderReview();return}
-  R.sp.unshift({id:rvId(),t:Date.now(),d:s.d||rvToday(),sym:s.sym||"",title,why,end:null});R.sd={};RVSM="입장을 시작했습니다";rvSv();renderReview();try{evSoon()}catch(e){}}
+  R.sp.unshift({id:rvId(),t:Date.now(),d:s.d||rvToday(),sym:s.sym||"",title,why,end:null});R.sd={};RVSF=false;RVSM="입장을 시작했습니다";rvSv();renderReview();try{evSoon()}catch(e){}}
 function rvSFind(id){return rvAll().sp.find(e=>e.id===id)}
 function rvSEnd(id){RVSE=RVSE===id?null:id;renderReview()}
 function rvSEndSave(id){const e=rvSFind(id),t=document.getElementById("rv-se-"+id);if(!e||!t)return;e.end={d:rvToday(),txt:t.value.trim()};RVSE=null;rvSv();renderReview()}
@@ -3052,9 +3053,10 @@ function rvStRow(R,e){const LK='style="color:var(--ac)"',H=rvStHist(R,e.id),last
 function rvSt(R,syms){
   const s=R.sd,sel=(id,opts,v,ch)=>`<select class="gsel" id="${id}" onchange="${ch}">${opts.map(([k,t])=>`<option value="${esc(k)}"${k===v?" selected":""}>${esc(t)}</option>`).join("")}</select>`;
   const act=R.sp.filter(e=>!e.end),done=R.sp.filter(e=>e.end);
-  const form=`<details${act.length?"":" open"} style="margin-top:10px"><summary style="cursor:pointer;font-size:13.5px;font-weight:700">+ 새 입장 시작</summary><div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px"><input type="date" class="gsel" value="${esc(s.d||rvToday())}" onchange="rvSd('d',this.value)">${sel("rv-ss",[["","시장 전체·기타"]].concat(syms.map(k=>[k,k])),s.sym||"","rvSd('sym',this.value)")}<input type="text" class="gsel" style="flex:1 1 220px;border-radius:10px" placeholder="입장 이름 (예: SGOV로 대기)" value="${esc(s.title||"")}" oninput="rvSd('title',this.value)"></div>
+  const fb=`<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center"><input type="date" class="gsel" value="${esc(s.d||rvToday())}" onchange="rvSd('d',this.value)">${sel("rv-ss",[["","시장 전체·기타"]].concat(syms.map(k=>[k,k])),s.sym||"","rvSd('sym',this.value)")}<input type="text" class="gsel" style="flex:1 1 220px;border-radius:10px" placeholder="입장 이름 (예: SGOV로 대기)" value="${esc(s.title||"")}" oninput="rvSd('title',this.value)"></div>
    <textarea class="rvt" style="margin-top:8px" placeholder="왜 이 입장인가요? 어떤 가설인가요? 언제 바꾸나요?" oninput="rvSd('why',this.value)">${esc(s.why||"")}</textarea>
-   <div style="margin-top:8px;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button type="button" class="bpb" onclick="rvSAdd()">입장 시작</button>${RVSM?`<span class="sub" style="margin:0"><b style="color:var(--tx)">${esc(RVSM)}</b></span>`:""}</div></details>`;
+   <div style="margin-top:8px;display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button type="button" class="bpb" onclick="rvSAdd()">입장 시작</button><button type="button" class="bpb" onclick="rvSTog()">취소</button>${RVSM?`<span class="sub" style="margin:0"><b style="color:var(--tx)">${esc(RVSM)}</b></span>`:""}</div>`;
+  const form=RVSF?`<div id="rv-sf" style="margin-top:12px;border:1px solid var(--ac);border-radius:12px;padding:12px 14px">${fb}</div>`:`<div style="margin-top:10px;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button type="button" class="bpb" onclick="rvSTog()">+ 새 입장 시작</button>${RVSM&&RVSM.startsWith("입장을 시작")?`<span class="sub" style="margin:0"><b style="color:var(--tx)">${esc(RVSM)}</b></span>`:""}</div>`;
   const list=act.length?`<div class="rvg">${act.map(e=>rvStRow(R,e)).join("")}</div>`:`<div class="sub" style="margin-top:12px">진행 중인 입장이 없습니다. "SGOV로 대기", "FLY 장기 보유"처럼 한동안 유지할 판단을 하나 적어 보세요.</div>`;
   const dn=done.length?`<details style="border-top:1px solid var(--bd);padding:8px 0"><summary style="cursor:pointer;font-size:13px">끝난 입장 ${done.length}개</summary><div class="rvg">${done.map(e=>rvStRow(R,e)).join("")}</div></details>`:"";
   return `<section class="card c12"><h2>① 진행 중인 입장</h2><p class="sub">오래 유지할 판단을 하나로 적어 둡니다. 기다리는 1년 동안 매일 쓰지 않고, 한 달에 한 번 정기 점검에서 "가설이 유지·약화·깨짐" 중 하나만 고르면 됩니다. 입장을 끝낼 때 결과를 적으면 복기가 됩니다.</p>${form}<div>${list}</div>${dn}</section>`}
