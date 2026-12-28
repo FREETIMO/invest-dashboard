@@ -398,36 +398,50 @@ def idx_ath(warn):
 
 BRD_SECTORS = [("기술", "XLK"), ("금융", "XLF"), ("헬스케어", "XLV"), ("경기소비재", "XLY"), ("필수소비재", "XLP"), ("에너지", "XLE"),
                ("산업재", "XLI"), ("유틸리티", "XLU"), ("소재", "XLB"), ("부동산", "XLRE"), ("커뮤니케이션", "XLC")]
+# 내 관심 테마 ETF: 여기만 고치면 카드의 "내 관심 테마" 목록이 바뀝니다 (이름, 티커)
+BRD_THEMES = [("우주", "UFO"), ("우주탐사(ARK)", "ARKX"), ("항공우주·방산", "ITA"), ("반도체", "SMH")]
 # (이름, 분자 ETF, 분모 ETF): 비율이 오르면 분자가 상대적으로 강한 것
 BRD_PAIRS = [("시장 폭 · 동일가중 ÷ 시가총액가중", "RSP", "SPY"), ("소형주 ÷ 대형주", "IWM", "SPY"),
-             ("성장주 ÷ 가치주", "IWF", "IWD"), ("경기소비재 ÷ 필수소비재", "XLY", "XLP")]
+             ("성장주 ÷ 가치주", "IWF", "IWD"), ("경기소비재 ÷ 필수소비재", "XLY", "XLP"),
+             ("신용 위험선호 · 하이일드 ÷ 국채", "HYG", "IEF"), ("고변동 ÷ 저변동", "SPHB", "SPLV")]
 BRD_WIN = {"1w": 5, "1m": 21, "3m": 63, "6m": 126, "1y": 252}
+BRD_SHIFT = 21   # "한 달 전 순위"를 만들 때 뒤로 미루는 거래일 수
 
 
-def _brd_returns(dates, vals):
-    """(날짜 리스트, 값 리스트) -> 기간별 수익률(%)."""
+def _brd_returns(dates, vals, ytd=True, shift=0):
+    """(날짜 리스트, 값 리스트) -> 기간별 수익률(%). shift>0이면 그만큼 거래일 전에 끝나는 구간의 수익률."""
     out = {}
+    if shift:
+        dates, vals = dates[:-shift], vals[:-shift]
     n = len(vals)
+    if n < 2: return out
     last = vals[-1]
     for k, w in BRD_WIN.items():
         if n > w: out[k] = round((last / vals[n - 1 - w] - 1) * 100, 2)
-    y = dates[-1][:4]
-    prev = [v for d, v in zip(dates, vals) if d[:4] < y]
-    if prev: out["ytd"] = round((last / prev[-1] - 1) * 100, 2)
+    if ytd and not shift:
+        y = dates[-1][:4]
+        prev = [v for d, v in zip(dates, vals) if d[:4] < y]
+        if prev: out["ytd"] = round((last / prev[-1] - 1) * 100, 2)
     return out
 
 
+def _pct_rank(vals, n):
+    """현재 값(vals[-1])이 최근 n개 값 중 몇 % 위치인지(0~100)."""
+    w = vals[-n:]
+    return round(sum(1 for x in w if x <= vals[-1]) / len(w) * 100)
+
+
 def breadth(warn):
-    """시장 내부: 섹터 ETF 수익률과 대형/소형·성장/가치·시장 폭 비율(야후 ETF 총수익 기준, 약 2년 일봉)."""
+    """시장 내부: 섹터·테마 ETF 수익률, 이동평균 위치, 대형/소형·성장/가치·시장 폭·위험선호 비율(야후 ETF 총수익 기준, 약 5년 일봉)."""
     import time
     import yfinance as yf
-    syms = sorted({s for _, s in BRD_SECTORS} | {x for _, a, b in BRD_PAIRS for x in (a, b)})
+    syms = sorted({s for _, s in BRD_SECTORS} | {s for _, s in BRD_THEMES} | {x for _, a, b in BRD_PAIRS for x in (a, b)})
     px = {}
     for sym in syms:
         for attempt in range(3):
             try:
-                h = yf.Ticker(sym).history(period="2y", auto_adjust=True)["Close"].dropna()
-                if len(h) < 130: raise ValueError(f"데이터 부족({len(h)})")
+                h = yf.Ticker(sym).history(period="5y", auto_adjust=True)["Close"].dropna()
+                if len(h) < 70: raise ValueError(f"데이터 부족({len(h)})")
                 px[sym] = {d.strftime("%Y-%m-%d"): float(v) for d, v in h.items()}
                 break
             except Exception as e:
@@ -435,19 +449,33 @@ def breadth(warn):
                 else: time.sleep(5 * (attempt + 1))
         time.sleep(1)
     if "SPY" not in px: return None
-    def ret(sym):
-        d = sorted(px[sym]); return _brd_returns(d, [px[sym][k] for k in d])
-    out = {"asof": max(px["SPY"]), "bm": {"sym": "SPY", "r": ret("SPY")}, "sec": [], "pairs": []}
+    def series(sym):
+        d = sorted(px[sym]); return d, [px[sym][k] for k in d]
+    def item(name, sym, ma=False):
+        d, v = series(sym)
+        o = {"n": name, "sym": sym, "r": _brd_returns(d, v)}
+        rp = _brd_returns(d, v, ytd=False, shift=BRD_SHIFT)
+        if rp: o["rp"] = rp
+        if ma and len(v) >= 200:
+            last = v[-1]
+            o["m50"] = last > sum(v[-50:]) / 50
+            o["m200"] = last > sum(v[-200:]) / 200
+            o["dd"] = round((last / max(v[-252:]) - 1) * 100, 2)
+        return o
+    out = {"asof": max(px["SPY"]), "bm": {"sym": "SPY", "r": _brd_returns(*series("SPY"))}, "sec": [], "thm": [], "pairs": []}
     for name, sym in BRD_SECTORS:
-        if sym in px: out["sec"].append({"n": name, "sym": sym, "r": ret(sym)})
+        if sym in px and len(px[sym]) >= 130: out["sec"].append(item(name, sym, True))
+    for name, sym in BRD_THEMES:
+        if sym in px: out["thm"].append(item(name, sym))
     for name, a, b in BRD_PAIRS:
         if a not in px or b not in px: continue
         ds = sorted(set(px[a]) & set(px[b]))
         if len(ds) < 130: continue
         v = [px[a][k] / px[b][k] for k in ds]
-        r = _brd_returns(ds, v)
-        keep = ds[-260:]; kv = v[-260:]
-        out["pairs"].append({"n": name, "a": a, "b": b, "r": r, "d": keep, "v": [round(x, 5) for x in kv]})
+        o = {"n": name, "a": a, "b": b, "r": _brd_returns(ds, v), "d": ds[-260:], "v": [round(x, 5) for x in v[-260:]]}
+        o["p2"] = _pct_rank(v, 504)
+        if len(v) >= 900: o["p5"] = _pct_rank(v, 1260)
+        out["pairs"].append(o)
     return out
 
 
