@@ -3061,6 +3061,13 @@ function rvJFill(id){const e=rvJFind(id),t=document.getElementById("rv-r-"+id);i
   const cur=t.value,m=/^결과:[^\n]*/.exec(cur);t.value=m?L+cur.slice(m[0].length):(cur?L+"\n"+cur:L+"\n이유가 맞았나: \n다음에 바꿀 것: ");t.focus()}
 function rvJRv(id){const e=rvJFind(id),t=document.getElementById("rv-r-"+id);if(!e||!t)return;const v=t.value.trim();if(v)e.rv={t:Date.now(),txt:v};else delete e.rv;RVR=null;rvSv();renderReview();try{evSoon()}catch(x){}}
 function rvJDel(id){if(!confirm("이 일지 항목을 지울까요?"))return;const R=rvAll();R.jl=R.jl.filter(e=>e.id!==id);rvSv();renderReview();try{evSoon()}catch(x){}}
+const RV_RL=[["결과","#2f6fd1"],["이유가 맞았나","#e08a2b"],["다음에 바꿀 것","#2f9e5b"]];
+function rvRvHtml(txt){const B=[];let c=null;
+  String(txt||"").split("\n").forEach(l=>{const m=/^\s*(결과|이유가 맞았나|다음에 바꿀 것)\s*[:：]\s*(.*)$/.exec(l);
+    if(m){c={k:m[1],t:[m[2]]};B.push(c)}else if(c)c.t.push(l);else{c={k:"",t:[l]};B.push(c)}});
+  return B.map(b=>{const col=(RV_RL.find(x=>x[0]===b.k)||[0,"var(--bd)"])[1],body=esc(b.t.join("\n").replace(/\s+$/,"")).replace(/\[(사이트 데이터[^\]]*)\]/g,'<span class="sub" style="margin:0;font-size:11.5px">[$1]</span>');
+    if(!b.k&&!body.trim())return"";
+    return `<div style="margin-top:6px;padding:4px 0 4px 10px;border-left:3px solid ${col}">${b.k?`<div style="font-size:11.5px;font-weight:700;color:${col}">${b.k}</div>`:""}<div style="white-space:pre-wrap;font-size:13.5px;line-height:1.6">${body||'<span class="sub" style="margin:0">(비어 있음)</span>'}</div></div>`}).join("")}
 function rvJRow(e){const A=RV_ACT[e.act]||RV_ACT.wait,n=rvAge(e),LK='style="color:var(--ac)"',ph="";
   const span=e.gk&&e.d0&&e.d0!==e.d,live=e.gk&&rvDd(e.d,rvToday())<=RV_GAP&&span;
   const auto=e.gk?`<div class="sub" style="margin:3px 0 0">${span?"분할 "+(e.act==="sell"?"매도":"매수")+" ":""}체결 ${e.n}건 · 평균 ${rvP(e.ps/e.sq)}${live?` · <b style="color:#2f9e5b">진행 중</b>`:""}<br>(체결 기록에서 자동 집계)</div>`:e.p?`<div class="sub" style="margin:3px 0 0">체결가 ${rvP(e.p)}<br>(체결 기록에서 자동 생성)</div>`:"";
@@ -3072,11 +3079,11 @@ function rvJRow(e){const A=RV_ACT[e.act]||RV_ACT.wait,n=rvAge(e),LK='style="colo
   const tools=`<div class="sub" style="margin:8px 0 0">${e.why&&RVE!==e.id?`<a href="javascript:void 0" onclick="rvJEd('${e.id}')" ${LK}>이유 수정</a> · `:""}<a href="javascript:void 0" onclick="rvJDel('${e.id}')" ${LK}>삭제</a></div>`;
   let back="";
   if(!e.why)back=`<div class="sub" style="margin:0">이유를 먼저 적어 주세요</div>`;
-  else if(e.rv&&RVR!==e.id)back=`<div style="white-space:pre-wrap;font-size:13.5px;line-height:1.6">${esc(e.rv.txt)}</div><div class="sub" style="margin:8px 0 0">${rvD(e.rv.t)} 작성 · <a href="javascript:void 0" onclick="rvJRo('${e.id}')" ${LK}>수정</a></div>`;
-  else if(RVR===e.id||n>=RV_RDAYS)back=`<div class="sub" style="margin:0 0 4px">${n>=RV_RDAYS?`<b style="color:#e08a2b">돌아볼 때가 됐어요</b> · `:""}결과가 어땠나요? 그때 이유가 맞았나요? 다음에 바꿀 건?</div><textarea class="rvt" style="min-height:60px" id="rv-r-${e.id}">${esc(e.rv?e.rv.txt:"")}</textarea><div style="margin-top:6px;display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="bpb" onclick="rvJRv('${e.id}')">돌아보기 저장</button>${e.sym&&rvPx(e.sym)?`<button type="button" class="bpb" onclick="rvJFill('${e.id}')" title="매수가·현재가·이후 최저/최고를 첫 줄에 채웁니다">결과 숫자 넣기</button>`:""}</div>`;
+  else if(e.rv&&RVR!==e.id)back=`${rvRvHtml(e.rv.txt)}<div class="sub" style="margin:8px 0 0">${rvD(e.rv.t)} 작성 · <a href="javascript:void 0" onclick="rvJRo('${e.id}')" ${LK}>수정</a></div>`;
+  else if(RVR===e.id||n>=RV_RDAYS)back=`<div class="sub" style="margin:0 0 4px">${n>=RV_RDAYS?`<b style="color:#e08a2b">돌아볼 때가 됐어요</b> · `:""}"결과: / 이유가 맞았나: / 다음에 바꿀 것:" 세 줄로 쓰면 색으로 나뉘어 보입니다</div><textarea class="rvt" style="min-height:96px" id="rv-r-${e.id}" placeholder="결과: &#10;이유가 맞았나: &#10;다음에 바꿀 것: ">${esc(e.rv?e.rv.txt:"")}</textarea><div style="margin-top:6px;display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="bpb" onclick="rvJRv('${e.id}')">돌아보기 저장</button>${e.sym&&rvPx(e.sym)?`<button type="button" class="bpb" onclick="rvJFill('${e.id}')" title="매수가·현재가·이후 최저/최고를 첫 줄에 채웁니다">결과 숫자 넣기</button>`:""}</div>`;
   else back=`<div class="sub" style="margin:0">${Math.max(1,Math.round((RV_RDAYS-n)/30))}개월쯤 뒤 돌아보기 · <a href="javascript:void 0" onclick="rvJRo('${e.id}')" ${LK}>지금 적기</a></div>`;
   const lb=(t,c)=>`<div style="font-size:11.5px;font-weight:700;color:${c};margin-bottom:3px">${t}</div>`;
-  return `<div class="rvj"><div>${meta}</div><div>${lb("그때의 이유","#2f9e5b")}${why}${tools}</div><div style="${e.rv&&RVR!==e.id?"border-left:3px solid var(--ac);padding-left:10px;background:rgba(184,134,11,.06);border-radius:0 8px 8px 0;":""}">${lb("돌아본 기록","#8f6508")}${back}</div></div>`}
+  return `<div class="rvj"><div>${meta}</div><div>${lb("그때의 이유","#2f9e5b")}${why}${tools}</div><div style="${e.rv&&RVR!==e.id?"padding:6px 10px 8px;background:rgba(184,134,11,.06);border-radius:10px;":""}">${lb("돌아본 기록","#8f6508")}${back}</div></div>`}
 function rvJr(R,syms){
   const j=R.jd,sel=(id,opts,v,ch)=>`<select class="gsel" id="${id}" onchange="${ch}">${opts.map(([k,t])=>`<option value="${esc(k)}"${k===v?" selected":""}>${esc(t)}</option>`).join("")}</select>`;
   const form=`<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px"><input type="date" class="gsel" value="${esc(j.d||rvToday())}" onchange="rvJd('d',this.value)">${sel("rv-js",[["","시장 전체·기타"]].concat(syms.map(k=>[k,k])),j.sym||"","rvJd('sym',this.value)")}${sel("rv-ja",["buy","sell","plan"].map(k=>[k,RV_ACT[k][0]]),j.act&&j.act!=="wait"?j.act:"buy","rvJd('act',this.value)")}${sel("rv-jc",[["h","확신 상"],["m","확신 중"],["l","확신 하"]],j.conf||"m","rvJd('conf',this.value)")}</div>
