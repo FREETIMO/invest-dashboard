@@ -160,7 +160,7 @@ main#v-stock{align-items:start}
 .chgwrap{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.chggrp{display:flex;flex-wrap:wrap;align-items:center;gap:2px;padding:4px 8px 4px 10px;border:1px solid var(--bd);border-radius:12px}.chggrp .chip{margin:2px 2px}
 .stknav{position:sticky;top:var(--navh,66px);z-index:6;display:flex;gap:2px;overflow-x:auto;white-space:nowrap;padding:6px 10px!important;scrollbar-width:thin}
 .stknav .chip{margin:0 2px;border-color:transparent}.stknav .chip:hover{border-color:var(--ac)}.stknav .chip.cur{background:var(--ac);color:#fff;border-color:var(--ac);font-weight:700}
-[id^="a-"],#dca-box,#bp-box,#sl-box{scroll-margin-top:calc(var(--navh,66px) + 58px)}
+[id^="a-"],#dca-box,#bp-box,#sl-box,#fl-box{scroll-margin-top:calc(var(--navh,66px) + 58px)}
 @keyframes flashk{0%{box-shadow:0 0 0 3px var(--ac)}100%{box-shadow:0 0 0 0 transparent}}
 .flash{animation:flashk 1.6s ease-out}
 .ntnow{margin:8px 0 10px;padding:9px 12px;border:1px solid rgba(217,154,0,.55);background:rgba(217,154,0,.08);border-radius:8px;font-size:13.5px;line-height:1.6}.ntnow{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center}.ntnow>b{flex:0 0 100%}.ntnr{padding:2px 0}.ntnr.c{padding:2px 10px 2px 4px;border:1px solid rgba(46,158,107,.5);border-radius:99px;background:rgba(46,158,107,.08);font-size:13px}.ntnr.w{flex:0 0 100%}
@@ -1283,7 +1283,7 @@ function chgItems(order){
 }
 (function(){const f=()=>{const n=document.querySelector("nav");document.documentElement.style.setProperty("--navh",(n?n.offsetHeight:66)+"px")},init=()=>{f();addEventListener("resize",f);try{const n=document.querySelector("nav");if(n&&window.ResizeObserver)new ResizeObserver(f).observe(n)}catch(e){}};
   if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init);else init()})();
-const STK_NAV=[["오늘","a-today"],["포트폴리오","a-pf"],["종목","a-head"],["차트","a-chart"],["메모","a-notes"],["신호이력","a-sig"],["지표","a-tech"],["변동성","a-vol"],["추세","a-trend"],["매크로","a-macro"],["이벤트","a-event"],["적립식","dca-box"],["구간매수","bp-box"],["구간매도","sl-box"],["시나리오","a-scn"],["비교","a-cmp"],["수주잔고","a-bl"],["재무","a-fin"],["내부자","a-ins"],["기관","a-inst"],["수익","a-earn"],["목표주가","a-analyst"],["리스크","a-risk"],["뉴스","a-news"],["공시","a-sec"],["계약","a-con"]];
+const STK_NAV=[["오늘","a-today"],["포트폴리오","a-pf"],["종목","a-head"],["차트","a-chart"],["메모","a-notes"],["신호이력","a-sig"],["지표","a-tech"],["변동성","a-vol"],["추세","a-trend"],["매크로","a-macro"],["이벤트","a-event"],["적립식","dca-box"],["구간매수","bp-box"],["구간매도","sl-box"],["체결기록","fl-box"],["시나리오","a-scn"],["비교","a-cmp"],["수주잔고","a-bl"],["재무","a-fin"],["내부자","a-ins"],["기관","a-inst"],["수익","a-earn"],["목표주가","a-analyst"],["리스크","a-risk"],["뉴스","a-news"],["공시","a-sec"],["계약","a-con"]];
 const STK_H2=[["오늘 바뀐 것","a-today"],["내 포트폴리오","a-pf"],["가격 차트","a-chart"],["내 메모","a-notes"],["신호판 이력","a-sig"],["기술·상대","a-tech"],["변동성·낙폭","a-vol"],["추세","a-trend"],["매크로 민감도","a-macro"],["이벤트 스터디","a-event"],["시나리오 계산기","a-scn"],["종목 비교","a-cmp"],["수주잔고 추이","a-bl"],["현금·희석","a-fin"],["내부자 거래","a-ins"],["주요 기관 보유자","a-inst"],["수익","a-earn"],["애널리스트 목표주가","a-analyst"],["리스크","a-risk"],["뉴스","a-news"],["SEC 공시","a-sec"],["계약","a-con"]];
 function stkAnchors(el){
   el.querySelectorAll("section.card").forEach(sec=>{if(sec.id)return;const h=sec.querySelector("h2,summary");if(!h)return;
@@ -1974,8 +1974,10 @@ const bpToday=()=>new Date(Date.now()+9*3600e3).toISOString().slice(0,10);
 function bpWeek0(ds){const d=new Date(ds+"T00:00:00Z");d.setUTCDate(d.getUTCDate()-((d.getUTCDay()+6)%7));return d.toISOString().slice(0,10)}
 function bpSort(B){B.b.sort((a,b)=>bpHi(b)-bpHi(a)||bpLo(b)-bpLo(a))}
 function bpSym(){return curSym}
-function bpDraw(){const b=$("bp-box"),S=STK&&STK.stocks&&STK.stocks[curSym];if(b&&S&&S.px)b.innerHTML=bpSafe(S,(S.info||{}).cur);if(typeof slDraw==="function")slDraw()}
-function bpSafe(S,cur){try{return bpHtml(S,cur)}catch(e){return `<h2 style="margin:0">구간 매수 규칙</h2><div class="sub">표시 중 오류가 났습니다: ${esc(e.message)}</div>`}}
+let FLHTML="";
+function flDraw(){const f=$("fl-box");if(f)f.innerHTML=FLHTML}
+function bpDraw(){const b=$("bp-box"),S=STK&&STK.stocks&&STK.stocks[curSym];if(b&&S&&S.px){FLHTML="";b.innerHTML=bpSafe(S,(S.info||{}).cur);flDraw()}if(typeof slDraw==="function")slDraw()}
+function bpSafe(S,cur){FLHTML="";try{return bpHtml(S,cur)}catch(e){return `<h2 style="margin:0">구간 매수 규칙</h2><div class="sub">표시 중 오류가 났습니다: ${esc(e.message)}</div>`}}
 function bpBand(i,f,v){
   const B=bpGet(bpSym()),x=B.b[i];if(!x)return;const n=bpN(v);
   if(n===undefined){bpDraw();return}
@@ -2022,7 +2024,7 @@ function bpQuick(){
   if(!x)return;const today=bpToday(),done=B.f.filter(f=>f.d===today).reduce((a,f)=>a+f.p*f.s,0),sh=Math.floor(Math.max(0,bpDaily(B,x)-done)/P);
   if(sh<1){BPMSG="오늘 남은 주문이 1주 미만입니다";bpDraw();return}
   const nf={d:today,p:Math.round(P*100)/100,s:sh};B.f.push(nf);try{rvAuto(sym,nf)}catch(e){}B.f.sort((a,b)=>a.d<b.d?1:a.d>b.d?-1:0);
-  BPMSG=`기록했습니다: ${sh}주 @ ${P.toFixed(2)} (${S.asof||""} 기준 가격). 실제 체결가·수량이 다르면 아래 목록에서 바로 고치세요.`;bpSaveAll();bpAfterFills();
+  BPMSG=`기록했습니다: ${sh}주 @ ${P.toFixed(2)} (${S.asof||""} 기준 가격). 실제 체결가·수량이 다르면 아래 체결 기록 카드에서 바로 고치세요.`;bpSaveAll();bpAfterFills();
 }
 function bpFillsFor(sym){   // 가격 차트용: 보유 수량의 평균 단가(이동평균법). 보유가 없으면 선을 그리지 않음
   const B=bpAll()[sym];if(!B||!Array.isArray(B.f))return null;const pos=bpPos(B.f);
@@ -2164,13 +2166,13 @@ function bpHtml(S,cur){
   const sel=(i,t)=>`<select onchange="bpFillEdit(${i},'t',this.value)" style="padding:4px 6px;border:1px solid var(--bd);border-radius:8px;background:transparent;color:${t==="s"?dn:up};font:inherit;font-size:13px"><option value="b" ${t!=="s"?"selected":""}>매수</option><option value="s" ${t==="s"?"selected":""}>매도</option></select>`;
   const fr=B.f.slice(0,30).map((f,i)=>`<tr><td style="text-align:left"><input type="date" value="${esc(f.d)}" ${IN(128).replace("text-align:right","text-align:left")} onchange="bpFillEdit(${i},'d',this.value)"></td><td>${sel(i,f.t)}</td><td><input type="number" min="0" step="any" ${IN(84)} value="${f.p}" onchange="bpFillEdit(${i},'p',this.value)"></td><td><input type="number" min="0" step="any" ${IN(84)} value="${f.s}" onchange="bpFillEdit(${i},'s',this.value)"></td><td>${M(f.p*f.s)}</td><td><button class="bpx" title="삭제" onclick="bpFillDel(${i})">✕</button></td></tr>`).join("");
   const pl=qty?(P/avg-1)*100:0;
-  const fills=`<h3 style="margin:16px 0 6px;font-size:14px">체결 기록 <span class="sub" style="margin:0">(직접 입력 · 이 브라우저에만 저장)</span></h3>
+  const fills=`<div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap"><h2 style="margin:0">체결 기록 <span class="sub" style="margin:0">${esc(sym)} · 매수·매도 모두 · 직접 입력 · 이 브라우저에만 저장</span></h2></div><div style="height:10px"></div>
     <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><input id="bp-fd" type="date" value="${today}" ${IN(132).replace("text-align:right","text-align:left")}><select id="bp-ft" style="padding:4px 6px;border:1px solid var(--bd);border-radius:8px;background:transparent;color:var(--tx);font:inherit;font-size:13px"><option value="b">매수</option><option value="s">매도</option></select>
     <label class="sub" style="margin:0">체결가 ${sy}<input id="bp-fp" type="number" min="0" step="any" ${IN(80)}></label>
     <label class="sub" style="margin:0">수량 <input id="bp-fs" type="number" min="0" step="any" ${IN(80)}></label><button class="bpb" onclick="bpFillAdd()">기록 추가</button></div>
     ${pos.buy>0?`<div class="sub" style="margin:8px 0 0">${qty>0?`보유 <b style="color:var(--tx)">${Q(qty)}주</b> · 평균 단가 <b style="color:var(--tx)">${Pf(avg)}</b> · 현재가 대비 <b style="color:${pl>=0?up:dn}">${sg(pl)}</b> (평가 ${M(qty*P)}) · `:"보유 수량 없음 · "}누적 매수 <b style="color:var(--tx)">${M(spent)}</b>${pos.sell?` · 누적 매도 <b style="color:var(--tx)">${M(pos.sell)}</b> · 실현 손익 <b style="color:${pos.real>=0?up:dn}">${pos.real>=0?"+":"-"}${M(Math.abs(pos.real))}</b>`:""}${pos.over?` <span style="color:${OR}">⚠ 보유 수량보다 많은 매도 ${Q(pos.over)}주는 계산에서 제외했습니다</span>`:""}</div>`:""}
-    ${bar}
-    ${fr?`<div style="overflow-x:auto;margin-top:6px"><table class="bpt"><thead><tr><th style="text-align:left">날짜</th><th>구분</th><th>체결가</th><th>수량</th><th>금액</th><th></th></tr></thead><tbody>${fr}</tbody></table></div>${B.f.length>30?`<div class="sub" style="margin:4px 0 0">최근 30건만 표시(전체 ${B.f.length}건은 저장되어 있음)</div>`:""}`:""}`;
+    ${fr?`<div style="overflow-x:auto;margin-top:6px"><table class="bpt"><thead><tr><th style="text-align:left">날짜</th><th>구분</th><th>체결가</th><th>수량</th><th>금액</th><th></th></tr></thead><tbody>${fr}</tbody></table></div>${B.f.length>30?`<div class="sub" style="margin:4px 0 0">최근 30건만 표시(전체 ${B.f.length}건은 저장되어 있음)</div>`:""}`:`<div class="sub" style="margin-top:8px">아직 기록한 체결이 없습니다. 위에서 날짜·체결가·수량을 넣고 "기록 추가"를 누르세요.</div>`}`;
+  FLHTML=fills;
 
   /* 6) 가정 가격별 예산 소진 계산 (가격은 사용자가 직접 정함) */
   const rem0=bud?Math.max(0,bud-spent):0;
@@ -2186,9 +2188,9 @@ function bpHtml(S,cur){
     <div class="sub" style="margin:0 0 6px">"주가가 이 가격에 머문다면" 남은 예산 ${bud?M(rem0)+"을":"을"} 하루 금액으로 다 쓰는 데 얼마나 걸리고, 평균 단가와 손익이 어떻게 되는지 계산합니다.</div>
     <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><label class="sub" style="margin:0">가정 가격 ${sy}<input id="bp-sp" type="number" min="0" step="any" ${IN(84)}></label><button class="bpb" onclick="bpSpAdd()">추가</button></div>
     ${spRows?`<div style="overflow-x:auto;margin-top:6px"><table class="bpt"><thead><tr><th>가정 가격</th><th>적용 구간</th><th>하루 매수</th><th>소진까지</th><th>소진 예정일</th><th>추가 수량</th><th>최종 수량</th><th>평균 단가</th><th>그 가격 손익</th><th></th></tr></thead><tbody>${spRows}</tbody></table></div>
-    <div class="sub" style="margin:6px 0 0">그 가격이 계속된다고 가정한 대략적인 계산입니다(주말만 제외, 휴장일 미반영). 최종 수량·평균 단가에는 위 체결 기록이 포함됩니다.</div>`:""}`;
+    <div class="sub" style="margin:6px 0 0">그 가격이 계속된다고 가정한 대략적인 계산입니다(주말만 제외, 휴장일 미반영). 최종 수량·평균 단가에는 체결 기록 카드의 내용이 포함됩니다.</div>`:""}`;
   return `<div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap"><h2 style="margin:0">구간 매수 규칙 <span class="sub" style="margin:0">${esc(sym)} · 현재가가 속한 구간에 따라 하루 매수액이 정해집니다</span></h2></div>
-    <div style="margin-top:10px">${order}</div>${map}<div style="margin-top:14px">${edit}</div>${scen}${sim}${fills}`;
+    <div style="margin-top:10px">${order}</div>${map}<div style="margin-top:14px">${edit}</div>${scen}${sim}${bar}`;
 }
 
 /* ===== 구간 매도 규칙 (체결 기록 f에서 t==="s"가 매도, 나머지는 매수 · 이 브라우저에만 저장) ===== */
@@ -2239,7 +2241,7 @@ function slQuick(){
   const today=bpToday(),done=B.f.filter(f=>f.t==="s"&&f.d===today).reduce((a,f)=>a+f.p*f.s,0),sh=Math.min(Math.floor(Math.max(0,bpDaily(B,x)-done)/P),pos.qty);
   if(!(sh>0)){SLMSG="오늘 남은 매도가 1주 미만이거나 보유 수량이 없습니다";slDraw();return}
   const nf={d:today,p:Math.round(P*100)/100,s:sh,t:"s"};B.f.push(nf);try{rvAuto(sym,nf)}catch(e){}B.f.sort((a,b)=>a.d<b.d?1:a.d>b.d?-1:0);
-  SLMSG=`기록했습니다: ${sh}주 매도 @ ${P.toFixed(2)} (${S.asof||""} 기준 가격). 실제 체결과 다르면 위 매수 카드의 체결 기록에서 고치세요.`;bpSaveAll();bpAfterFills();
+  SLMSG=`기록했습니다: ${sh}주 매도 @ ${P.toFixed(2)} (${S.asof||""} 기준 가격). 실제 체결과 다르면 아래 체결 기록 카드에서 고치세요.`;bpSaveAll();bpAfterFills();
 }
 function slHtml(S,cur){
   const sym=S.sym,B=bpGet(sym),V=S.px.v,P=V[V.length-1],sy=(!cur||cur==="USD")?"$":cur+" ",L=B.sb;
@@ -2256,7 +2258,7 @@ function slHtml(S,cur){
   /* 1) 오늘의 매도 주문표 */
   let order;
   if(!L.length)order=`<div class="sub" style="margin:0">아직 규칙이 없습니다. 아래 <b>구간 추가</b>로 가격 구간과 주간 매도 금액을 입력하세요.</div>${hold}`;
-  else if(qty<=0)order=`<div style="font-size:18px;font-weight:700">보유 수량이 없어 매도할 수 없음</div><div class="sub" style="margin:4px 0 0">위 매수 카드의 체결 기록에 매수 내역이 들어가면 보유 수량이 계산됩니다.</div>`;
+  else if(qty<=0)order=`<div style="font-size:18px;font-weight:700">보유 수량이 없어 매도할 수 없음</div><div class="sub" style="margin:4px 0 0">아래 체결 기록 카드에 매수 내역이 들어가면 보유 수량이 계산됩니다.</div>`;
   else if(ab){
     const dly=bpDaily(B,ab),rem=Math.max(0,dly-sToday),shDay=Math.min(Math.floor(dly/P),qty),shRem=Math.min(Math.floor(rem/P),qty),near=[];
     if(ab.h!=null)near.push(`다음(더 비싼) 구간 ${Pf(ab.h)}까지 <b>${sg(pc(ab.h,P))}</b>`);
@@ -2459,7 +2461,7 @@ function renderStock0(){
   const w=(STK.meta&&STK.meta.warnings||[]).filter(x=>String(x).startsWith(curSym+":")||String(x).startsWith(curSym+" "));
   const techCard=techRel(S,tile,up,dn,ac,mut),msC=msCard(S,order,up,dn,ac,mut),cmpCard=compCard(order),finC=finCard(S,tile,cur),evC=evCard(S),scC=scCard(S),hiC=hiCard(S,cur,up,dn,ac,mut),volC=volCard(S,tile,up,dn,ac,mut),blC=blCard(S,up,dn,ac,mut);
   let top="";try{top=chgCard(order)+pfCard(order)}catch(e){top=""}
-  el.innerHTML=stkNav(curSym)+top+`<div id="tgt-box" style="display:contents">${tgtHtml(S)}</div>`+tabs+head+dilBanner(S)+chart+ntCard(curSym,S)+(()=>{try{return sigCard(curSym,S)}catch(e){return""}})()+techCard+volC+hiC+msC+evC+`<section class="card c12" id="dca-box">${dcaHtml(S,cur)}</section><section class="card c12" id="bp-box">${bpSafe(S,cur)}</section><section class="card c12" id="sl-box">${slSafe(S,cur)}</section>`+scC+cmpCard+blC+finC+insCard+instCard
+  el.innerHTML=stkNav(curSym)+top+`<div id="tgt-box" style="display:contents">${tgtHtml(S)}</div>`+tabs+head+dilBanner(S)+chart+ntCard(curSym,S)+(()=>{try{return sigCard(curSym,S)}catch(e){return""}})()+techCard+volC+hiC+msC+evC+`<section class="card c12" id="dca-box">${dcaHtml(S,cur)}</section><section class="card c12" id="bp-box">${bpSafe(S,cur)}</section><section class="card c12" id="sl-box">${slSafe(S,cur)}</section><section class="card c12" id="fl-box">${FLHTML}</section>`+scC+cmpCard+blC+finC+insCard+instCard
     +`<section class="card c6"><h2>수익</h2><p class="sub">분기 매출·순이익·EPS</p>${earn}</section>`
     +`<div class="c6" style="display:flex;flex-direction:column;gap:14px;min-width:0"><section class="card"><h2>애널리스트 목표주가</h2><p class="sub">월가 평균 목표가와 현재가 비교</p>${an}</section>${riskCard}</div>`
     +newsCard+secCard+conCard
