@@ -712,6 +712,7 @@ const BRD_TXT={"RSP":["동일가중이 더 많이 올랐습니다: 상승이 여
   "XLY":["경기소비재가 더 강합니다: 소비·경기 낙관 쪽입니다","필수소비재가 더 강합니다: 방어적인 쪽입니다"],
   "HYG":["하이일드 채권이 국채보다 더 올랐습니다: 신용 위험을 감수하는 분위기입니다","국채가 하이일드보다 더 올랐습니다: 신용 위험을 피하는 분위기입니다"],
   "SPHB":["고변동 종목이 더 강합니다: 위험을 더 감수하는 분위기입니다","저변동 종목이 더 강합니다: 방어적인 분위기입니다"]};
+let BRD_CUR=[];
 function brdSet(k){BRP=k;try{brdDraw()}catch(e){}}
 function brdDraw(){const e=$("brd");if(e)e.innerHTML=brdHtml(C("--up"),C("--dn"),C("--ac"),C("--mut"))}
 /* 색(#hex 또는 rgb())에 투명도를 입힘 */
@@ -745,22 +746,30 @@ function brdHtml(up,dn,ac,mut){const B=DATA&&DATA.brd;
     t1?light("③ 어디가 이끄는가","수익률 1위·꼴찌 섹터",BL,esc(nm(t1)),[`2위 ${esc(nm(t2||t1))} · 꼴찌 ${esc(nm(last))}`,sty].filter(Boolean)):""}</div>
     <div class="sub" style="margin:6px 0 0">${KL} 기준. 색은 좋고 나쁨이 아니라 강도입니다(초록 강함 · 노랑 보통 · 주황 약함). 판정 기준(섹터 6개, 200일선 위 8개 등)은 임의의 값이라 참고용입니다.</div>`;
   /* ---- 2. 섹터 타일판 ---- */
-  const mxT=Math.max(3,...S.map(x=>Math.abs(x.r[k])));
-  const tiles=S.map(x=>{const v=x.r[k],al=(0.12+0.5*Math.min(1,Math.abs(v)/mxT)).toFixed(2),df=bm==null?"":(v-bm>=0?"+":"−")+Math.abs(v-bm).toFixed(1)+"%p";
-    return `<div style="background:${brdA(col(v),al)};border:1px solid ${brdA(col(v),.35)};border-radius:10px;padding:8px 10px;min-width:0"><div style="font-size:12.5px;font-weight:700">${esc(x.n)}${arrow(x)} <span class="sub" style="margin:0;font-size:10.5px;font-weight:400">${x.sym}</span></div><div style="font-size:19px;font-weight:800;color:${col(v)}">${pc(v)}</div><div class="sub" style="margin:0;font-size:11px">S&amp;P 500 대비 ${df}</div></div>`}).join("");
   const below=m200.filter(x=>!x.m200).map(x=>x.n);
-  const secBlk=`<h3 style="font-size:14px;margin:16px 0 6px">섹터 11개 <span class="sub" style="margin:0;font-weight:400">${KL} 수익률 · 진할수록 많이 오르거나 내림${canRank?" · ▲▼ 한 달 전 같은 기간 순위 대비":""}</span></h3><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px">${tiles}</div>
-    <div style="margin-top:8px;font-size:13px">200일선 아래 섹터: ${below.length?below.map(esc).join(", "):"없음"}</div>
-    <details style="margin-top:6px"><summary style="cursor:pointer;font-size:12.5px;color:var(--mut)">막대그래프로 보기</summary><div style="margin-top:6px">${rowsOf(S,true)}</div></details>`;
+  const secBlk=`<h3 style="font-size:14px;margin:16px 0 6px">섹터 11개 <span class="sub" style="margin:0;font-weight:400">${KL} 수익률${canRank?" · ▲▼ 한 달 전 같은 기간 순위 대비":""} · 오른쪽 숫자는 S&amp;P 500 대비</span></h3>${rowsOf(S,true)}<div style="margin-top:8px;font-size:13px">200일선 아래 섹터: ${below.length?below.map(esc).join(", "):"없음"}</div>`;
   const th=(B.thm||[]).filter(has).sort((a,b)=>b.r[k]-a.r[k]),thBlk=th.length?`<h3 style="font-size:14px;margin:16px 0 4px">내 관심 테마 <span class="sub" style="margin:0;font-weight:400">ETF 기준 · 티커는 collect.py의 BRD_THEMES에서 바꿀 수 있습니다</span></h3>${rowsOf(th,false)}`:"";
   /* ---- 3·4. 흐름: 차트 + 기간 표시 + 저울, 쉬운 말은 괄호 ---- */
   const dstr=d=>d?d.slice(2).replace(/-/g,"."):"";
-  const pairs=(B.pairs||[]).map(p=>{const v=p.r&&p.r[k],t=BRD_TXT[p.a],say=v==null||!t?"":v>=0?t[0]:t[1],pos=q=>q==null?"":q>=50?`상위 ${100-q}%`:`하위 ${q}%`,ez=BRD_EZ[p.a],en=BRD_END[p.a];
+  BRD_CUR=B.pairs||[];const pairs=(B.pairs||[]).map((p,pi)=>{const v=p.r&&p.r[k],t=BRD_TXT[p.a],say=v==null||!t?"":v>=0?t[0]:t[1],pos=q=>q==null?"":q>=50?`상위 ${100-q}%`:`하위 ${q}%`,ez=BRD_EZ[p.a],en=BRD_END[p.a];
     const pq=p.p5!=null?p.p5:p.p2,pl=p.p5!=null?"5년":"2년",pp=[p.p2!=null?`최근 2년 중 ${pos(p.p2)}`:"",p.p5!=null?`5년 중 ${pos(p.p5)}`:""].filter(Boolean).join(" · ");
     const d0=p.d&&p.d[0],d1=p.d&&p.d[p.d.length-1];
     const gauge=pq!=null&&en?`<div style="margin-top:8px"><div style="position:relative;height:8px;border-radius:99px;background:linear-gradient(90deg,${brdA(mut,.25)},${brdA(mut,.08)},${brdA(mut,.25)})"><div style="position:absolute;left:50%;top:-2px;bottom:-2px;width:1px;background:var(--bd)"></div><div style="position:absolute;top:-4px;left:calc(${Math.max(2,Math.min(98,pq))}% - 8px);width:16px;height:16px;border-radius:50%;background:${ac};border:2px solid var(--card)"></div></div><div style="display:flex;justify-content:space-between;font-size:11.5px;margin-top:5px;color:var(--mut)"><span>◀ ${en[0]}</span><span>${en[1]} ▶</span></div><div class="sub" style="margin:2px 0 0;text-align:center">지금 비율은 ${pl} 중 ${pos(pq)} ${pp&&p.p5!=null&&p.p2!=null?`<span style="font-size:11px">(2년 기준 ${pos(p.p2)})</span>`:""}</div></div>`:"";
-    return `<div class="mini"><div class="sub" style="margin:0"><b style="color:var(--tx)">${esc(p.n)}</b>${ez?` <span style="font-size:11.5px">(${ez})</span>`:""}</div><div class="big" style="color:${col(v)}">${pc(v)}</div><div class="sub" style="margin:2px 0 4px">${KL} 동안 ${esc(p.a)} ÷ ${esc(p.b)} 비율의 변화</div>${spark(p.v,col(v))}<div style="display:flex;justify-content:space-between;font-size:10.5px;color:var(--mut)"><span>${dstr(d0)}</span><span>차트 기간: 최근 약 1년 비율</span><span>${dstr(d1)}</span></div><div style="font-size:12.5px;margin-top:5px">${esc(say)}</div>${gauge}</div>`}).join("");
+    return `<div class="mini"><div class="sub" style="margin:0"><b style="color:var(--tx)">${esc(p.n)}</b>${ez?` <span style="font-size:11.5px">(${ez})</span>`:""}</div><div class="big" style="color:${col(v)}">${pc(v)}</div><div class="sub" style="margin:2px 0 4px">${KL} 동안 ${esc(p.a)} ÷ ${esc(p.b)} 비율의 변화</div><div class="brdsp" data-i="${pi}" style="position:relative;cursor:crosshair">${spark(p.v,col(v))}<div class="brdln" style="position:absolute;top:0;bottom:0;width:1px;background:var(--tx);opacity:.5;display:none;pointer-events:none"></div></div><div style="display:flex;justify-content:space-between;font-size:10.5px;color:var(--mut)"><span>${dstr(d0)}</span><span>차트 기간: 최근 약 1년 비율</span><span>${dstr(d1)}</span></div><div style="font-size:12.5px;margin-top:5px">${esc(say)}</div>${gauge}</div>`}).join("");
   return `<p class="sub" style="margin-top:6px">${esc(B.asof||"")} 기준 · 야후 파이낸스 ETF 배당 포함 수익률 · 버튼으로 기간을 바꾸면 아래 숫자가 모두 따라 바뀝니다</p>${btn}${lights}${secBlk}${thBlk}<h3 style="font-size:14px;margin:18px 0 6px">시장 내부 흐름 (비율의 변화) <span class="sub" style="margin:0;font-weight:400">큰 숫자는 선택한 기간 변화, 차트는 최근 약 1년, 아래 저울은 지금 비율이 과거 어디쯤인지</span></h3><div class="row">${pairs}</div><div class="sub" style="margin:10px 0 0">이 카드는 지수가 오르는 속이 어떤지 보는 참고용이고, 매수·매도 신호가 아닙니다. 상승이 좁아지는 것은 하락의 원인이 아니라 자주 함께 나타나는 현상이고, 좁은 장이 1~2년 이어진 적도 많습니다. ETF 기준이라 실제 지수와 차이가 있을 수 있고, 데이터는 지연·누락될 수 있습니다.</div>`}
+
+(function(){const g=()=>document.getElementById("gtip");
+  const fmt=v=>(v>=0?"+":"−")+Math.abs(v).toFixed(1)+"%";
+  function mv(e){const t=e.target&&e.target.closest&&e.target.closest(".brdsp"),tp=g();if(!tp)return;
+    document.querySelectorAll(".brdln").forEach(x=>x.style.display="none");
+    if(!t){if(tp.dataset.b){tp.hidden=true;tp.dataset.b=""}return}
+    const p=BRD_CUR[+t.dataset.i];if(!p||!p.v||!p.v.length)return;
+    const r=t.getBoundingClientRect(),n=p.v.length,f=Math.max(0,Math.min(1,(e.clientX-r.left)/r.width)),i=Math.round(f*(n-1)),v=p.v[i],v0=p.v[0],v1=p.v[n-1];
+    const ln=t.querySelector(".brdln");ln.style.left=(i/(n-1)*100)+"%";ln.style.display="block";
+    tp.innerHTML=`<b>${p.d&&p.d[i]?p.d[i]:""}</b><br>${esc(p.a)} ÷ ${esc(p.b)} 비율 ${v.toFixed(4)}<br>차트 시작 대비 <b>${fmt((v/v0-1)*100)}</b><br>이날 이후 지금까지 <b>${fmt((v1/v-1)*100)}</b>`;
+    tp.dataset.b="1";tp.hidden=false;const w=tp.offsetWidth,h=tp.offsetHeight;tp.style.left=Math.max(8,Math.min(innerWidth-w-8,e.clientX+14))+"px";tp.style.top=Math.max(8,e.clientY-h-12)+"px"}
+  document.addEventListener("mousemove",mv);document.addEventListener("touchmove",e=>{if(e.touches[0])mv({target:document.elementFromPoint(e.touches[0].clientX,e.touches[0].clientY),clientX:e.touches[0].clientX,clientY:e.touches[0].clientY})},{passive:true});
+})();
 function render(){const y=window.scrollY;render0();if(Math.abs(window.scrollY-y)>1)window.scrollTo({top:y,behavior:"instant"})}
 function render0(){
   HV.length=0;
@@ -2971,7 +2980,7 @@ function galChart(){
   return head+`<svg viewBox="0 0 ${W} ${H}" id="gsvg" role="img" aria-label="${INT?'월별 화제도 점수 차트':'월별 분위기 점수 차트'}">${g}</svg>${lg}${galWarn(INT,CM)}</section>`;
 }
 (function(){const tip=document.createElement("div");tip.id="gtip";tip.hidden=true;document.body.appendChild(tip);
-  document.addEventListener("mousemove",e=>{const t=e.target&&e.target.closest&&e.target.closest("#gsvg [data-tip],#gsvg2 [data-tip],#phsvg [data-tip]");if(!t){tip.hidden=true;return}tip.innerHTML=t.getAttribute("data-tip");tip.hidden=false;const w=tip.offsetWidth,h=tip.offsetHeight;tip.style.left=Math.min(innerWidth-w-8,e.clientX+14)+"px";tip.style.top=Math.max(8,e.clientY-h-12)+"px"});
+  document.addEventListener("mousemove",e=>{const t=e.target&&e.target.closest&&e.target.closest("#gsvg [data-tip],#gsvg2 [data-tip],#phsvg [data-tip]");if(!t){if(!(e.target&&e.target.closest&&e.target.closest(".brdsp")))tip.hidden=true;return}tip.innerHTML=t.getAttribute("data-tip");tip.hidden=false;const w=tip.offsetWidth,h=tip.offsetHeight;tip.style.left=Math.min(innerWidth-w-8,e.clientX+14)+"px";tip.style.top=Math.max(8,e.clientY-h-12)+"px"});
   document.addEventListener("click",e=>{const t=e.target&&e.target.closest&&e.target.closest("#gsvg [data-k]");if(!t)return;const g=document.getElementById("gm-"+t.getAttribute("data-k"));if(g)g.scrollIntoView({behavior:"smooth",block:"start"})});
 })();
 function lbShow(){const x=GALV[lbI];if(!x)return;$("lbi").src=x.img;$("lbc").innerHTML=`<b>${esc(x.date||"")}${okStar(x)?" · "+"★".repeat(+x.star):""}${okMood(x)?" · "+moodLab(x):""} · ${lbI+1} / ${GALV.length}</b>${esc(x.memo||"")}`;$("lb").hidden=false}
