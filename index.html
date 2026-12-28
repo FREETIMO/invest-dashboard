@@ -2930,33 +2930,34 @@ function rvSyms(){const o=[],add=k=>{if(k&&k[0]!=="$"&&!o.includes(k))o.push(k)}
   try{Object.keys(bpAll()).forEach(add)}catch(e){}try{Object.keys(pfLoad()).forEach(add)}catch(e){}Object.keys(rvAll().th).forEach(add);return o}
 const rvD=t=>sd(lkKst(t)),rvP=v=>"$"+(+v).toFixed(2),rvQ=v=>(+v).toLocaleString("en-US",{maximumFractionDigits:4});
 function rvSel(k){RVS=k;RVM="";RVC="";renderReview()}
-let RVTE=null,RVMK=null;
+let RVTE=null,RVMK=null,RVTF=false;
 function rvDr(f,v){const R=rvAll();if(!RVTE)return;(R.dr[RVTE]=R.dr[RVTE]||{})[f]=v;rvSv()}
-function rvTEd(k){RVTE=k;RVM="";renderReview()}
-function rvTCancel(){const R=rvAll();if(RVTE)delete R.dr[RVTE];RVTE=null;rvSv();renderReview()}
+function rvTTog(){if(RVTF){RVTF=false}else{RVTF=true;if(!RVTE){const R=rvAll(),s=rvSyms();RVTE=s.find(k=>!(R.th[k]&&(R.th[k].why||R.th[k].kill||R.th[k].goal)))||s[0]||null}}RVM="";renderReview()}
+function rvTSel(k){RVTE=k;RVM="";renderReview()}
+function rvTEd(k){RVTF=true;RVTE=k;RVM="";renderReview();const e=document.getElementById("rv-tf");if(e)e.scrollIntoView({behavior:"smooth",block:"center"})}
+function rvTCancel(){const R=rvAll();if(RVTE)delete R.dr[RVTE];RVTE=null;RVTF=false;rvSv();renderReview()}
 function rvSaveTh(){const R=rvAll(),k=RVTE;if(!k)return;const cur=R.th[k]||{},nw={};
   RV_F.forEach(([f])=>{const e=document.getElementById("rv-"+f);nw[f]=e?e.value.trim():(cur[f]||"")});
   RVMK=k;
   if(!nw.why&&!nw.kill&&!nw.goal){RVM="내용을 적어 주세요";renderReview();return}
-  if(RV_F.every(([f])=>(cur[f]||"")===nw[f])){RVM="바뀐 내용이 없습니다";delete R.dr[k];RVTE=null;rvSv();renderReview();return}
+  if(RV_F.every(([f])=>(cur[f]||"")===nw[f])){RVM="바뀐 내용이 없습니다";delete R.dr[k];RVTE=null;RVTF=false;rvSv();renderReview();return}
   const h=Array.isArray(cur.h)?cur.h.slice():[];
   if(cur.t&&(cur.why||cur.kill||cur.goal))h.unshift({t:cur.t,why:cur.why||"",kill:cur.kill||"",goal:cur.goal||""});
-  R.th[k]={why:nw.why,kill:nw.kill,goal:nw.goal,t:Date.now(),h:h.slice(0,30)};delete R.dr[k];RVTE=null;RVM="저장했습니다";rvSv();renderReview()}
+  R.th[k]={why:nw.why,kill:nw.kill,goal:nw.goal,t:Date.now(),h:h.slice(0,30)};delete R.dr[k];RVTE=null;RVTF=false;RVM="저장했습니다 ("+k+")";rvSv();renderReview()}
 function rvTh(R,syms){
   if(!syms.length)return `<section class="card c12"><h2>④ 투자 원칙</h2><p class="sub">종목 목록을 불러오는 중이거나, 아직 종목이 없습니다.</p></section>`;
-  const LK='style="color:var(--ac)"';
-  const hv=k=>{const t=R.th[k];return t&&(t.why||t.kill||t.goal)?1:0},cards=syms.slice().sort((a,b)=>hv(b)-hv(a)).map(k=>{
-    const cur=R.th[k]||{},has=cur.why||cur.kill||cur.goal,ed=RVTE===k,dr=R.dr[k]||{},hasDr=dr.why!=null||dr.kill!=null||dr.goal!=null,val=f=>dr[f]!=null?dr[f]:(cur[f]||"");
-    const msg=RVM&&RVMK===k?` <b style="color:var(--tx)">${esc(RVM)}</b>`:"";
-    let body;
-    if(ed)body=RV_F.map(([f,t,ph])=>`<div style="margin-top:8px"><div style="font-size:13px;font-weight:700;margin-bottom:3px">${t}</div><textarea class="rvt" style="min-height:64px" id="rv-${f}" placeholder="${esc(ph)}" oninput="rvDr('${f}',this.value)">${esc(val(f))}</textarea></div>`).join("")+`<div style="margin-top:10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button type="button" class="bpb" onclick="rvSaveTh()">저장</button><button type="button" class="bpb" onclick="rvTCancel()">취소</button><span class="sub" style="margin:0">${msg}</span></div>`;
-    else if(has)body=RV_F.map(([f,t])=>cur[f]?`<div style="margin-top:8px"><div class="sub" style="margin:0;font-weight:700">${t}</div><div style="white-space:pre-wrap;font-size:13px;line-height:1.55">${esc(cur[f])}</div></div>`:"").join("");
-    else body=`<div class="sub" style="margin-top:8px">아직 작성하지 않았습니다.</div>`;
-    const H=Array.isArray(cur.h)?cur.h:[],hist=!ed&&H.length?`<details style="margin-top:8px"><summary style="cursor:pointer;font-size:12.5px">이전 버전 ${H.length}개</summary>${H.map(v=>`<div style="margin-top:6px;padding:7px 9px;border:1px solid var(--bd);border-radius:8px;font-size:12px;line-height:1.5"><b>${rvD(v.t)}에 쓴 내용</b>${RV_F.map(([f,t])=>v[f]?`<div style="margin-top:3px"><span class="sub" style="margin:0">${t}</span><div style="white-space:pre-wrap">${esc(v[f])}</div></div>`:"").join("")}</div>`).join("")}</details>`:"";
-    const foot=ed?"":`<div class="sub" style="margin:8px 0 0"><a href="javascript:void 0" onclick="rvTEd('${esc(k)}')" ${LK}>${has?"수정":"쓰기"}</a>${hasDr?" · 저장하지 않은 초안이 있습니다":""}${msg?" ·"+msg:""}</div>`;
-    return `<div style="${ed?"grid-column:1/-1;":""}border:1px solid ${ed?"var(--ac)":"var(--bd)"};border-radius:12px;padding:12px 14px;box-sizing:border-box;min-width:0"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><b style="font-size:15px">${esc(k)}</b><span class="sub" style="margin:0">${cur.t?rvD(cur.t)+" 저장":"미작성"}</span></div>${body}${hist}${foot}</div>`}).join("");
-  return `<section class="card c12"><h2>④ 투자 원칙</h2><p class="sub">종목마다 "산 이유 · 깨지면 판다 · 목표"를 적어 두는 곳입니다. 일지가 그때그때 한 행동의 기록이라면, 이건 그 종목에 대한 기본 입장입니다. 고칠 때마다 이전 버전이 남습니다. 내용은 이 브라우저에만 저장됩니다.</p>
-   <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px;margin-top:12px">${cards}</div></section>`}
+  const LK='style="color:var(--ac)"',hv=k=>{const t=R.th[k];return t&&(t.why||t.kill||t.goal)?1:0},written=syms.filter(hv).sort((a,b)=>(R.th[b].t||0)-(R.th[a].t||0));
+  let form;
+  if(RVTF&&RVTE){const k=RVTE,cur=R.th[k]||{},dr=R.dr[k]||{},val=f=>dr[f]!=null?dr[f]:(cur[f]||""),has=hv(k);
+    form=`<div id="rv-tf" style="margin-top:12px;border:1px solid var(--ac);border-radius:12px;padding:12px 14px"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b style="font-size:14px">종목</b><select class="gsel" onchange="rvTSel(this.value)">${syms.map(x=>`<option value="${esc(x)}"${x===k?" selected":""}>${esc(x)}${hv(x)?" ✓":""}</option>`).join("")}</select><span class="sub" style="margin:0">${has?"이미 쓴 내용을 고치는 중입니다 (이전 버전은 남습니다)":"새로 씁니다"}</span></div>
+     ${RV_F.map(([f,t,ph])=>`<div style="margin-top:8px"><div style="font-size:13px;font-weight:700;margin-bottom:3px">${t}</div><textarea class="rvt" style="min-height:64px" id="rv-${f}" placeholder="${esc(ph)}" oninput="rvDr('${f}',this.value)">${esc(val(f))}</textarea></div>`).join("")}
+     <div style="margin-top:10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button type="button" class="bpb" onclick="rvSaveTh()">저장</button><button type="button" class="bpb" onclick="rvTCancel()">취소</button>${RVM?`<span class="sub" style="margin:0"><b style="color:var(--tx)">${esc(RVM)}</b></span>`:""}</div></div>`}
+  else form=`<div style="margin-top:10px;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button type="button" class="bpb" onclick="rvTTog()">+ 투자 원칙 쓰기</button>${RVM&&RVM.startsWith("저장")?`<span class="sub" style="margin:0"><b style="color:var(--tx)">${esc(RVM)}</b></span>`:""}</div>`;
+  const cards=written.map(k=>{const cur=R.th[k],H=Array.isArray(cur.h)?cur.h:[],dr=R.dr[k]||{},hasDr=dr.why!=null||dr.kill!=null||dr.goal!=null;
+    const hist=H.length?`<details style="margin-top:8px"><summary style="cursor:pointer;font-size:12.5px">이전 버전 ${H.length}개</summary>${H.map(v=>`<div style="margin-top:6px;padding:7px 9px;border:1px solid var(--bd);border-radius:8px;font-size:12px;line-height:1.5"><b>${rvD(v.t)}에 쓴 내용</b>${RV_F.map(([f,t])=>v[f]?`<div style="margin-top:3px"><span class="sub" style="margin:0">${t}</span><div style="white-space:pre-wrap">${esc(v[f])}</div></div>`:"").join("")}</div>`).join("")}</details>`:"";
+    return `<div style="border:1px solid var(--bd);border-radius:12px;padding:12px 14px;box-sizing:border-box;min-width:0"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><b style="font-size:15px">${esc(k)}</b><span class="sub" style="margin:0">${rvD(cur.t)} 저장</span></div>${RV_F.map(([f,t])=>cur[f]?`<div style="margin-top:8px"><div class="sub" style="margin:0;font-weight:700">${t}</div><div style="white-space:pre-wrap;font-size:13px;line-height:1.55">${esc(cur[f])}</div></div>`:"").join("")}${hist}<div class="sub" style="margin:8px 0 0"><a href="javascript:void 0" onclick="rvTEd('${esc(k)}')" ${LK}>수정</a>${hasDr?" · 저장하지 않은 초안이 있습니다":""}</div></div>`}).join("");
+  const grid=written.length?`<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px;margin-top:12px">${cards}</div>`:`<div class="sub" style="margin-top:12px">아직 쓴 투자 원칙이 없습니다.</div>`;
+  return `<section class="card c12"><h2>④ 투자 원칙</h2><p class="sub">종목마다 "산 이유 · 깨지면 판다 · 목표"를 적어 두는 곳입니다. 일지가 그때그때 한 행동의 기록이라면, 이건 그 종목에 대한 기본 입장입니다. 고칠 때마다 이전 버전이 남습니다. 내용은 이 브라우저에만 저장됩니다.</p>${form}${grid}</section>`}
 function rvJudge(B,f){const L=f.t==="s"?B.sb:B.b,sell=f.t==="s";
   if(!L.length)return{s:"na",t:(sell?"매도":"매수")+" 구간 없음"};
   if(L.some(x=>bpIn(B,x,f.p,L)))return{s:"in",t:"계획 구간 안"};
