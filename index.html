@@ -3067,7 +3067,7 @@ function rvRvHtml(txt){const B=[];let c=null;
     if(m){c={k:m[1],t:[m[2]]};B.push(c)}else if(c)c.t.push(l);else{c={k:"",t:[l]};B.push(c)}});
   return B.map(b=>{const col=(RV_RL.find(x=>x[0]===b.k)||[0,"var(--bd)"])[1],body=esc(b.t.join("\n").replace(/\s+$/,"")).replace(/\[(사이트 데이터[^\]]*)\]/g,'<span class="sub" style="margin:0;font-size:11.5px">[$1]</span>');
     if(!b.k&&!body.trim())return"";
-    return `<div style="margin-top:6px;padding:4px 0 4px 10px;border-left:3px solid ${col}">${b.k?`<div style="font-size:11.5px;font-weight:700;color:${col}">${b.k}</div>`:""}<div style="white-space:pre-wrap;font-size:13.5px;line-height:1.6">${body||'<span class="sub" style="margin:0">(비어 있음)</span>'}</div></div>`}).join("")}
+    return `<div style="margin-top:4px;padding:3px 0 3px 9px;border-left:3px solid ${col};display:grid;grid-template-columns:${b.k?"88px ":""}minmax(0,1fr);gap:8px;align-items:baseline">${b.k?`<div style="font-size:12px;font-weight:700;color:${col}">${b.k}</div>`:""}<div style="white-space:pre-wrap;font-size:13.5px;line-height:1.55">${body||'<span class="sub" style="margin:0">(비어 있음)</span>'}</div></div>`}).join("")}
 function rvJRow(e){const A=RV_ACT[e.act]||RV_ACT.wait,n=rvAge(e),LK='style="color:var(--ac)"',ph="";
   const span=e.gk&&e.d0&&e.d0!==e.d,live=e.gk&&rvDd(e.d,rvToday())<=RV_GAP&&span;
   const auto=e.gk?`<div class="sub" style="margin:3px 0 0">${span?"분할 "+(e.act==="sell"?"매도":"매수")+" ":""}체결 ${e.n}건 · 평균 ${rvP(e.ps/e.sq)}${live?` · <b style="color:#2f9e5b">진행 중</b>`:""}<br>(체결 기록에서 자동 집계)</div>`:e.p?`<div class="sub" style="margin:3px 0 0">체결가 ${rvP(e.p)}<br>(체결 기록에서 자동 생성)</div>`:"";
