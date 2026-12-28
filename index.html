@@ -709,20 +709,34 @@ let BRP="3m";const BRP_L=[["1w","1주"],["1m","1개월"],["3m","3개월"],["6m",
 const BRD_TXT={"RSP":["동일가중이 더 많이 올랐습니다: 상승이 여러 종목으로 넓게 퍼져 있습니다","동일가중이 덜 올랐습니다: 소수 대형주가 지수를 끌고 가는 좁은 장입니다"],
   "IWM":["소형주가 더 강합니다: 위험을 감수하는 분위기이거나 경기 낙관 쪽입니다","대형주가 더 강합니다: 소형주는 상대적으로 약해 위험 회피 쪽입니다"],
   "IWF":["성장주가 더 강합니다","가치주가 더 강합니다"],
-  "XLY":["경기소비재가 더 강합니다: 소비·경기 낙관 쪽입니다","필수소비재가 더 강합니다: 방어적인 쪽입니다"]};
+  "XLY":["경기소비재가 더 강합니다: 소비·경기 낙관 쪽입니다","필수소비재가 더 강합니다: 방어적인 쪽입니다"],
+  "HYG":["하이일드 채권이 국채보다 더 올랐습니다: 신용 위험을 감수하는 분위기입니다","국채가 하이일드보다 더 올랐습니다: 신용 위험을 피하는 분위기입니다"],
+  "SPHB":["고변동 종목이 더 강합니다: 위험을 더 감수하는 분위기입니다","저변동 종목이 더 강합니다: 방어적인 분위기입니다"]};
 function brdSet(k){BRP=k;try{brdDraw()}catch(e){}}
 function brdDraw(){const e=$("brd");if(e)e.innerHTML=brdHtml(C("--up"),C("--dn"),C("--ac"),C("--mut"))}
 function brdHtml(up,dn,ac,mut){const B=DATA&&DATA.brd;
   if(!B||!B.sec||!B.sec.length)return `<p class="sub" style="margin-top:8px">아직 데이터가 없습니다. collect.py를 올리고 update-data를 한 번 실행하면 표시됩니다.</p>`;
-  const k=BRP,pc=v=>v==null?"-":(v>=0?"+":"−")+Math.abs(v).toFixed(1)+"%",col=v=>v==null?mut:v>=0?up:dn,bm=B.bm&&B.bm.r?B.bm.r[k]:null;
-  const S=B.sec.filter(x=>x.r&&x.r[k]!=null).sort((a,b)=>b.r[k]-a.r[k]),mx=Math.max(1,...S.map(x=>Math.abs(x.r[k])));
-  const beat=bm==null?null:S.filter(x=>x.r[k]>bm).length;
+  const k=BRP,KL=(BRP_L.find(x=>x[0]===k)||[0,k])[1],pc=v=>v==null?"-":(v>=0?"+":"−")+Math.abs(v).toFixed(1)+"%",col=v=>v==null?mut:v>=0?up:dn,bm=B.bm&&B.bm.r?B.bm.r[k]:null;
+  const has=x=>x.r&&x.r[k]!=null,S=B.sec.filter(has).sort((a,b)=>b.r[k]-a.r[k]);
+  const rankMap=(L,key,sel)=>{const m={};L.filter(x=>x[key]&&x[key][k]!=null).sort((a,b)=>b[key][k]-a[key][k]).forEach((x,i)=>m[x.sym]=i+1);return m};
+  const R0=rankMap(S,"r"),RP=rankMap(S,"rp"),canRank=S.length>3&&Object.keys(RP).length===S.length;
+  const arrow=x=>{if(!canRank)return"";const d=RP[x.sym]-R0[x.sym];return d>0?`<span style="color:${up};font-size:11.5px"> ▲${d}</span>`:d<0?`<span style="color:${dn};font-size:11.5px"> ▼${-d}</span>`:`<span class="sub" style="margin:0;font-size:11.5px"> –</span>`};
+  const rowsOf=(L,withArrow)=>{const mx=Math.max(1,...L.map(x=>Math.abs(x.r[k])));return L.map(x=>{const v=x.r[k],w=Math.abs(v)/mx*50;return `<div style="display:grid;grid-template-columns:136px 1fr 62px 66px;gap:8px;align-items:center;padding:3px 0;font-size:13px"><span>${esc(x.n)}${withArrow?arrow(x):""} <span class="sub" style="margin:0;font-size:11px">${x.sym}</span></span><div style="position:relative;height:14px"><div style="position:absolute;left:50%;top:0;bottom:0;width:1px;background:var(--bd)"></div><div style="position:absolute;top:2px;height:10px;border-radius:3px;background:${col(v)};${v>=0?`left:50%;width:${w}%`:`right:50%;width:${w}%`}"></div></div><b style="text-align:right;color:${col(v)}">${pc(v)}</b><span class="sub" style="margin:0;text-align:right;font-size:11.5px">${bm==null?"":(v-bm>=0?"+":"−")+Math.abs(v-bm).toFixed(1)+"%p"}</span></div>`}).join("")};
   const btn=`<div class="tabs" style="margin:8px 0 0">${BRP_L.map(([a,t])=>`<button class="${a===k?"on":""}" onclick="brdSet('${a}')">${t}</button>`).join("")}</div>`;
-  const rows=S.map(x=>{const v=x.r[k],w=Math.abs(v)/mx*50;return `<div style="display:grid;grid-template-columns:118px 1fr 62px 66px;gap:8px;align-items:center;padding:3px 0;font-size:13px"><span>${esc(x.n)} <span class="sub" style="margin:0;font-size:11px">${x.sym}</span></span><div style="position:relative;height:14px"><div style="position:absolute;left:50%;top:0;bottom:0;width:1px;background:var(--bd)"></div><div style="position:absolute;top:2px;height:10px;border-radius:3px;background:${col(v)};${v>=0?`left:50%;width:${w}%`:`right:50%;width:${w}%`}"></div></div><b style="text-align:right;color:${col(v)}">${pc(v)}</b><span class="sub" style="margin:0;text-align:right;font-size:11.5px">${bm==null?"":(v-bm>=0?"+":"−")+Math.abs(v-bm).toFixed(1)+"%p"}</span></div>`}).join("");
-  const sumTxt=beat==null?"":`<div style="margin-top:8px;font-size:13.5px">11개 섹터 중 <b>${beat}개</b>가 같은 기간 S&amp;P 500(${pc(bm)})보다 더 올랐습니다. 이 숫자가 적으면 소수 섹터가 지수를 끌고 가는 장입니다.</div>`;
-  const pairs=(B.pairs||[]).map(p=>{const v=p.r&&p.r[k],t=BRD_TXT[p.a],say=v==null||!t?"":v>=0?t[0]:t[1];
-    return `<div class="mini"><div class="sub" style="margin:0">${esc(p.n)}</div><div class="big" style="color:${col(v)}">${pc(v)}</div><div class="sub" style="margin:2px 0 4px">${BRP_L.find(x=>x[0]===k)[1]} 동안 ${esc(p.a)} ÷ ${esc(p.b)} 비율의 변화</div>${spark(p.v,col(v))}<div style="font-size:12.5px;margin-top:4px">${esc(say)}</div></div>`}).join("");
-  return `<p class="sub" style="margin-top:6px">${esc(B.asof||"")} 기준 · 야후 파이낸스 ETF(SPDR 섹터·RSP·IWM·IWF·IWD) 배당 포함 수익률 · 오른쪽 숫자는 S&amp;P 500(SPY) 대비 차이(%p)</p>${btn}<div style="margin-top:10px">${rows}</div>${sumTxt}<h3 style="font-size:14px;margin:16px 0 6px">시장 내부 흐름 (비율의 변화) <span class="sub" style="margin:0;font-weight:400">큰 숫자는 선택한 기간, 작은 차트는 최근 1년 비율</span></h3><div class="row">${pairs}</div><div class="sub" style="margin:10px 0 0">이 카드는 지수가 오르는 속이 어떤지 보는 참고용이고, 매수·매도 신호가 아닙니다. ETF 기준이라 실제 지수와 차이가 있을 수 있고, 데이터는 지연·누락될 수 있습니다.</div>`}
+  /* 맨 위 요약: 세 가지 확인 항목(임의 기준, 근거 숫자를 같이 보여 줌) */
+  const beat=bm==null?null:S.filter(x=>x.r[k]>bm).length,m200=B.sec.filter(x=>x.m200!=null),n200=m200.filter(x=>x.m200).length,n50=B.sec.filter(x=>x.m50).length,rsp=(B.pairs||[]).find(p=>p.a==="RSP"),rv=rsp&&rsp.r?rsp.r[k]:null;
+  const chk=[];if(rv!=null)chk.push([rv>=0,`동일가중이 시가총액가중보다 ${rv>=0?"더 올랐다":"덜 올랐다"} (${pc(rv)})`]);
+  if(beat!=null)chk.push([beat>=6,`S&P 500보다 더 오른 섹터 ${beat} / ${S.length}개`]);
+  if(m200.length)chk.push([n200>=8,`200일선 위 섹터 ${n200} / ${m200.length}개 (50일선 위 ${n50}개)`]);
+  const ok=chk.filter(x=>x[0]).length,verdict=!chk.length?"":ok===chk.length?"넓은 쪽":ok>=2?"보통":"좁은 쪽";
+  const top=chk.length?`<div style="margin-top:10px;padding:8px 12px;border:1px solid var(--bd);border-radius:12px"><div style="font-size:14px"><b>${KL} 기준: 상승이 ${verdict==="넓은 쪽"?"넓게 퍼진 쪽":verdict==="보통"?"보통 수준":"좁은 쪽(소수 종목 의존)"}</b> <span class="sub" style="margin:0">· 아래 3가지 중 ${ok}가지 충족</span></div>${chk.map(([o,t])=>`<div style="font-size:13px;margin-top:3px"><span style="color:${o?"#2f9e5b":"#e08a2b"};font-weight:700">${o?"✓":"✗"}</span> ${t}</div>`).join("")}<div class="sub" style="margin:6px 0 0">기준은 "동일가중이 더 올랐나 · 더 오른 섹터가 6개 이상 · 200일선 위 섹터가 8개 이상"이라는 임의의 값이라 참고용입니다.</div></div>`:"";
+  const below=m200.filter(x=>!x.m200).map(x=>x.n);
+  const sumTxt=m200.length?`<div style="margin-top:8px;font-size:13px">200일선 아래 섹터: ${below.length?below.map(esc).join(", "):"없음"}${canRank?` · 순위 화살표는 한 달 전 같은 기간 기준 순위 대비 변화`:""}</div>`:"";
+  const th=(B.thm||[]).filter(has).sort((a,b)=>b.r[k]-a.r[k]),thBlk=th.length?`<h3 style="font-size:14px;margin:16px 0 4px">내 관심 테마 <span class="sub" style="margin:0;font-weight:400">ETF 기준 · 티커는 collect.py의 BRD_THEMES에서 바꿀 수 있습니다</span></h3>${rowsOf(th,false)}`:"";
+  const pairs=(B.pairs||[]).map(p=>{const v=p.r&&p.r[k],t=BRD_TXT[p.a],say=v==null||!t?"":v>=0?t[0]:t[1],pos=q=>q==null?"":q>=50?`상위 ${100-q}%`:`하위 ${q}%`;
+    const pp=[p.p2!=null?`최근 2년 중 ${pos(p.p2)}`:"",p.p5!=null?`5년 중 ${pos(p.p5)}`:""].filter(Boolean).join(" · ");
+    return `<div class="mini"><div class="sub" style="margin:0">${esc(p.n)}</div><div class="big" style="color:${col(v)}">${pc(v)}</div><div class="sub" style="margin:2px 0 4px">${KL} 동안 ${esc(p.a)} ÷ ${esc(p.b)} 비율의 변화</div>${spark(p.v,col(v))}<div style="font-size:12.5px;margin-top:4px">${esc(say)}</div>${pp?`<div class="sub" style="margin:3px 0 0">현재 비율 위치: ${pp}</div>`:""}</div>`}).join("");
+  return `<p class="sub" style="margin-top:6px">${esc(B.asof||"")} 기준 · 야후 파이낸스 ETF 배당 포함 수익률 · 오른쪽 숫자는 S&amp;P 500(SPY) 대비 차이(%p)</p>${btn}${top}<h3 style="font-size:14px;margin:14px 0 4px">섹터 11개 <span class="sub" style="margin:0;font-weight:400">수익률 순</span></h3>${rowsOf(S,true)}${sumTxt}${thBlk}<h3 style="font-size:14px;margin:16px 0 6px">시장 내부 흐름 (비율의 변화) <span class="sub" style="margin:0;font-weight:400">큰 숫자는 선택한 기간, 작은 차트는 최근 1년 비율</span></h3><div class="row">${pairs}</div><div class="sub" style="margin:10px 0 0">이 카드는 지수가 오르는 속이 어떤지 보는 참고용이고, 매수·매도 신호가 아닙니다. 상승이 좁아지는 것은 하락의 원인이 아니라 자주 함께 나타나는 현상이고, 좁은 장이 1~2년 이어진 적도 많습니다. ETF 기준이라 실제 지수와 차이가 있을 수 있고, 데이터는 지연·누락될 수 있습니다.</div>`}
 function render(){const y=window.scrollY;render0();if(Math.abs(window.scrollY-y)>1)window.scrollTo({top:y,behavior:"instant"})}
 function render0(){
   HV.length=0;
