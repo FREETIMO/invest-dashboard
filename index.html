@@ -640,8 +640,7 @@ function evItems(){
 // 가까운 일정(오늘~D-3)을 일정 버튼 밖, 화면 위쪽에 바로 보여줌 (매크로·주식 탭)
 function evSoon(){
   const el=document.getElementById("evsoon");if(!el)return;
-  const v=(window.__view||"macro");if(v==="memo"){el.hidden=true;return}
-  let L=[],dl=()=>0,T0=0;
+    let L=[],dl=()=>0,T0=0;
   if(EVD||EVS||EVN||STK){try{const r=evItems();T0=Date.parse(r.today);dl=d=>Math.round((Date.parse(d)-T0)/864e5);L=r.out.filter(x=>{const n=dl(x.d);return n>=0&&n<=3&&!/정부 계약 종료/.test(x.title)})}catch(e){L=[]}}
   const SG=lkStale(),gk=Object.keys(SG);let rvc="";
   try{const rs=rvStale();if(rs.stale)rvc=`<button type="button" class="it" onclick="setView('review')" title="누르면 복기 탭으로 이동합니다"><span class="dd s">점검</span>복기 정기 점검<small>${rs.n==null?"아직 한 적 없음":rs.n+"일 전"}</small></button>`}catch(e){}
