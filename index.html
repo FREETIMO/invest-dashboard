@@ -642,6 +642,7 @@ function evSoon(){
   if(EVD||EVS||EVN||STK){try{const r=evItems();T0=Date.parse(r.today);dl=d=>Math.round((Date.parse(d)-T0)/864e5);L=r.out.filter(x=>{const n=dl(x.d);return n>=0&&n<=3&&!/정부 계약 종료/.test(x.title)})}catch(e){L=[]}}
   const SG=lkStale(),gk=Object.keys(SG);let rvc="";
   try{const rs=rvStale();if(rs.stale)rvc=`<button type="button" class="it" onclick="setView('review')" title="누르면 복기 탭으로 이동합니다"><span class="dd s">점검</span>복기 정기 점검<small>${rs.n==null?"아직 한 적 없음":rs.n+"일 전"}</small></button>`}catch(e){}
+  try{const d=rvDue();if(d.n)rvc+=`<button type="button" class="it" onclick="setView('review')" title="누르면 복기 탭으로 이동합니다"><span class="dd s">돌아보기</span>복기 일지<small>${d.n}건 · 가장 오래된 것 ${d.old}일 전</small></button>`}catch(e){}
   const X=gk.length>0||!!rvc;
   if(!L.length&&!X){el.hidden=true;return}
   const dn=n=>n===0?"오늘":n===1?"내일":"D-"+n,MAX=4,sh=L.slice(0,MAX);
@@ -2003,7 +2004,7 @@ function bpOpt(f,v){
 function bpFillAdd(){
   const B=bpGet(bpSym()),d=($("bp-fd")||{}).value,p=bpN(($("bp-fp")||{}).value),s=bpN(($("bp-fs")||{}).value);
   if(!d||!(p>0)||!(s>0)){BPMSG="날짜·체결가·수량을 모두 입력하세요";bpDraw();return}
-  B.f.push(($("bp-ft")||{}).value==="s"?{d,p,s,t:"s"}:{d,p,s});B.f.sort((a,b)=>a.d<b.d?1:a.d>b.d?-1:0);BPMSG="";bpSaveAll();bpAfterFills();
+  const nf=($("bp-ft")||{}).value==="s"?{d,p,s,t:"s"}:{d,p,s};B.f.push(nf);try{rvAuto(bpSym(),nf)}catch(e){}B.f.sort((a,b)=>a.d<b.d?1:a.d>b.d?-1:0);BPMSG="";bpSaveAll();bpAfterFills();
 }
 function bpFillDel(i){const B=bpGet(bpSym());B.f.splice(i,1);bpSaveAll();bpAfterFills()}
 function bpFillEdit(i,f,v){
@@ -2018,7 +2019,7 @@ function bpQuick(){
   const sym=bpSym(),S=STK.stocks[sym],B=bpGet(sym),P=S.px.v[S.px.v.length-1],x=B.b.find(y=>bpIn(B,y,P));
   if(!x)return;const today=bpToday(),done=B.f.filter(f=>f.d===today).reduce((a,f)=>a+f.p*f.s,0),sh=Math.floor(Math.max(0,bpDaily(B,x)-done)/P);
   if(sh<1){BPMSG="오늘 남은 주문이 1주 미만입니다";bpDraw();return}
-  B.f.push({d:today,p:Math.round(P*100)/100,s:sh});B.f.sort((a,b)=>a.d<b.d?1:a.d>b.d?-1:0);
+  const nf={d:today,p:Math.round(P*100)/100,s:sh};B.f.push(nf);try{rvAuto(sym,nf)}catch(e){}B.f.sort((a,b)=>a.d<b.d?1:a.d>b.d?-1:0);
   BPMSG=`기록했습니다: ${sh}주 @ ${P.toFixed(2)} (${S.asof||""} 기준 가격). 실제 체결가·수량이 다르면 아래 목록에서 바로 고치세요.`;bpSaveAll();bpAfterFills();
 }
 function bpFillsFor(sym){   // 가격 차트용: 보유 수량의 평균 단가(이동평균법). 보유가 없으면 선을 그리지 않음
@@ -2037,7 +2038,7 @@ function bpSpEdit(i,v){
 function bpSpDel(i){const B=bpGet(bpSym());B.sp.splice(i,1);bpSaveAll();bpDraw()}
 /* ===== 백업 메뉴 (상단) ===== */
 function bkInfo(){let bk=0;try{bk=+localStorage.getItem("bp_bk")||0}catch(e){}
-  const has=Object.values(bpAll()).some(b=>b&&((b.b&&b.b.length)||(b.sb&&b.sb.length)||(b.f&&b.f.length)||b.bud))||Object.keys(pfLoad()).length>0||Object.keys(ntAll()).length>0||Object.keys(rwAll()).length>0||(()=>{try{const R=rvAll();return Object.keys(R.th).length>0||R.ck.length>0}catch(e){return false}})();
+  const has=Object.values(bpAll()).some(b=>b&&((b.b&&b.b.length)||(b.sb&&b.sb.length)||(b.f&&b.f.length)||b.bud))||Object.keys(pfLoad()).length>0||Object.keys(ntAll()).length>0||Object.keys(rwAll()).length>0||(()=>{try{const R=rvAll();return Object.keys(R.th).length>0||R.ck.length>0||R.jl.length>0}catch(e){return false}})();
   return{has,bk,days:bk?Math.floor((Date.now()-bk)/864e5):null}}
 function bkFoot(){const f=$("bkfoot");if(!f)return;const I=bkInfo(),OR="#e08a2b";let t;
   if(!I.has)t="저장된 데이터가 없습니다.";
@@ -2049,7 +2050,7 @@ function bkFoot(){const f=$("bkfoot");if(!f)return;const I=bkInfo(),OR="#e08a2b"
 function bkRender(){bkFoot();const p=$("bkp"),d=$("bkd");if(!p)return;const I=bkInfo(),warn=I.has&&(!I.bk||I.days>=7);
   if(d)d.style.display=warn?"inline-block":"none";
   const st=!I.has?"아직 저장된 데이터가 없습니다.":!I.bk?'<span style="color:#e08a2b">⚠ 아직 백업한 적이 없습니다. 브라우저 데이터를 지우면 사라지므로 내보내기로 백업해 두세요.</span>':I.days>=7?`<span style="color:#e08a2b">⚠ 마지막 백업이 ${I.days}일 전입니다.</span>`:`마지막 백업: ${I.days?I.days+"일 전":"오늘"}`;
-  p.innerHTML=`<b>백업 · 복원</b><div class="sub" style="margin:4px 0 0">구간 매수 규칙·체결 기록, 포트폴리오 입력, 메모 확인 체크, 런웨이 가정, 복기 기록(투자 원칙·점검)이 이 브라우저에만 저장됩니다. 파일 하나에 모두 담깁니다.</div>
+  p.innerHTML=`<b>백업 · 복원</b><div class="sub" style="margin:4px 0 0">구간 매수 규칙·체결 기록, 포트폴리오 입력, 메모 확인 체크, 런웨이 가정, 복기 기록(일지·투자 원칙·점검)이 이 브라우저에만 저장됩니다. 파일 하나에 모두 담깁니다.</div>
    <div class="r"><button class="bpb" onclick="bpExport()">내보내기(전체 백업)</button><label class="bpb" style="cursor:pointer">불러오기<input type="file" accept="application/json,.json" style="display:none" onchange="bpImport(this)"></label></div>
    <div>${st}</div>${typeof BPMSG==="string"&&BPMSG?`<div style="margin-top:4px">${esc(BPMSG)}</div>`:""}
    <div class="sub" style="margin:6px 0 0">파일에는 가격·금액이 들어 있으니 GitHub에는 올리지 마세요. 이전 buy-plan-backup.json도 불러올 수 있습니다.</div>`}
@@ -2059,7 +2060,7 @@ document.addEventListener("click",e=>{const p=$("bkp");if(p&&!p.hidden&&!p.conta
 document.addEventListener("keydown",e=>{if(e.key==="Escape"){const p=$("bkp");if(p&&!p.hidden)p.hidden=true}});
 function bpExport(){
   const A=bpAll(),o={};Object.keys(A).forEach(k=>{const B=A[k];if(B.b.length||B.f.length||B.bud||(B.sb&&B.sb.length))o[k]=B});
-  const out={v:2,saved:new Date().toISOString(),plans:o,pf:pfLoad(),nt:ntAll(),rw:rwAll()};try{const R=rvAll();if(Object.keys(R.th).length||R.ck.length)out.rv=R}catch(e){}
+  const out={v:2,saved:new Date().toISOString(),plans:o,pf:pfLoad(),nt:ntAll(),rw:rwAll()};try{const R=rvAll();if(Object.keys(R.th).length||R.ck.length||R.jl.length)out.rv=R}catch(e){}
   const blob=new Blob([JSON.stringify(out,null,1)],{type:"application/json"}),a=document.createElement("a");
   a.href=URL.createObjectURL(blob);a.download="dashboard-backup.json";document.body.appendChild(a);a.click();a.remove();
   setTimeout(()=>URL.revokeObjectURL(a.href),3000);try{localStorage.setItem("bp_bk",String(Date.now()))}catch(e){}BPMSG="내려받았습니다(dashboard-backup.json).";bpDraw();bkRender();
@@ -2076,7 +2077,7 @@ function bpImport(inp){
         if(!had||confirm("지금 브라우저의 포트폴리오 입력을 파일 내용으로 덮어쓸까요?")){PF=j.pf;pfSave();extra.push("포트폴리오")}}
       if(j.nt&&typeof j.nt==="object"&&!Array.isArray(j.nt)&&Object.keys(j.nt).length){const C=ntAll();Object.keys(j.nt).forEach(k=>{C[k]=Object.assign({},C[k]||{},j.nt[k]||{})});try{localStorage.setItem(NT_KEY,JSON.stringify(C))}catch(e){}extra.push("메모 체크")}
       if(j.rw&&typeof j.rw==="object"&&!Array.isArray(j.rw)&&Object.keys(j.rw).length){RW=Object.assign(rwAll(),j.rw);rwSave();extra.push("런웨이 설정")}
-      if(j.rv&&typeof j.rv==="object"&&!Array.isArray(j.rv)&&(j.rv.th||j.rv.ck)){const R0=rvAll();if(!(Object.keys(R0.th).length||R0.ck.length)||confirm("지금 브라우저의 복기 기록(투자 원칙·점검)을 파일 내용으로 덮어쓸까요?")){RVX=j.rv;rvAll();rvSv();extra.push("복기 기록");try{if(window.__view==="review")renderReview()}catch(e){}}}
+      if(j.rv&&typeof j.rv==="object"&&!Array.isArray(j.rv)&&(j.rv.th||j.rv.ck||j.rv.jl)){const R0=rvAll();if(!(Object.keys(R0.th).length||R0.ck.length||R0.jl.length)||confirm("지금 브라우저의 복기 기록(일지·투자 원칙·점검)을 파일 내용으로 덮어쓸까요?")){RVX=j.rv;rvAll();rvSv();extra.push("복기 기록");try{if(window.__view==="review")renderReview()}catch(e){}}}
       try{localStorage.setItem("bp_bk",String(Date.now()))}catch(e){}
       BPMSG=n+"개 종목의 계획"+(extra.length?", "+extra.join(", "):"")+"을(를) 불러왔습니다";
     }catch(e){BPMSG="파일을 읽지 못했습니다"}
@@ -2235,7 +2236,7 @@ function slQuick(){
   if(!x||pos.qty<=0)return;
   const today=bpToday(),done=B.f.filter(f=>f.t==="s"&&f.d===today).reduce((a,f)=>a+f.p*f.s,0),sh=Math.min(Math.floor(Math.max(0,bpDaily(B,x)-done)/P),pos.qty);
   if(!(sh>0)){SLMSG="오늘 남은 매도가 1주 미만이거나 보유 수량이 없습니다";slDraw();return}
-  B.f.push({d:today,p:Math.round(P*100)/100,s:sh,t:"s"});B.f.sort((a,b)=>a.d<b.d?1:a.d>b.d?-1:0);
+  const nf={d:today,p:Math.round(P*100)/100,s:sh,t:"s"};B.f.push(nf);try{rvAuto(sym,nf)}catch(e){}B.f.sort((a,b)=>a.d<b.d?1:a.d>b.d?-1:0);
   SLMSG=`기록했습니다: ${sh}주 매도 @ ${P.toFixed(2)} (${S.asof||""} 기준 가격). 실제 체결과 다르면 위 매수 카드의 체결 기록에서 고치세요.`;bpSaveAll();bpAfterFills();
 }
 function slHtml(S,cur){
@@ -2921,7 +2922,7 @@ const RV_CK=["각 종목의 '산 이유'가 아직 유효하다","'깨지면 판
 let RVX=null,RVS=null,RVM="",RVC="";
 function rvAll(){if(RVX)return RVX;try{RVX=JSON.parse(localStorage.getItem("rv_v1")||"{}")||{}}catch(e){RVX={}}
   RVX.th=RVX.th&&typeof RVX.th==="object"&&!Array.isArray(RVX.th)?RVX.th:{};RVX.ck=Array.isArray(RVX.ck)?RVX.ck:[];RVX.dr=RVX.dr&&typeof RVX.dr==="object"&&!Array.isArray(RVX.dr)?RVX.dr:{};
-  RVX.cd=RVX.cd&&typeof RVX.cd==="object"?RVX.cd:{};RVX.cd.ok=Array.isArray(RVX.cd.ok)?RVX.cd.ok:[];RVX.cd.memo=String(RVX.cd.memo||"");return RVX}
+  RVX.jl=Array.isArray(RVX.jl)?RVX.jl:[];RVX.jd=RVX.jd&&typeof RVX.jd==="object"&&!Array.isArray(RVX.jd)?RVX.jd:{};RVX.cd=RVX.cd&&typeof RVX.cd==="object"?RVX.cd:{};RVX.cd.ok=Array.isArray(RVX.cd.ok)?RVX.cd.ok:[];RVX.cd.memo=String(RVX.cd.memo||"");return RVX}
 function rvSv(){try{localStorage.setItem("rv_v1",JSON.stringify(RVX))}catch(e){RVM="저장하지 못했습니다(브라우저 저장소가 막혀 있음)"}}
 function rvStale(){const R=rvAll(),t=R.ck[0]&&R.ck[0].t,n=t?lkDays(t):null;return{n,stale:n==null||n>=RV_DAYS}}
 function rvSyms(){const o=[],add=k=>{if(k&&k[0]!=="$"&&!o.includes(k))o.push(k)};
@@ -2938,12 +2939,12 @@ function rvSaveTh(){const R=rvAll(),k=RVS;if(!k)return;const cur=R.th[k]||{},nw=
   if(cur.t&&(cur.why||cur.kill||cur.goal))h.unshift({t:cur.t,why:cur.why||"",kill:cur.kill||"",goal:cur.goal||""});
   R.th[k]={why:nw.why,kill:nw.kill,goal:nw.goal,t:Date.now(),h:h.slice(0,30)};delete R.dr[k];RVM="저장했습니다";rvSv();renderReview()}
 function rvTh(R,syms){
-  if(!syms.length)return `<section class="card c12"><h2>① 종목별 투자 원칙</h2><p class="sub">종목 목록을 불러오는 중이거나, 아직 종목이 없습니다.</p></section>`;
+  if(!syms.length)return `<section class="card c12"><h2>③ 투자 원칙</h2><p class="sub">종목 목록을 불러오는 중이거나, 아직 종목이 없습니다.</p></section>`;
   const k=RVS,cur=R.th[k]||{},dr=R.dr[k]||{},val=f=>dr[f]!=null?dr[f]:(cur[f]||"");
   const chips=syms.map(x=>{const th=R.th[x],has=th&&(th.why||th.kill||th.goal);return `<button type="button" class="rvc${x===k?" on":""}" onclick="rvSel('${esc(x)}')">${esc(x)} <i>${has?"✓ "+rvD(th.t):"미작성"}</i></button>`}).join("");
   const fields=RV_F.map(([f,t,ph])=>`<div style="margin-top:10px"><div style="font-size:13.5px;font-weight:700;margin-bottom:4px">${t}</div><textarea class="rvt" id="rv-${f}" placeholder="${esc(ph)}" oninput="rvDr('${f}',this.value)">${esc(val(f))}</textarea></div>`).join("");
   const H=Array.isArray(cur.h)?cur.h:[],hist=H.length?`<details style="margin-top:12px"><summary style="cursor:pointer;font-size:13px">이전 버전 ${H.length}개 보기</summary>${H.map(v=>`<div style="margin-top:8px;padding:8px 10px;border:1px solid var(--bd);border-radius:8px;font-size:12.5px;line-height:1.55"><b>${rvD(v.t)}에 쓴 내용</b>${RV_F.map(([f,t])=>v[f]?`<div style="margin-top:4px"><span class="sub" style="margin:0">${t}</span><div style="white-space:pre-wrap">${esc(v[f])}</div></div>`:"").join("")}</div>`).join("")}</details>`:"";
-  return `<section class="card c12"><h2>① 종목별 투자 원칙</h2><p class="sub">산 이유, 깨지면 파는 조건, 목표를 적어 둡니다. 고칠 때마다 이전 버전이 남아서 "그때 왜 샀는지"를 나중에 다시 볼 수 있습니다. 수량·평단 같은 민감한 내용도 이 브라우저에만 저장됩니다.</p>
+  return `<section class="card c12"><h2>③ 투자 원칙</h2><p class="sub">종목마다 "산 이유 · 깨지면 판다 · 목표"를 적어 두는 곳입니다. 일지가 그때그때 한 행동의 기록이라면, 이건 그 종목에 대한 기본 입장입니다. 고칠 때마다 이전 버전이 남습니다. 내용은 이 브라우저에만 저장됩니다.</p>
    <div style="margin-top:10px">${chips}</div><h3 style="margin:8px 0 0;font-size:15px">${esc(k)}</h3>${fields}
    <div style="margin-top:12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button type="button" class="bpb" onclick="rvSaveTh()">저장</button><span class="sub" style="margin:0">${cur.t?"마지막 저장 "+rvD(cur.t):"아직 저장한 적 없음"}${dr.why!=null||dr.kill!=null||dr.goal!=null?" · 저장하지 않은 내용이 있습니다":""}${RVM?` · <b style="color:var(--tx)">${esc(RVM)}</b>`:""}</span></div>${hist}</section>`}
 function rvJudge(B,f){const L=f.t==="s"?B.sb:B.b,sell=f.t==="s";
@@ -2966,12 +2967,50 @@ function rvCk(R){const st=rvStale(),last=R.ck[0],ok=R.cd.ok;
   const head=last?`마지막 점검 <b>${rvD(last.t)}</b> · ${st.n===0?"오늘":st.n+"일 전"}${st.stale?` <span style="color:#e08a2b">· 점검할 때가 됐어요 (${RV_DAYS}일 기준)</span>`:""}`:`<span style="color:#e08a2b">아직 점검한 적이 없습니다</span>`;
   const list=RV_CK.map((t,i)=>`<label style="display:flex;gap:8px;align-items:flex-start;padding:5px 0;font-size:13.5px;cursor:pointer"><input type="checkbox" ${ok.includes(i)?"checked":""} onchange="rvCkT(${i},this.checked)" style="margin-top:3px"><span>${esc(t)}</span></label>`).join("");
   const hist=R.ck.length?`<h3 style="margin:16px 0 4px;font-size:14px">지난 점검</h3>${R.ck.slice(0,8).map(c=>{const miss=RV_CK.filter((_,i)=>!(c.ok||[]).includes(i));return `<div style="padding:7px 0;border-top:1px solid var(--bd);font-size:13px"><b>${rvD(c.t)}</b> · ${(c.ok||[]).length} / ${RV_CK.length} 확인${miss.length?`<div class="sub" style="margin:2px 0 0">못 한 것: ${miss.map(esc).join(" · ")}</div>`:""}${c.memo?`<div style="margin-top:3px;white-space:pre-wrap">${esc(c.memo)}</div>`:""}</div>`}).join("")}`:"";
-  return `<section class="card c12"><h2>③ 정기 점검</h2><p class="sub">한 달에 한 번, 아래를 하나씩 확인하고 기록합니다. ${RV_DAYS}일이 지나면 맨 위 알림 띠에 표시됩니다.</p><div style="margin-top:6px">${head}</div>
+  return `<section class="card c12"><h2>④ 정기 점검</h2><p class="sub">한 달에 한 번, 아래를 하나씩 확인하고 기록합니다. ${RV_DAYS}일이 지나면 맨 위 알림 띠에 표시됩니다.</p><div style="margin-top:6px">${head}</div>
    <div style="margin-top:8px">${list}</div><textarea class="rvt" style="margin-top:8px;min-height:60px" placeholder="이번 점검에서 느낀 점, 바꿀 것 (선택)" oninput="rvCkMemo(this.value)">${esc(R.cd.memo)}</textarea>
    <div style="margin-top:10px;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button type="button" class="bpb" onclick="rvCkDone()">이번 점검 완료로 기록</button><span class="sub" style="margin:0">확인 <b id="rv-cnt" style="color:var(--tx)">${ok.length} / ${RV_CK.length}</b>${RVC?` · <b style="color:var(--tx)">${esc(RVC)}</b>`:""}</span></div>${hist}</section>`}
+const RV_ACT={buy:["매수","#d9363e"],sell:["매도","#2f6fd1"],wait:["관망","#7a8699"],plan:["계획 변경","#8f6508"]},RV_CF={h:"확신 상",m:"확신 중",l:"확신 하"},RV_RDAYS=30;
+let RVE=null,RVR=null,RVF="",RVN=20,RVJM="";
+const rvToday=()=>lkKst(Date.now()),rvAge=e=>lkDays(Date.parse(e.d+"T00:00:00+09:00")),rvId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,5);
+function rvSortJ(){rvAll().jl.sort((a,b)=>a.d<b.d?1:a.d>b.d?-1:(b.t||0)-(a.t||0))}
+function rvDue(){const L=rvAll().jl.filter(e=>e.why&&!e.rv&&rvAge(e)>=RV_RDAYS);return{n:L.length,old:L.reduce((m,e)=>Math.max(m,rvAge(e)),0)}}
+function rvAuto(sym,f){const R=rvAll(),fid=[sym,f.d,f.p,f.s,f.t||"b"].join("|");if(R.jl.some(x=>x.fid===fid))return;
+  R.jl.unshift({id:rvId(),t:Date.now(),d:f.d,sym,act:f.t==="s"?"sell":"buy",conf:"",why:"",p:f.p,fid});rvSortJ();rvSv()}
+function rvJd(f,v){rvAll().jd[f]=v;rvSv()}
+function rvJAdd(){const R=rvAll(),j=R.jd,why=(j.why||"").trim();
+  if(!why){RVJM="이유를 한 줄이라도 적어 주세요";renderReview();return}
+  R.jl.unshift({id:rvId(),t:Date.now(),d:j.d||rvToday(),sym:j.sym||"",act:j.act||"wait",conf:j.conf||"m",why});rvSortJ();
+  R.jd={d:j.d,sym:j.sym,act:j.act,conf:j.conf};RVJM="일지에 추가했습니다";rvSv();renderReview();try{evSoon()}catch(e){}}
+function rvJFind(id){return rvAll().jl.find(e=>e.id===id)}
+function rvJEd(id){RVE=id;renderReview()}
+function rvJRo(id){RVR=id;renderReview()}
+function rvJWhy(id){const e=rvJFind(id),t=document.getElementById("rv-w-"+id);if(!e||!t)return;e.why=t.value.trim();RVE=null;rvSv();renderReview();try{evSoon()}catch(x){}}
+function rvJRv(id){const e=rvJFind(id),t=document.getElementById("rv-r-"+id);if(!e||!t)return;const v=t.value.trim();if(v)e.rv={t:Date.now(),txt:v};else delete e.rv;RVR=null;rvSv();renderReview();try{evSoon()}catch(x){}}
+function rvJDel(id){if(!confirm("이 일지 항목을 지울까요?"))return;const R=rvAll();R.jl=R.jl.filter(e=>e.id!==id);rvSv();renderReview();try{evSoon()}catch(x){}}
+function rvJRow(e){const A=RV_ACT[e.act]||RV_ACT.wait,n=rvAge(e),LK='style="color:var(--ac)"';
+  const head=`<b>${sd(e.d)}</b> ${e.sym?`<span class="rvc on" style="margin:0;padding:1px 9px;cursor:default;font-size:12px">${esc(e.sym)}</span>`:`<span class="sub" style="margin:0">시장 전체</span>`} <b style="color:${A[1]}">${A[0]}</b>${e.conf?` <span class="sub" style="margin:0">· ${RV_CF[e.conf]}</span>`:""}${e.p?` <span class="sub" style="margin:0">· 체결가 ${rvP(e.p)} (체결 기록에서 자동 생성)</span>`:""}`;
+  const body=(RVE===e.id||!e.why)?`<textarea class="rvt" style="margin-top:6px;min-height:56px" id="rv-w-${e.id}" placeholder="${e.p?"이때 왜 "+(e.act==="sell"?"팔았나요?":"샀나요?")+" 한두 줄이면 충분합니다":"이유"}">${esc(e.why)}</textarea><div style="margin-top:6px"><button type="button" class="bpb" onclick="rvJWhy('${e.id}')">저장</button></div>`
+    :`<div style="margin-top:4px;white-space:pre-wrap;font-size:13.5px;line-height:1.55">${esc(e.why)}</div>`;
+  let back="";
+  if(e.why){
+    if(e.rv&&RVR!==e.id)back=`<div style="margin-top:8px;padding:8px 10px;border-left:3px solid var(--ac);background:rgba(184,134,11,.07);border-radius:0 8px 8px 0;font-size:13px"><span class="sub" style="margin:0"><b>돌아본 기록</b> · ${rvD(e.rv.t)}</span><div style="white-space:pre-wrap;margin-top:2px">${esc(e.rv.txt)}</div></div>`;
+    else if(RVR===e.id||n>=RV_RDAYS)back=`<div style="margin-top:8px"><div class="sub" style="margin:0 0 4px">${n>=RV_RDAYS?`<b style="color:#e08a2b">돌아볼 때가 됐어요</b> · `:""}결과가 어땠나요? 그때 이유가 맞았나요? 다음에 바꿀 건?</div><textarea class="rvt" style="min-height:56px" id="rv-r-${e.id}">${esc(e.rv?e.rv.txt:"")}</textarea><div style="margin-top:6px"><button type="button" class="bpb" onclick="rvJRv('${e.id}')">돌아보기 저장</button></div></div>`;
+    else back=`<div class="sub" style="margin:6px 0 0">돌아보기: ${RV_RDAYS-n}일 뒤 · <a href="javascript:void 0" onclick="rvJRo('${e.id}')" ${LK}>지금 적기</a></div>`}
+  const tools=`<div class="sub" style="margin:6px 0 0">${e.why&&RVE!==e.id?`<a href="javascript:void 0" onclick="rvJEd('${e.id}')" ${LK}>이유 수정</a> · `:""}${e.rv&&RVR!==e.id?`<a href="javascript:void 0" onclick="rvJRo('${e.id}')" ${LK}>돌아본 기록 수정</a> · `:""}<a href="javascript:void 0" onclick="rvJDel('${e.id}')" ${LK}>삭제</a></div>`;
+  return `<div style="padding:10px 0;border-top:1px solid var(--bd)">${head}${body}${back}${tools}</div>`}
+function rvJr(R,syms){
+  const j=R.jd,sel=(id,opts,v,ch)=>`<select class="gsel" id="${id}" onchange="${ch}">${opts.map(([k,t])=>`<option value="${esc(k)}"${k===v?" selected":""}>${esc(t)}</option>`).join("")}</select>`;
+  const form=`<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px"><input type="date" class="gsel" value="${esc(j.d||rvToday())}" onchange="rvJd('d',this.value)">${sel("rv-js",[["","시장 전체·기타"]].concat(syms.map(k=>[k,k])),j.sym||"","rvJd('sym',this.value)")}${sel("rv-ja",Object.keys(RV_ACT).map(k=>[k,RV_ACT[k][0]]),j.act||"wait","rvJd('act',this.value)")}${sel("rv-jc",[["h","확신 상"],["m","확신 중"],["l","확신 하"]],j.conf||"m","rvJd('conf',this.value)")}</div>
+   <textarea class="rvt" id="rv-jw" style="margin-top:8px" placeholder="왜 이렇게 했나요? (사지 않고 기다리기로 했다면 그 이유도 한두 줄로)" oninput="rvJd('why',this.value)">${esc(j.why||"")}</textarea>
+   <div style="margin-top:8px;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button type="button" class="bpb" onclick="rvJAdd()">일지에 추가</button>${RVJM?`<span class="sub" style="margin:0"><b style="color:var(--tx)">${esc(RVJM)}</b></span>`:""}</div>`;
+  const all=R.jl,fs=[...new Set(all.map(e=>e.sym))],L=all.filter(e=>!RVF||(e.sym||"~")===RVF),due=rvDue(),empty=all.filter(e=>!e.why).length;
+  const sum=all.length?`<div class="sub" style="margin:14px 0 0">전체 ${all.length}건${empty?` · <span style="color:#e08a2b">이유 미작성 ${empty}건</span>`:""}${due.n?` · <span style="color:#e08a2b">돌아볼 때가 된 것 ${due.n}건</span>`:""}${fs.length>1?` · <select class="gsel" style="padding:2px 8px;font-size:12px" onchange="RVF=this.value;RVN=20;renderReview()"><option value="">모든 종목</option>${fs.map(k=>`<option value="${esc(k||"~")}"${(k||"~")===RVF?" selected":""}>${esc(k||"시장 전체")}</option>`).join("")}</select>`:""}</div>`:"";
+  const list=L.length?L.slice(0,RVN).map(rvJRow).join("")+(L.length>RVN?`<div style="padding-top:10px;border-top:1px solid var(--bd)"><button type="button" class="bpb" onclick="RVN+=20;renderReview()">더 보기 (${L.length-RVN}건)</button></div>`:""):(all.length?"":`<div class="sub" style="margin-top:12px;padding-top:10px;border-top:1px solid var(--bd)">아직 쓴 일지가 없습니다. 오늘 한 행동(또는 하지 않기로 한 것)을 한 줄 남겨 보세요.</div>`);
+  return `<section class="card c12"><h2>① 매매일지</h2><p class="sub">행동을 했거나, 일부러 하지 않기로 했을 때마다 이유를 한 줄 남깁니다. 한 달쯤 뒤 "그 판단이 맞았나"를 적으면 그게 복기입니다. 구간 매수·매도 카드에서 체결을 기록하면 여기에 항목이 자동으로 생기고, 이유만 적으면 됩니다.</p>${form}${sum}<div style="margin-top:6px">${list}</div></section>`}
 function renderReview(){const el=document.getElementById("v-review");if(!el)return;const R=rvAll(),syms=rvSyms();
   if(!RVS||!syms.includes(RVS))RVS=syms[0]||null;
-  el.innerHTML=`<section class="card c12"><h2>📝 복기</h2><p class="sub">내 투자 원칙을 적어 두고, 계획대로 실행했는지 보고, 정기적으로 점검하는 곳입니다. 이 탭의 내용은 이 브라우저에만 저장되고 서버나 공개 파일로 나가지 않으며, 백업 파일에는 포함됩니다.</p></section>`+rvTh(R,syms)+rvExec(syms)+rvCk(R)}
+  el.innerHTML=`<section class="card c12"><h2>📝 복기</h2><p class="sub">행동의 이유를 날짜별로 남기고, 한 달쯤 뒤 그 판단을 돌아보고, 계획대로 실행했는지와 투자 원칙을 점검하는 곳입니다. 이 탭의 내용은 이 브라우저에만 저장되고 서버나 공개 파일로 나가지 않으며, 백업 파일에는 포함됩니다.</p></section>`+rvJr(R,syms)+rvExec(syms)+rvTh(R,syms)+rvCk(R)}
 function setView(v){
   if(v!=="stock"&&v!=="memo"&&v!=="review")v="macro";
   $("v-macro").hidden=v!=="macro";$("v-stock").hidden=v!=="stock";$("v-memo").hidden=v!=="memo";$("tb-memo").classList.toggle("on",v==="memo");$("v-review").hidden=v!=="review";$("tb-review").classList.toggle("on",v==="review");
