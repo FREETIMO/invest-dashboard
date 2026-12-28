@@ -22,6 +22,7 @@ nav{position:sticky;top:env(safe-area-inset-top,0px);z-index:10;background:var(-
 .seg button.on{color:#111}
 .seg .pill{position:absolute;z-index:0;top:3px;bottom:3px;left:0;width:0;border-radius:99px;background:var(--ac);transition:transform .32s cubic-bezier(.4,0,.2,1),width .32s cubic-bezier(.4,0,.2,1);pointer-events:none}
 .seg .pill.noanim{transition:none}
+.seg button{white-space:nowrap}@media (max-width:520px){.seg button{padding:6px 9px;font-size:13px}}
 .gseg{position:relative;display:inline-flex;vertical-align:middle;background:var(--card);border:1px solid var(--bd);border-radius:99px;padding:3px}
 .gseg button{position:relative;z-index:1;border:0;background:none;color:var(--mut);font:inherit;font-size:12px;font-weight:600;padding:5px 12px;border-radius:99px;cursor:pointer;transition:color .25s ease;white-space:nowrap}
 .gseg button.on{color:#111}
@@ -53,6 +54,9 @@ nav{position:sticky;top:env(safe-area-inset-top,0px);z-index:10;background:var(-
 @media (max-width:760px){.postit{width:220px;font-size:12px;padding:12px 12px 10px;top:70px;right:20px}}
 @media print{.postit{display:none}}
 main#v-memo{display:block}main#v-memo[hidden]{display:none}
+.rvt{width:100%;min-height:74px;box-sizing:border-box;padding:8px 10px;border:1px solid var(--bd);border-radius:8px;background:transparent;color:var(--tx);font:inherit;font-size:13.5px;line-height:1.5;resize:vertical}
+.rvc{display:inline-flex;align-items:center;gap:5px;padding:4px 12px;border:1px solid var(--bd);border-radius:99px;background:transparent;color:var(--tx);font:inherit;font-size:13px;cursor:pointer;margin:0 6px 6px 0}.rvc.on{border-color:var(--ac);background:rgba(184,134,11,.14);font-weight:700}.rvc i{font-style:normal;font-size:11px;color:var(--mut)}
+.rvtb{width:100%;border-collapse:collapse;font-size:13px}.rvtb th,.rvtb td{padding:6px 8px;border-bottom:1px solid var(--bd);text-align:left;white-space:nowrap}.rvtb th{color:var(--mut);font-weight:600;font-size:12px}.rvw{overflow-x:auto}
 .gtool{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
 .gsel{padding:6px 10px;border:1px solid var(--bd);border-radius:99px;background:var(--card);color:var(--tx);font:inherit;font-size:13px}
 .gbadge{display:flex;gap:6px;align-items:center;font-size:11px;margin-bottom:3px}
@@ -270,7 +274,7 @@ main#v-stock{align-items:start}
 <body>
 <nav><div class="navin">
   <div class="l"><h1><img class="logo" src="apple-touch-icon.png" alt="" onerror="this.replaceWith(document.createTextNode('📊 '))">부자의 길</h1>
-    <div class="seg" role="tablist"><span class="pill" id="pill"></span><button id="tb-macro" class="on" role="tab" onclick="setView('macro')">🌐 매크로</button><button id="tb-stock" role="tab" onclick="setView('stock')">🔎 주식</button><button id="tb-memo" role="tab" onclick="setView('memo')">📷 기록</button></div></div>
+    <div class="seg" role="tablist"><span class="pill" id="pill"></span><button id="tb-macro" class="on" role="tab" onclick="setView('macro')">🌐 매크로</button><button id="tb-stock" role="tab" onclick="setView('stock')">🔎 주식</button><button id="tb-memo" role="tab" onclick="setView('memo')">📷 심리</button><button id="tb-review" role="tab" onclick="setView('review')">📝 복기</button></div></div>
   <span class="rt"><span id="bkw" style="position:relative"><button type="button" class="ghl" id="bkb" onclick="bkTog(event)" title="이 브라우저에만 저장된 데이터 백업·복원">백업<span id="bkd" style="display:none;width:7px;height:7px;border-radius:50%;background:#e08a2b;margin-left:5px;vertical-align:middle"></span></button><div id="bkp" class="bkp" hidden></div></span><a class="ghl" href="notes-tool.html" target="_blank" rel="noopener" title="종목 메모 입력 도구 열기">메모 입력 ↗</a><a class="ghl" href="https://github.com/FREETIMO/invest-dashboard" target="_blank" rel="noopener" title="GitHub 저장소 열기">GitHub ↗</a><a class="ghl" href="https://github.com/FREETIMO/invest-dashboard/actions/workflows/update.yml" target="_blank" rel="noopener" title="데이터 갱신 실행 목록 · Run workflow">갱신 실행 ↗</a><span class="badge" id="badge">샘플 데이터</span></span>
 </div></nav>
 <aside class="postit" id="postit" hidden aria-label="투자 명언"><span class="mn">📌 명언</span><ul class="ql" id="pq"></ul><div class="ft"><button type="button" id="pm" title="접기">▁ 접기</button></div></aside>
@@ -296,6 +300,7 @@ main#v-stock{align-items:start}
 </main>
 <main id="v-stock" hidden></main>
 <main id="v-memo" hidden></main>
+<main id="v-review" hidden></main>
 <div id="lb" hidden role="dialog" aria-modal="true"><button class="x" onclick="lbClose()" aria-label="닫기">✕</button><button class="pv" onclick="lbGo(-1)" aria-label="이전">‹</button><button class="nx" onclick="lbGo(1)" aria-label="다음">›</button><div class="bx"><img id="lbi" alt=""><div class="cp" id="lbc"></div></div></div>
 <div id="diag"></div>
 <div id="bkfoot"></div>
@@ -635,12 +640,14 @@ function evSoon(){
   const v=(window.__view||"macro");if(v==="memo"){el.hidden=true;return}
   let L=[],dl=()=>0,T0=0;
   if(EVD||EVS||EVN||STK){try{const r=evItems();T0=Date.parse(r.today);dl=d=>Math.round((Date.parse(d)-T0)/864e5);L=r.out.filter(x=>{const n=dl(x.d);return n>=0&&n<=3&&!/정부 계약 종료/.test(x.title)})}catch(e){L=[]}}
-  const SG=lkStale(),gk=Object.keys(SG);
-  if(!L.length&&!gk.length){el.hidden=true;return}
+  const SG=lkStale(),gk=Object.keys(SG);let rvc="";
+  try{const rs=rvStale();if(rs.stale)rvc=`<button type="button" class="it" onclick="setView('review')" title="누르면 복기 탭으로 이동합니다"><span class="dd s">점검</span>복기 정기 점검<small>${rs.n==null?"아직 한 적 없음":rs.n+"일 전"}</small></button>`}catch(e){}
+  const X=gk.length>0||!!rvc;
+  if(!L.length&&!X){el.hidden=true;return}
   const dn=n=>n===0?"오늘":n===1?"내일":"D-"+n,MAX=4,sh=L.slice(0,MAX);
   const lkc=gk.map(g=>{const a=SG[g],d=a.slice(0,2).map(x=>`${x.nm} ${x.n==null?"안 열어봄":x.n+"일 전"}`).join(" · ")+(a.length>2?` 외 ${a.length-2}`:"");
     return `<button type="button" class="it" onclick="lkGo('${a[0].k}')" title="누르면 해당 카드로 이동합니다"><span class="dd s">확인</span>${esc(g)} 링크<small>${esc(d)}</small></button>`}).join("");
-  el.innerHTML=`<span class="ttl">${L.length&&gk.length?"📅 곧 있는 일정 · 🔗 확인할 링크":L.length?"📅 곧 있는 일정":"🔗 확인할 링크"}</span>`+sh.map(x=>{const n=dl(x.d);return `<button type="button" class="it" onclick="evGo('${x.d}')" title="누르면 일정 달력에서 그날을 엽니다"><span class="dd ${n===0?"t":x.g}">${dn(n)}</span>${esc(x.title)}<small>${x.d.slice(5).replace("-","/")}${x.t?" "+x.t:""}</small></button>`}).join("")+(L.length>MAX?`<button type="button" class="more" onclick="evGo('${L[MAX].d}')">외 ${L.length-MAX}건</button>`:"")+lkc;
+  el.innerHTML=`<span class="ttl">${L.length&&X?"📅 곧 있는 일정 · 🔗 확인할 것":L.length?"📅 곧 있는 일정":"🔗 확인할 것"}</span>`+sh.map(x=>{const n=dl(x.d);return `<button type="button" class="it" onclick="evGo('${x.d}')" title="누르면 일정 달력에서 그날을 엽니다"><span class="dd ${n===0?"t":x.g}">${dn(n)}</span>${esc(x.title)}<small>${x.d.slice(5).replace("-","/")}${x.t?" "+x.t:""}</small></button>`}).join("")+(L.length>MAX?`<button type="button" class="more" onclick="evGo('${L[MAX].d}')">외 ${L.length-MAX}건</button>`:"")+lkc+rvc;
   el.hidden=false}
 function evGo(d){evOpen();const m=+d.slice(5,7),y=+d.slice(0,4);if(EVM){EVM.y=y;EVM.m=m;EVM.sel=d;evDraw()}}
 function evOpen(){const t=new Date(Date.now()+9*36e5).toISOString().slice(0,10);EVM={y:+t.slice(0,4),m:+t.slice(5,7),sel:null};
@@ -768,7 +775,7 @@ async function loadStocks(){
     STK=await r.json();stkState="ok";const o=(STK.order||Object.keys(STK.stocks)).filter(k=>STK.stocks[k]);
     if(!curSym||!STK.stocks[curSym])curSym=o[0]||null;
   }catch(e){stkState="data/stocks.json을 불러오지 못했습니다 ("+e.message+")"}
-  renderStock();
+  renderStock();if(window.__view==="review")try{renderReview()}catch(e){}
 }
 function pickStock(k){try{ntClose()}catch(e){}curSym=k;NT_CAT="전체";NT_Q="";NT_QALL=false;newsTag="전체";secTag="전체";conTag="전체";renderStock();window.scrollTo({top:0,behavior:"instant"})}
 function setRange(r){curRange=r;renderStock()}
@@ -2030,7 +2037,7 @@ function bpSpEdit(i,v){
 function bpSpDel(i){const B=bpGet(bpSym());B.sp.splice(i,1);bpSaveAll();bpDraw()}
 /* ===== 백업 메뉴 (상단) ===== */
 function bkInfo(){let bk=0;try{bk=+localStorage.getItem("bp_bk")||0}catch(e){}
-  const has=Object.values(bpAll()).some(b=>b&&((b.b&&b.b.length)||(b.sb&&b.sb.length)||(b.f&&b.f.length)||b.bud))||Object.keys(pfLoad()).length>0||Object.keys(ntAll()).length>0||Object.keys(rwAll()).length>0;
+  const has=Object.values(bpAll()).some(b=>b&&((b.b&&b.b.length)||(b.sb&&b.sb.length)||(b.f&&b.f.length)||b.bud))||Object.keys(pfLoad()).length>0||Object.keys(ntAll()).length>0||Object.keys(rwAll()).length>0||(()=>{try{const R=rvAll();return Object.keys(R.th).length>0||R.ck.length>0}catch(e){return false}})();
   return{has,bk,days:bk?Math.floor((Date.now()-bk)/864e5):null}}
 function bkFoot(){const f=$("bkfoot");if(!f)return;const I=bkInfo(),OR="#e08a2b";let t;
   if(!I.has)t="저장된 데이터가 없습니다.";
@@ -2042,7 +2049,7 @@ function bkFoot(){const f=$("bkfoot");if(!f)return;const I=bkInfo(),OR="#e08a2b"
 function bkRender(){bkFoot();const p=$("bkp"),d=$("bkd");if(!p)return;const I=bkInfo(),warn=I.has&&(!I.bk||I.days>=7);
   if(d)d.style.display=warn?"inline-block":"none";
   const st=!I.has?"아직 저장된 데이터가 없습니다.":!I.bk?'<span style="color:#e08a2b">⚠ 아직 백업한 적이 없습니다. 브라우저 데이터를 지우면 사라지므로 내보내기로 백업해 두세요.</span>':I.days>=7?`<span style="color:#e08a2b">⚠ 마지막 백업이 ${I.days}일 전입니다.</span>`:`마지막 백업: ${I.days?I.days+"일 전":"오늘"}`;
-  p.innerHTML=`<b>백업 · 복원</b><div class="sub" style="margin:4px 0 0">구간 매수 규칙·체결 기록, 포트폴리오 입력, 메모 확인 체크, 런웨이 가정이 이 브라우저에만 저장됩니다. 파일 하나에 모두 담깁니다.</div>
+  p.innerHTML=`<b>백업 · 복원</b><div class="sub" style="margin:4px 0 0">구간 매수 규칙·체결 기록, 포트폴리오 입력, 메모 확인 체크, 런웨이 가정, 복기 기록(투자 원칙·점검)이 이 브라우저에만 저장됩니다. 파일 하나에 모두 담깁니다.</div>
    <div class="r"><button class="bpb" onclick="bpExport()">내보내기(전체 백업)</button><label class="bpb" style="cursor:pointer">불러오기<input type="file" accept="application/json,.json" style="display:none" onchange="bpImport(this)"></label></div>
    <div>${st}</div>${typeof BPMSG==="string"&&BPMSG?`<div style="margin-top:4px">${esc(BPMSG)}</div>`:""}
    <div class="sub" style="margin:6px 0 0">파일에는 가격·금액이 들어 있으니 GitHub에는 올리지 마세요. 이전 buy-plan-backup.json도 불러올 수 있습니다.</div>`}
@@ -2052,7 +2059,7 @@ document.addEventListener("click",e=>{const p=$("bkp");if(p&&!p.hidden&&!p.conta
 document.addEventListener("keydown",e=>{if(e.key==="Escape"){const p=$("bkp");if(p&&!p.hidden)p.hidden=true}});
 function bpExport(){
   const A=bpAll(),o={};Object.keys(A).forEach(k=>{const B=A[k];if(B.b.length||B.f.length||B.bud||(B.sb&&B.sb.length))o[k]=B});
-  const out={v:2,saved:new Date().toISOString(),plans:o,pf:pfLoad(),nt:ntAll(),rw:rwAll()};
+  const out={v:2,saved:new Date().toISOString(),plans:o,pf:pfLoad(),nt:ntAll(),rw:rwAll()};try{const R=rvAll();if(Object.keys(R.th).length||R.ck.length)out.rv=R}catch(e){}
   const blob=new Blob([JSON.stringify(out,null,1)],{type:"application/json"}),a=document.createElement("a");
   a.href=URL.createObjectURL(blob);a.download="dashboard-backup.json";document.body.appendChild(a);a.click();a.remove();
   setTimeout(()=>URL.revokeObjectURL(a.href),3000);try{localStorage.setItem("bp_bk",String(Date.now()))}catch(e){}BPMSG="내려받았습니다(dashboard-backup.json).";bpDraw();bkRender();
@@ -2069,6 +2076,7 @@ function bpImport(inp){
         if(!had||confirm("지금 브라우저의 포트폴리오 입력을 파일 내용으로 덮어쓸까요?")){PF=j.pf;pfSave();extra.push("포트폴리오")}}
       if(j.nt&&typeof j.nt==="object"&&!Array.isArray(j.nt)&&Object.keys(j.nt).length){const C=ntAll();Object.keys(j.nt).forEach(k=>{C[k]=Object.assign({},C[k]||{},j.nt[k]||{})});try{localStorage.setItem(NT_KEY,JSON.stringify(C))}catch(e){}extra.push("메모 체크")}
       if(j.rw&&typeof j.rw==="object"&&!Array.isArray(j.rw)&&Object.keys(j.rw).length){RW=Object.assign(rwAll(),j.rw);rwSave();extra.push("런웨이 설정")}
+      if(j.rv&&typeof j.rv==="object"&&!Array.isArray(j.rv)&&(j.rv.th||j.rv.ck)){const R0=rvAll();if(!(Object.keys(R0.th).length||R0.ck.length)||confirm("지금 브라우저의 복기 기록(투자 원칙·점검)을 파일 내용으로 덮어쓸까요?")){RVX=j.rv;rvAll();rvSv();extra.push("복기 기록");try{if(window.__view==="review")renderReview()}catch(e){}}}
       try{localStorage.setItem("bp_bk",String(Date.now()))}catch(e){}
       BPMSG=n+"개 종목의 계획"+(extra.length?", "+extra.join(", "):"")+"을(를) 불러왔습니다";
     }catch(e){BPMSG="파일을 읽지 못했습니다"}
@@ -2814,7 +2822,7 @@ function _renderGallery(){
   const el=$("v-memo"),q=GALQ.trim().toLowerCase();
   GALV=(GAL||[]).filter(x=>(!q||((x.memo||"")+" "+(x.date||"")).toLowerCase().includes(q))&&(!GALM||moodSide(x)===GALM)&&(!GALS||+x.star===+GALS));
   const tool=`<div class="gtool"><input id="gq" type="search" placeholder="메모·날짜 검색" value="${esc(GALQ)}" oninput="GALQ=this.value;renderGallery();const i=$('gq');i.focus();i.setSelectionRange(i.value.length,i.value.length)"><span class="sub" style="margin:0">${GAL&&GAL.length?`총 ${GAL.length}장${q?` · 검색 결과 ${GALV.length}장`:""} · 사진을 누르면 크게 보입니다`:""}</span>${GAL&&GAL.length?`<select class="gsel" onchange="GALM=this.value;renderGallery()"><option value="">분위기 전체</option><option value="h" ${GALM==="h"?"selected":""}>열기</option><option value="c" ${GALM==="c"?"selected":""}>위축</option></select><select class="gsel" onchange="GALS=this.value;renderGallery()"><option value="">별 전체</option>${[5,3,2,1].map(n=>`<option value="${n}" ${+GALS===n?"selected":""}>${"★".repeat(n)} ${["","SNS","인플루언서","연예인","","밈·유행"][n]}</option>`).join("")}</select>`:""}<a class="lnk add" href="gallery-tool.html" target="_blank" rel="noopener">＋ 사진 추가</a></div>`;
-  if(!GAL||!GAL.length){el.innerHTML=`<section class="card" style="grid-column:1/-1"><h2>기록</h2><p class="sub">아직 등록된 사진이 없습니다. 저장소 루트의 <code>gallery.json</code>에 <code>{"date":"2026-12-05","memo":"메모","img":"gallery/파일이름.webp"}</code> 형태로 한 건씩 추가하고, 사진 파일은 <code>gallery/</code> 폴더에 올리면 여기에 나타납니다. 사진 줄이기·목록 만들기는 <a class="lnk" href="gallery-tool.html" target="_blank" rel="noopener">＋ 사진 추가 (사진 준비 도구)</a></p></section>`;return}
+  if(!GAL||!GAL.length){el.innerHTML=`<section class="card" style="grid-column:1/-1"><h2>심리</h2><p class="sub">아직 등록된 사진이 없습니다. 저장소 루트의 <code>gallery.json</code>에 <code>{"date":"2026-12-05","memo":"메모","img":"gallery/파일이름.webp"}</code> 형태로 한 건씩 추가하고, 사진 파일은 <code>gallery/</code> 폴더에 올리면 여기에 나타납니다. 사진 줄이기·목록 만들기는 <a class="lnk" href="gallery-tool.html" target="_blank" rel="noopener">＋ 사진 추가 (사진 준비 도구)</a></p></section>`;return}
   const mo=d=>{const m=/^(\d{4})-(\d{2})/.exec(d||"");return m?m[1]+"-"+m[2]:"날짜 없음"},lab=k=>k==="날짜 없음"?k:k.slice(0,4)+"년 "+(+k.slice(5))+"월";
   const G=[];GALV.forEach((x,i)=>{const k=mo(x.date);let g=G[G.length-1];if(!g||g.k!==k){g={k,a:[]};G.push(g)}g.a.push([x,i])});
   const chips=G.length>1?`<div class="gchips">${G.map(g=>`<a href="#gm-${g.k}" onclick="document.getElementById('gm-${g.k}').scrollIntoView({behavior:'smooth',block:'start'});return false">${lab(g.k)} ${g.a.length}</a>`).join("")}</div>`:"";
@@ -2908,19 +2916,76 @@ function lbGo(d){if(!GALV.length)return;lbI=(lbI+d+GALV.length)%GALV.length;lbSh
 let galRz;addEventListener("resize",()=>{clearTimeout(galRz);galRz=setTimeout(()=>{if(GAL&&GAL.length&&!$("v-memo").hidden){const W=innerWidth,c=W>980?5:W>640?3:2;if(c!==GALC)renderGallery()}},150)});
 document.addEventListener("keydown",e=>{if($("lb").hidden)return;if(e.key==="Escape")lbClose();else if(e.key==="ArrowLeft")lbGo(-1);else if(e.key==="ArrowRight")lbGo(1)});
 $("lb").addEventListener("click",e=>{if(e.target===$("lb"))lbClose()});
+// ===== 복기 탭 (이 브라우저에만 저장: localStorage "rv_v1" = {th:종목별 원칙, ck:점검 기록, dr:작성 중 초안, cd:이번 점검 체크}) =====
+const RV_CK=["각 종목의 '산 이유'가 아직 유효하다","'깨지면 판다' 조건에 해당하는 일이 없었다","이번 달 공시·뉴스(증자·실적·계약)를 확인했다","구간 매수·매도를 계획대로 실행했다","한 종목에 비중이 너무 쏠려 있지 않다","백업 파일을 새로 받아 두었다"],RV_DAYS=30,RV_F=[["why","산 이유","왜 이 종목을 샀는가 (이 이야기가 맞아야 계속 들고 갑니다)"],["kill","깨지면 판다 · 재검토 조건","어떤 일이 생기면 팔거나 다시 따져 볼지 (숫자·사건으로 구체적으로)"],["goal","목표","언제까지 무엇을 기대하는가 (가격·기간·산업 이벤트)"]];
+let RVX=null,RVS=null,RVM="",RVC="";
+function rvAll(){if(RVX)return RVX;try{RVX=JSON.parse(localStorage.getItem("rv_v1")||"{}")||{}}catch(e){RVX={}}
+  RVX.th=RVX.th&&typeof RVX.th==="object"&&!Array.isArray(RVX.th)?RVX.th:{};RVX.ck=Array.isArray(RVX.ck)?RVX.ck:[];RVX.dr=RVX.dr&&typeof RVX.dr==="object"&&!Array.isArray(RVX.dr)?RVX.dr:{};
+  RVX.cd=RVX.cd&&typeof RVX.cd==="object"?RVX.cd:{};RVX.cd.ok=Array.isArray(RVX.cd.ok)?RVX.cd.ok:[];RVX.cd.memo=String(RVX.cd.memo||"");return RVX}
+function rvSv(){try{localStorage.setItem("rv_v1",JSON.stringify(RVX))}catch(e){RVM="저장하지 못했습니다(브라우저 저장소가 막혀 있음)"}}
+function rvStale(){const R=rvAll(),t=R.ck[0]&&R.ck[0].t,n=t?lkDays(t):null;return{n,stale:n==null||n>=RV_DAYS}}
+function rvSyms(){const o=[],add=k=>{if(k&&k[0]!=="$"&&!o.includes(k))o.push(k)};
+  try{if(STK&&STK.stocks)(STK.order||Object.keys(STK.stocks)).forEach(k=>STK.stocks[k]&&add(k))}catch(e){}
+  try{Object.keys(bpAll()).forEach(add)}catch(e){}try{Object.keys(pfLoad()).forEach(add)}catch(e){}Object.keys(rvAll().th).forEach(add);return o}
+const rvD=t=>sd(lkKst(t)),rvP=v=>"$"+(+v).toFixed(2),rvQ=v=>(+v).toLocaleString("en-US",{maximumFractionDigits:4});
+function rvSel(k){RVS=k;RVM="";RVC="";renderReview()}
+function rvDr(f,v){const R=rvAll();if(!RVS)return;(R.dr[RVS]=R.dr[RVS]||{})[f]=v;rvSv()}
+function rvSaveTh(){const R=rvAll(),k=RVS;if(!k)return;const cur=R.th[k]||{},nw={};
+  RV_F.forEach(([f])=>{const e=document.getElementById("rv-"+f);nw[f]=e?e.value.trim():(cur[f]||"")});
+  if(!nw.why&&!nw.kill&&!nw.goal){RVM="내용을 적어 주세요";renderReview();return}
+  if(RV_F.every(([f])=>(cur[f]||"")===nw[f])){RVM="바뀐 내용이 없습니다";delete R.dr[k];rvSv();renderReview();return}
+  const h=Array.isArray(cur.h)?cur.h.slice():[];
+  if(cur.t&&(cur.why||cur.kill||cur.goal))h.unshift({t:cur.t,why:cur.why||"",kill:cur.kill||"",goal:cur.goal||""});
+  R.th[k]={why:nw.why,kill:nw.kill,goal:nw.goal,t:Date.now(),h:h.slice(0,30)};delete R.dr[k];RVM="저장했습니다";rvSv();renderReview()}
+function rvTh(R,syms){
+  if(!syms.length)return `<section class="card c12"><h2>① 종목별 투자 원칙</h2><p class="sub">종목 목록을 불러오는 중이거나, 아직 종목이 없습니다.</p></section>`;
+  const k=RVS,cur=R.th[k]||{},dr=R.dr[k]||{},val=f=>dr[f]!=null?dr[f]:(cur[f]||"");
+  const chips=syms.map(x=>{const th=R.th[x],has=th&&(th.why||th.kill||th.goal);return `<button type="button" class="rvc${x===k?" on":""}" onclick="rvSel('${esc(x)}')">${esc(x)} <i>${has?"✓ "+rvD(th.t):"미작성"}</i></button>`}).join("");
+  const fields=RV_F.map(([f,t,ph])=>`<div style="margin-top:10px"><div style="font-size:13.5px;font-weight:700;margin-bottom:4px">${t}</div><textarea class="rvt" id="rv-${f}" placeholder="${esc(ph)}" oninput="rvDr('${f}',this.value)">${esc(val(f))}</textarea></div>`).join("");
+  const H=Array.isArray(cur.h)?cur.h:[],hist=H.length?`<details style="margin-top:12px"><summary style="cursor:pointer;font-size:13px">이전 버전 ${H.length}개 보기</summary>${H.map(v=>`<div style="margin-top:8px;padding:8px 10px;border:1px solid var(--bd);border-radius:8px;font-size:12.5px;line-height:1.55"><b>${rvD(v.t)}에 쓴 내용</b>${RV_F.map(([f,t])=>v[f]?`<div style="margin-top:4px"><span class="sub" style="margin:0">${t}</span><div style="white-space:pre-wrap">${esc(v[f])}</div></div>`:"").join("")}</div>`).join("")}</details>`:"";
+  return `<section class="card c12"><h2>① 종목별 투자 원칙</h2><p class="sub">산 이유, 깨지면 파는 조건, 목표를 적어 둡니다. 고칠 때마다 이전 버전이 남아서 "그때 왜 샀는지"를 나중에 다시 볼 수 있습니다. 수량·평단 같은 민감한 내용도 이 브라우저에만 저장됩니다.</p>
+   <div style="margin-top:10px">${chips}</div><h3 style="margin:8px 0 0;font-size:15px">${esc(k)}</h3>${fields}
+   <div style="margin-top:12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button type="button" class="bpb" onclick="rvSaveTh()">저장</button><span class="sub" style="margin:0">${cur.t?"마지막 저장 "+rvD(cur.t):"아직 저장한 적 없음"}${dr.why!=null||dr.kill!=null||dr.goal!=null?" · 저장하지 않은 내용이 있습니다":""}${RVM?` · <b style="color:var(--tx)">${esc(RVM)}</b>`:""}</span></div>${hist}</section>`}
+function rvJudge(B,f){const L=f.t==="s"?B.sb:B.b,sell=f.t==="s";
+  if(!L.length)return{s:"na",t:(sell?"매도":"매수")+" 구간 없음"};
+  if(L.some(x=>bpIn(B,x,f.p,L)))return{s:"in",t:"계획 구간 안"};
+  let best=null;L.forEach(x=>{const lo=bpLo(x),hi=bpHi(x);let d,dir;if(f.p<lo){d=(1-f.p/lo)*100;dir="낮음"}else{d=(f.p/hi-1)*100;dir="높음"}if(!best||d<best.d)best={d,dir,x}});
+  const x=best.x;return{s:"out",t:`구간 밖 · 가장 가까운 구간(${x.l>0?rvP(x.l):"0"}~${x.h==null?"∞":rvP(x.h)})보다 ${best.d.toFixed(1)}% ${best.dir}`}}
+function rvExec(syms){
+  const A=bpAll(),rows=[];syms.forEach(k=>{const b=A[k];if(!b)return;const B=bpGet(k);if(!(B.b.length||B.sb.length||B.f.length))return;
+    const c={bi:0,bo:0,si:0,so:0};B.f.forEach(f=>{const j=rvJudge(B,f);if(j.s==="na")return;(f.t==="s"?(j.s==="in"?c.si++:c.so++):(j.s==="in"?c.bi++:c.bo++))});rows.push({k,B,c})});
+  if(!rows.length)return `<section class="card c12"><h2>② 계획 대비 실행</h2><p class="sub">저장된 구간 규칙·체결 기록이 없습니다. 주식 탭의 구간 매수·매도 카드에 규칙과 체결을 기록하면 여기서 계획대로 했는지 비교합니다.</p></section>`;
+  const cell=(i,o)=>i+o?`${i+o}건 중 <b>${i}</b>건 안${o?` · <b style="color:#e08a2b">${o}건 밖</b>`:""}`:`<span class="sub" style="margin:0">없음</span>`;
+  const sum=`<div class="rvw"><table class="rvtb"><tr><th>종목</th><th>매수 체결</th><th>매도 체결</th></tr>${rows.map(r=>`<tr><td><a href="javascript:void 0" onclick="rvSel('${esc(r.k)}')" style="color:var(--ac)"><b>${esc(r.k)}</b></a></td><td>${cell(r.c.bi,r.c.bo)}</td><td>${cell(r.c.si,r.c.so)}</td></tr>`).join("")}</table></div>`;
+  const sel=rows.find(r=>r.k===RVS),det=sel?(sel.B.f.length?`<h3 style="margin:14px 0 4px;font-size:14px">${esc(sel.k)} 체결 내역</h3><div class="rvw"><table class="rvtb"><tr><th>날짜</th><th>구분</th><th>체결가</th><th>수량</th><th>계획 구간과 비교</th></tr>${sel.B.f.map(f=>{const j=rvJudge(sel.B,f);return `<tr><td>${sd(f.d)}</td><td>${f.t==="s"?"매도":"매수"}</td><td>${rvP(f.p)}</td><td>${rvQ(f.s)}</td><td style="color:${j.s==="in"?"#2f9e5b":j.s==="out"?"#e08a2b":"var(--mut)"}">${j.s==="in"?"✓ ":j.s==="out"?"△ ":""}${esc(j.t)}</td></tr>`}).join("")}</table></div>`:`<div class="sub" style="margin-top:12px">${esc(sel.k)}에는 체결 기록이 없습니다.</div>`):`<div class="sub" style="margin-top:12px">위 표의 종목 이름을 누르면 체결 내역을 봅니다. (지금 선택한 종목 ${esc(RVS||"-")}에는 저장된 구간·체결이 없습니다)</div>`;
+  return `<section class="card c12"><h2>② 계획 대비 실행</h2><p class="sub">구간 매수·매도 카드에 기록한 체결이 내가 정한 구간 안에서 이뤄졌는지 봅니다. 지금 저장된 구간 기준이라, 구간을 나중에 고쳤다면 과거 체결도 새 구간으로 판정됩니다. 구간 밖이 곧 잘못은 아니고, "왜 벗어났는지" 떠올려 보라는 표시입니다.</p>${sum}${det}</section>`}
+function rvCkT(i,on){const R=rvAll(),a=R.cd.ok.filter(x=>x!==i);if(on)a.push(i);R.cd.ok=a.sort();rvSv();const e=document.getElementById("rv-cnt");if(e)e.textContent=a.length+" / "+RV_CK.length}
+function rvCkMemo(v){rvAll().cd.memo=v;rvSv()}
+function rvCkDone(){const R=rvAll();R.ck.unshift({t:Date.now(),ok:R.cd.ok.slice(),memo:R.cd.memo.trim()});R.ck=R.ck.slice(0,36);R.cd={ok:[],memo:""};RVC="이번 점검을 기록했습니다";rvSv();renderReview();try{evSoon()}catch(e){}}
+function rvCk(R){const st=rvStale(),last=R.ck[0],ok=R.cd.ok;
+  const head=last?`마지막 점검 <b>${rvD(last.t)}</b> · ${st.n===0?"오늘":st.n+"일 전"}${st.stale?` <span style="color:#e08a2b">· 점검할 때가 됐어요 (${RV_DAYS}일 기준)</span>`:""}`:`<span style="color:#e08a2b">아직 점검한 적이 없습니다</span>`;
+  const list=RV_CK.map((t,i)=>`<label style="display:flex;gap:8px;align-items:flex-start;padding:5px 0;font-size:13.5px;cursor:pointer"><input type="checkbox" ${ok.includes(i)?"checked":""} onchange="rvCkT(${i},this.checked)" style="margin-top:3px"><span>${esc(t)}</span></label>`).join("");
+  const hist=R.ck.length?`<h3 style="margin:16px 0 4px;font-size:14px">지난 점검</h3>${R.ck.slice(0,8).map(c=>{const miss=RV_CK.filter((_,i)=>!(c.ok||[]).includes(i));return `<div style="padding:7px 0;border-top:1px solid var(--bd);font-size:13px"><b>${rvD(c.t)}</b> · ${(c.ok||[]).length} / ${RV_CK.length} 확인${miss.length?`<div class="sub" style="margin:2px 0 0">못 한 것: ${miss.map(esc).join(" · ")}</div>`:""}${c.memo?`<div style="margin-top:3px;white-space:pre-wrap">${esc(c.memo)}</div>`:""}</div>`}).join("")}`:"";
+  return `<section class="card c12"><h2>③ 정기 점검</h2><p class="sub">한 달에 한 번, 아래를 하나씩 확인하고 기록합니다. ${RV_DAYS}일이 지나면 맨 위 알림 띠에 표시됩니다.</p><div style="margin-top:6px">${head}</div>
+   <div style="margin-top:8px">${list}</div><textarea class="rvt" style="margin-top:8px;min-height:60px" placeholder="이번 점검에서 느낀 점, 바꿀 것 (선택)" oninput="rvCkMemo(this.value)">${esc(R.cd.memo)}</textarea>
+   <div style="margin-top:10px;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button type="button" class="bpb" onclick="rvCkDone()">이번 점검 완료로 기록</button><span class="sub" style="margin:0">확인 <b id="rv-cnt" style="color:var(--tx)">${ok.length} / ${RV_CK.length}</b>${RVC?` · <b style="color:var(--tx)">${esc(RVC)}</b>`:""}</span></div>${hist}</section>`}
+function renderReview(){const el=document.getElementById("v-review");if(!el)return;const R=rvAll(),syms=rvSyms();
+  if(!RVS||!syms.includes(RVS))RVS=syms[0]||null;
+  el.innerHTML=`<section class="card c12"><h2>📝 복기</h2><p class="sub">내 투자 원칙을 적어 두고, 계획대로 실행했는지 보고, 정기적으로 점검하는 곳입니다. 이 탭의 내용은 이 브라우저에만 저장되고 서버나 공개 파일로 나가지 않으며, 백업 파일에는 포함됩니다.</p></section>`+rvTh(R,syms)+rvExec(syms)+rvCk(R)}
 function setView(v){
-  if(v!=="stock"&&v!=="memo")v="macro";
-  $("v-macro").hidden=v!=="macro";$("v-stock").hidden=v!=="stock";$("v-memo").hidden=v!=="memo";$("tb-memo").classList.toggle("on",v==="memo");
+  if(v!=="stock"&&v!=="memo"&&v!=="review")v="macro";
+  $("v-macro").hidden=v!=="macro";$("v-stock").hidden=v!=="stock";$("v-memo").hidden=v!=="memo";$("tb-memo").classList.toggle("on",v==="memo");$("v-review").hidden=v!=="review";$("tb-review").classList.toggle("on",v==="review");
   const first=!window.__pillInit;window.__pillInit=1;window.__view=v;try{evSoon()}catch(e){}
   $("tb-macro").classList.toggle("on",v==="macro");$("tb-stock").classList.toggle("on",v==="stock");
   movePill(!first);
   try{history.replaceState(null,"","#"+v)}catch(e){}
   try{localStorage.setItem("view",v)}catch(e){}
   if(v==="stock"){if(stkState==="ok")renderStock();else loadStocks()}
+  if(v==="review"){if(stkState==="idle")loadStocks();renderReview()}
   if(v==="memo"){if(GAL===null)loadGallery();else if(GAL.length)renderGallery()}   // 숨겨진 동안 그려졌으면 폭·선택 표시가 틀어지므로 보일 때 다시 그림
   window.scrollTo(0,0);
 }
-(function(){let v=location.hash.slice(1);if(v!=="macro"&&v!=="stock"&&v!=="memo"){try{v=localStorage.getItem("view")}catch(e){}}setView(v)})();
+(function(){let v=location.hash.slice(1);if(v!=="macro"&&v!=="stock"&&v!=="memo"&&v!=="review"){try{v=localStorage.getItem("view")}catch(e){}}setView(v)})();
 async function liveFx(){
   const srcs=[
     async()=>{const j=await(await fetch("https://api.frankfurter.dev/v1/latest?base=USD&symbols=KRW,JPY")).json();return{krw:j.rates.KRW,jpy:j.rates.JPY,t:j.date}},
