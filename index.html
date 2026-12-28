@@ -283,7 +283,7 @@ main#v-stock{align-items:start}
 <div id="alert" class="alert" hidden></div>
 <div id="evsoon" class="evsoon" hidden></div>
 <main id="v-macro">
-  <section class="card c12 stknav"><a href="#" class="chip" data-t="phase" onclick="goTo('phase');return false">시장 국면</a><a href="#" class="chip" data-t="mn-heat" onclick="goTo('mn-heat');return false">① 시장 열기</a><a href="#" class="chip" data-t="mn-val" onclick="goTo('mn-val');return false">② 밸류에이션</a><a href="#" class="chip" data-t="mn-fx" onclick="goTo('mn-fx');return false">③ 환율</a><a href="#" class="chip" data-t="mn-rate" onclick="goTo('mn-rate');return false">④ 금리</a><a href="#" class="chip" data-t="mn-com" onclick="goTo('mn-com');return false">⑤ 원자재</a><a href="#" class="chip" data-t="mn-econ" onclick="goTo('mn-econ');return false">⑥ 경기·물가</a><a href="#" class="chip" data-t="mn-dxy" onclick="goTo('mn-dxy');return false">⑦ 달러·위험선호</a></section>
+  <section class="card c12 stknav"><a href="#" class="chip" data-t="phase" onclick="goTo('phase');return false">시장 국면</a><a href="#" class="chip" data-t="mn-heat" onclick="goTo('mn-heat');return false">① 시장 열기</a><a href="#" class="chip" data-t="mn-val" onclick="goTo('mn-val');return false">② 밸류에이션</a><a href="#" class="chip" data-t="mn-fx" onclick="goTo('mn-fx');return false">③ 환율</a><a href="#" class="chip" data-t="mn-rate" onclick="goTo('mn-rate');return false">④ 금리</a><a href="#" class="chip" data-t="mn-com" onclick="goTo('mn-com');return false">⑤ 원자재</a><a href="#" class="chip" data-t="mn-econ" onclick="goTo('mn-econ');return false">⑥ 경기·물가</a><a href="#" class="chip" data-t="mn-dxy" onclick="goTo('mn-dxy');return false">⑦ 달러·위험선호</a><a href="#" class="chip" data-t="mn-brd" onclick="goTo('mn-brd');return false">⑧ 시장 내부</a></section>
   <section class="card c12" id="phase"></section>
   <section id="mn-heat" class="card c7"><h2>① 시장 열기 지표</h2><p class="sub">투자자예탁금·신용융자·VIX·하이일드 스프레드의 현재 수치와 평균 비교 (한국 지표 1년, 미국 지표 5년)</p><div id="heatbox"></div><div id="mk" class="row2"></div></section>
   <section id="mn-val" class="card c5"><h2>② 미국 증시 밸류에이션</h2><h3 style="font-size:14px;margin:10px 0 2px">2-1 MM Bull &amp; Bear 지표</h3><p class="sub">MacroMicro US Bull and Bear Indicator · 월 1회 갱신</p><span class="lkb"><a class="lnk" data-lk="mm" href="https://en.macromicro.me/collections/34/us-stock-relative/142681/us-mm-bull-and-bear-indicator" target="_blank" rel="noopener">원본 차트 보기 ↗</a><div class="sub lkw" data-lkw="mm"></div></span>
@@ -300,6 +300,7 @@ main#v-stock{align-items:start}
   <section id="mn-com" class="card c12"><h2>⑤ 원자재 (금·은·WTI 원유·구리)</h2><p class="sub">금·은·구리는 COMEX 선물, WTI는 NYMEX 선물의 최근월물 연속 시세(야후 파이낸스) · 6개월·1년·5년 · 현물 가격과 차이가 있을 수 있고 하루 1회 갱신</p><div id="cm" class="row"></div></section>
   <section id="mn-econ" class="card c12"><h2>⑥ 경기·물가·정책금리·유동성</h2><p class="sub">미국 물가·고용·실질금리·M2(FRED) · 연준·한국은행 기준금리 · 월간 지표는 최근 1년 · 발표 시차가 있어 최신 달이 아닐 수 있음</p><div id="ec" class="row"></div></section>
   <section id="mn-dxy" class="card c12"><h2>⑦ 달러·위험선호</h2><p class="sub">달러 인덱스(DXY, 달러 강세 여부) · 비트코인(위험자산 선호 척도) · 6개월·1년·5년 · 야후 파이낸스, 비트코인은 주말에도 거래되어 매일 값이 있음</p><div id="xa" class="row"></div></section>
+  <section id="mn-brd" class="card c12"><details open><summary style="cursor:pointer;list-style-position:inside"><h2 style="display:inline">⑧ 시장 내부 <span class="sub" style="margin:0">섹터 · 대형/소형 · 성장/가치 · 시장 폭</span></h2></summary><div id="brd"></div></details></section>
 </main>
 <main id="v-stock" hidden></main>
 <main id="v-memo" hidden></main>
@@ -703,11 +704,31 @@ function lkGo(k){try{if((window.__view||"macro")!=="macro")setView("macro")}catc
   setTimeout(()=>{const el=document.querySelector(`[data-lkw="${k}"]`),sec=el&&el.closest("section");if(sec)sec.scrollIntoView({behavior:"smooth",block:"start"})},60)}
 document.addEventListener("click",e=>{const a=e.target.closest&&e.target.closest("a[data-lk]");if(!a)return;const L=lkLoad();L[a.dataset.lk]=Date.now();try{localStorage.setItem("lk_v1",JSON.stringify(L))}catch(x){}lkRender()});
 window.addEventListener("load",()=>{try{lkRender()}catch(e){}});
+/* ===== ⑧ 시장 내부 (data.brd: collect.py의 breadth) ===== */
+let BRP="3m";const BRP_L=[["1w","1주"],["1m","1개월"],["3m","3개월"],["6m","6개월"],["ytd","올해"],["1y","1년"]];
+const BRD_TXT={"RSP":["동일가중이 더 많이 올랐습니다: 상승이 여러 종목으로 넓게 퍼져 있습니다","동일가중이 덜 올랐습니다: 소수 대형주가 지수를 끌고 가는 좁은 장입니다"],
+  "IWM":["소형주가 더 강합니다: 위험을 감수하는 분위기이거나 경기 낙관 쪽입니다","대형주가 더 강합니다: 소형주는 상대적으로 약해 위험 회피 쪽입니다"],
+  "IWF":["성장주가 더 강합니다","가치주가 더 강합니다"],
+  "XLY":["경기소비재가 더 강합니다: 소비·경기 낙관 쪽입니다","필수소비재가 더 강합니다: 방어적인 쪽입니다"]};
+function brdSet(k){BRP=k;try{brdDraw()}catch(e){}}
+function brdDraw(){const e=$("brd");if(e)e.innerHTML=brdHtml(C("--up"),C("--dn"),C("--ac"),C("--mut"))}
+function brdHtml(up,dn,ac,mut){const B=DATA&&DATA.brd;
+  if(!B||!B.sec||!B.sec.length)return `<p class="sub" style="margin-top:8px">아직 데이터가 없습니다. collect.py를 올리고 update-data를 한 번 실행하면 표시됩니다.</p>`;
+  const k=BRP,pc=v=>v==null?"-":(v>=0?"+":"−")+Math.abs(v).toFixed(1)+"%",col=v=>v==null?mut:v>=0?up:dn,bm=B.bm&&B.bm.r?B.bm.r[k]:null;
+  const S=B.sec.filter(x=>x.r&&x.r[k]!=null).sort((a,b)=>b.r[k]-a.r[k]),mx=Math.max(1,...S.map(x=>Math.abs(x.r[k])));
+  const beat=bm==null?null:S.filter(x=>x.r[k]>bm).length;
+  const btn=`<div class="tabs" style="margin:8px 0 0">${BRP_L.map(([a,t])=>`<button class="${a===k?"on":""}" onclick="brdSet('${a}')">${t}</button>`).join("")}</div>`;
+  const rows=S.map(x=>{const v=x.r[k],w=Math.abs(v)/mx*50;return `<div style="display:grid;grid-template-columns:118px 1fr 62px 66px;gap:8px;align-items:center;padding:3px 0;font-size:13px"><span>${esc(x.n)} <span class="sub" style="margin:0;font-size:11px">${x.sym}</span></span><div style="position:relative;height:14px"><div style="position:absolute;left:50%;top:0;bottom:0;width:1px;background:var(--bd)"></div><div style="position:absolute;top:2px;height:10px;border-radius:3px;background:${col(v)};${v>=0?`left:50%;width:${w}%`:`right:50%;width:${w}%`}"></div></div><b style="text-align:right;color:${col(v)}">${pc(v)}</b><span class="sub" style="margin:0;text-align:right;font-size:11.5px">${bm==null?"":(v-bm>=0?"+":"−")+Math.abs(v-bm).toFixed(1)+"%p"}</span></div>`}).join("");
+  const sumTxt=beat==null?"":`<div style="margin-top:8px;font-size:13.5px">11개 섹터 중 <b>${beat}개</b>가 같은 기간 S&amp;P 500(${pc(bm)})보다 더 올랐습니다. 이 숫자가 적으면 소수 섹터가 지수를 끌고 가는 장입니다.</div>`;
+  const pairs=(B.pairs||[]).map(p=>{const v=p.r&&p.r[k],t=BRD_TXT[p.a],say=v==null||!t?"":v>=0?t[0]:t[1];
+    return `<div class="mini"><div class="sub" style="margin:0">${esc(p.n)}</div><div class="big" style="color:${col(v)}">${pc(v)}</div><div class="sub" style="margin:2px 0 4px">${BRP_L.find(x=>x[0]===k)[1]} 동안 ${esc(p.a)} ÷ ${esc(p.b)} 비율의 변화</div>${spark(p.v,col(v))}<div style="font-size:12.5px;margin-top:4px">${esc(say)}</div></div>`}).join("");
+  return `<p class="sub" style="margin-top:6px">${esc(B.asof||"")} 기준 · 야후 파이낸스 ETF(SPDR 섹터·RSP·IWM·IWF·IWD) 배당 포함 수익률 · 오른쪽 숫자는 S&amp;P 500(SPY) 대비 차이(%p)</p>${btn}<div style="margin-top:10px">${rows}</div>${sumTxt}<h3 style="font-size:14px;margin:16px 0 6px">시장 내부 흐름 (비율의 변화) <span class="sub" style="margin:0;font-weight:400">큰 숫자는 선택한 기간, 작은 차트는 최근 1년 비율</span></h3><div class="row">${pairs}</div><div class="sub" style="margin:10px 0 0">이 카드는 지수가 오르는 속이 어떤지 보는 참고용이고, 매수·매도 신호가 아닙니다. ETF 기준이라 실제 지수와 차이가 있을 수 있고, 데이터는 지연·누락될 수 있습니다.</div>`}
 function render(){const y=window.scrollY;render0();if(Math.abs(window.scrollY-y)>1)window.scrollTo({top:y,behavior:"instant"})}
 function render0(){
   HV.length=0;
   const up=C("--up"),dn=C("--dn"),ac=C("--ac"),mut=C("--mut"),bd=C("--bd"),tx=C("--tx");
   try{$("phase").innerHTML=phaseCard(up,dn,ac,mut)}catch(e){$("phase").innerHTML=""}
+  try{brdDraw()}catch(e){}
   // 0
   const H=DATA.heat;
   $("heatbox").innerHTML=H?(H.stale?`<div class="sub" style="margin:0 0 6px;color:#d4570f">⚠ 이번 수집에서 종합 열기 점수를 새로 계산하지 못해 지난번 값(기준 ${H.asof})을 보여 줍니다.</div>`:"")+heatBox(H,up,dn,mut,ac):"";
