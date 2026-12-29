@@ -922,7 +922,7 @@ function render0(){
   if(stkState==="ok")renderStock();
 }
 /* ===== 주식 탭 (data/stocks.json, 탭을 처음 열 때 불러옴) ===== */
-let HIST=null,STK=null,stkState="idle",curSym=null,curRange="1Y",STKV=null,newsTag="전체",secTag="전체",conTag="전체";
+let HIST=null,STK=null,stkState="idle",curSym=null,curRange="1Y",CUS=null,CSEL=false,DRG=null,STKV=null,newsTag="전체",secTag="전체",conTag="전체";
 const RANGES=[["1M",1],["6M",6],["1Y",12],["5Y",60],["전체",0]];
 const esc=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const fmN=(a,nd=2)=>a==null?"-":Number(a).toLocaleString(undefined,{minimumFractionDigits:nd,maximumFractionDigits:nd});
@@ -941,8 +941,8 @@ async function loadStocks(){
   }catch(e){stkState="data/stocks.json을 불러오지 못했습니다 ("+e.message+")"}
   renderStock();if(window.__view==="review")try{renderReview()}catch(e){}
 }
-function pickStock(k){try{ntClose()}catch(e){}curSym=k;NT_CAT="전체";NT_Q="";NT_QALL=false;newsTag="전체";secTag="전체";conTag="전체";renderStock();window.scrollTo({top:0,behavior:"instant"})}
-function setRange(r){curRange=r;renderStock()}
+function pickStock(k){try{ntClose()}catch(e){}curSym=k;CUS=null;NT_CAT="전체";NT_Q="";NT_QALL=false;newsTag="전체";secTag="전체";conTag="전체";renderStock();window.scrollTo({top:0,behavior:"instant"})}
+function setRange(r){curRange=r;CUS=null;renderStock()}
 function setNewsTag(t){newsTag=t;renderStock()}
 function setSecTag(t){secTag=t;renderStock()}
 function setConTag(t){conTag=t;renderStock()}
@@ -959,7 +959,7 @@ function stkChart(d,v,evs,ma,hl,rs,ex){
   const X=i=>PL+(Date.parse(d[i])-t0)/((t1-t0)||1)*(W-PL-PR),Y=a=>PT+(top-a)/(top-bot)*(H-PT-PB);
   const xs=v.map((_,i)=>X(i)),ys=v.map(Y),pts=xs.map((x,i)=>x.toFixed(1)+","+ys[i].toFixed(1)).join(" ");
   const ch=(v[n-1]/v[0]-1)*100;
-  STKV={W,xs,ys,d,v,rs:rs||null,vl:(ex&&ex.vl)||null,va:(ex&&ex.va)||null,hl:hl||null,rd:`${sd(d[0])} ~ ${sd(d[n-1])} · 기간 시작 대비 ${sgn(ch)}`};
+  STKV={W,H,xs,ys,d,v,rs:rs||null,vl:(ex&&ex.vl)||null,va:(ex&&ex.va)||null,hl:hl||null,rd:`${sd(d[0])} ~ ${sd(d[n-1])} · 기간 시작 대비 ${sgn(ch)}`};
   let g="";for(let i=0;i<4;i++){const val=bot+(top-bot)*i/3,y=Y(val);g+=`<line x1="${PL}" x2="${W-PR}" y1="${y}" y2="${y}" stroke="${bd}" stroke-width=".8"/><text x="${W-PR+5}" y="${y+4}" font-size="11" fill="${mut}">${fmN(val,val>=100?0:2)}</text>`}
   const cl=x=>Math.min(W-PR-18,Math.max(PL+18,x));
   // 장중 고가·저가: 점선 + 속이 빈 점. 종가 기준 선 차트에 꼬리 끝값을 같이 보여 줌
@@ -1003,7 +1003,7 @@ function stkChart(d,v,evs,ma,hl,rs,ex){
       <line id="sc-x2" pointer-events="none" y1="0" y2="${H2-B2}" stroke="${mut}" stroke-dasharray="3" visibility="hidden"/></svg>`}
   const maLg=`<span class="tabs" style="margin:0 12px 0 0;display:inline-flex"><button class="${ma?'on':''}" style="padding:1px 9px;font-size:11px" onclick="toggleMA()">이동평균선 ${ma?"끄기":"켜기"}</button><button class="${rs?'on':''}" style="padding:1px 9px;font-size:11px" onclick="toggleRSI()">RSI ${rs?"끄기":"켜기"}</button><button class="${volOn?'on':''}" style="padding:1px 9px;font-size:11px" onclick="toggleVOL()">거래량 ${volOn?"끄기":"켜기"}</button><button class="${bbOn?'on':''}" style="padding:1px 9px;font-size:11px" onclick="toggleBB()">볼린저밴드 ${bbOn?"끄기":"켜기"}</button></span>${ma?`<span style="margin-right:12px"><i style="width:14px;height:2px;background:#14b8a6;display:inline-block;vertical-align:middle"></i> 50일선</span><span style="margin-right:12px"><i style="width:14px;height:2px;background:#ec4899;display:inline-block;vertical-align:middle"></i> 200일선</span><span style="margin-right:12px"><i style="width:8px;height:8px;border-radius:50%;border:2px solid ${up};display:inline-block;vertical-align:middle"></i> 골든크로스 ${XR.filter(c=>c.g).length} · <i style="width:8px;height:8px;border-radius:50%;border:2px solid ${dn};display:inline-block;vertical-align:middle"></i> 데드크로스 ${XR.filter(c=>!c.g).length}</span>`:""}`;
   return `<div id="sc-rd">${STKV.rd}</div>
-  <svg viewBox="0 0 ${W} ${H}" style="touch-action:pan-y;cursor:crosshair" onpointermove="stkHover(event)" onpointerleave="stkLeave()">${g}
+  <svg viewBox="0 0 ${W} ${H}" style="touch-action:${CSEL?"none":"pan-y"};cursor:crosshair;user-select:none" onpointerdown="cusDown(event)" onpointermove="stkHover(event);cusMove(event)" onpointerup="cusUp(event)" onpointercancel="cusCancel()" onpointerleave="stkLeave()">${g}
     <path d="M${xs[0].toFixed(1)},${H-PB} L${pts.replace(/ /g," L")} L${xs[n-1].toFixed(1)},${H-PB} Z" fill="${ac}" opacity=".12"/>
     ${bbS}<polyline fill="none" stroke="${ac}" stroke-width="1.8" points="${pts}"/>${maS}${curS}${neS}
     ${hlS}<circle cx="${xs[hi]}" cy="${ys[hi]}" r="3.2" fill="${up}"/><text x="${cl(xs[hi])}" y="${ys[hi]-7}" font-size="11" text-anchor="middle" fill="${up}">▲ ${hl?"종가 ":""}${fmN(v[hi])}</text>
@@ -1026,6 +1026,19 @@ function stkHover(e){
 function stkMk(i){const e=STKV&&STKV.mk&&STKV.mk[i],b=$("sc-mk");if(!e||!b)return;
   const u=/^https?:\/\//.test(e.u||"")?e.u:null;
   b.innerHTML=`<b>${sd(e.d)}</b> · ${esc(e.k)} · ${u?`<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(e.ti)} ↗</a>`:esc(e.ti)}${e.note?" · "+esc(e.note):""}`}
+
+function cusTog(){CSEL=!CSEL;const y=window.scrollY;renderStock();window.scrollTo(0,y)}
+function cusClear(){CUS=null;CSEL=false;const y=window.scrollY;renderStock();window.scrollTo(0,y)}
+function cusX(e){const r=e.currentTarget.getBoundingClientRect();return{px:(e.clientX-r.left)/r.width*STKV.W,r}}
+function cusDown(e){if(!STKV||e.button>0)return;if(e.pointerType!=="mouse"&&!CSEL)return;DRG={x0:e.clientX,a:cusX(e).px,el:e.currentTarget,id:e.pointerId,on:false}}
+function cusMove(e){const D=DRG;if(!D||!STKV)return;if(!D.on){if(Math.abs(e.clientX-D.x0)<8)return;D.on=true;try{D.el.setPointerCapture(D.id)}catch(x){}}
+  let sel=$("sc-sel");if(!sel){sel=document.createElementNS("http://www.w3.org/2000/svg","rect");sel.id="sc-sel";sel.setAttribute("pointer-events","none");sel.setAttribute("fill",C("--ac"));sel.setAttribute("opacity",".18");sel.setAttribute("stroke",C("--ac"));sel.setAttribute("y",16);sel.setAttribute("height",(STKV.H||230)-38);D.el.appendChild(sel)}
+  const b=cusX({currentTarget:D.el,clientX:e.clientX}).px,x0=Math.min(D.a,b),x1=Math.max(D.a,b);sel.setAttribute("x",x0);sel.setAttribute("width",x1-x0)}
+function cusCancel(){DRG=null;const s=$("sc-sel");if(s)s.remove()}
+function cusUp(e){const D=DRG;DRG=null;const s=$("sc-sel");if(s)s.remove();if(!D||!D.on||!STKV)return;try{D.el.releasePointerCapture(D.id)}catch(x){}
+  const b=cusX({currentTarget:D.el,clientX:e.clientX}).px,xa=Math.min(D.a,b),xb=Math.max(D.a,b),g=STKV,near=x=>{let k=0,m=1e9;for(let i=0;i<g.xs.length;i++){const q=Math.abs(g.xs[i]-x);if(q<m){m=q;k=i}}return k};
+  const i0=near(xa),i1=near(xb);if(i1-i0<4)return;   // 너무 짧은 구간(5거래일 미만)은 무시
+  CUS={a:g.d[i0],b:g.d[i1]};CSEL=false;const y=window.scrollY;renderStock();window.scrollTo(0,y)}
 function stkLeave(){const x3=$("sc-x3");if(x3)x3.setAttribute("visibility","hidden");const x2=$("sc-x2");if(x2)x2.setAttribute("visibility","hidden");const x=$("sc-x"),dot=$("sc-dot");if(x)x.setAttribute("visibility","hidden");if(dot)dot.setAttribute("visibility","hidden");if(STKV&&$("sc-rd"))$("sc-rd").innerHTML=STKV.rd}
 function rangeBar(lo,hi,marks){
   const p=a=>Math.max(0,Math.min(100,(a-lo)/((hi-lo)||1)*100));
@@ -2571,12 +2584,13 @@ function renderStock0(){
     ${rangeBar(L52,H52,[{v:L52,c:dn,t:(HX?"장중 저 ":"저 ")+fmN(L52),pos:"b"},{v:H52,c:up,t:(HX?"장중 고 ":"고 ")+fmN(H52),pos:"b"},...(HX?[{v:LC,c:"var(--mut)",t:"",pos:"b"},{v:HC,c:"var(--mut)",t:"",pos:"b"}]:[]),{v:last,c:ac,t:"현재 "+fmN(last),pos:"a"}])}${HX?`<div class="sub" style="margin:0 0 8px">종가 기준 ${fmN(LC)} ~ ${fmN(HC)} (회색 눈금) · 장중 기준 ${fmN(L52)} ~ ${fmN(H52)}</div>`:""}
     <div class="stats">${tile("시가총액",mny(I.mcap,cur))}${tile("52주 고점 대비",`<span class="${fromHiC>=0?'up':'dn'}">${fromHiC.toFixed(1)}%</span>`+(HX?`<div class="sub" style="margin:2px 0 0;font-weight:400">장중 고점 기준 <span class="${fromHi>=0?'up':'dn'}">${fromHi.toFixed(1)}%</span></div>`:""))}${tile(hk("per","PER (후행 / 선행)"),(I.pe!=null?fmN(I.pe,1):"적자·없음")+" / "+(I.fpe!=null?fmN(I.fpe,1):"-"))}${tile(hk("psr","PSR (시총÷매출)"),vt(VL.psr,VL.psr_a))}${tile(hk("evs","EV/Sales"),vt(VL.evs,VL.evs_a))}${tile("회사 발표 백로그",blTile)}${tile("회계상 수주잔고 (RPO)",rpoTile)}${tile("거래량 (20일 평균 대비)",S.vol!=null?fmN(S.vol/1e6,2)+"M"+(vr?` <span class="sub" style="margin:0">${vr.toFixed(1)}배</span>`:""):"-")}${tile(hk("short","공매도 비율 (유통주식)"),I.short!=null?I.short.toFixed(1)+"%":"-")}${tile(hk("beta","베타"),I.beta!=null?fmN(I.beta,2):"-")}${tile("다음 실적 발표",ne)}</div>${(rpoOk||blOk)?`<div class="sub" style="margin:8px 0 0"><b>회사 발표 백로그</b>는 실적 보도자료의 문장에서 자동으로 읽은 값입니다(값에 마우스를 올리면 원문 문장이 보입니다). 회사마다 문장 형식이 달라 틀리거나 비어 있을 수 있습니다. <b>회계상 수주잔고(RPO)</b>는 분기·연간 보고서 기준으로 이미 계약했지만 아직 매출로 잡히지 않은 금액입니다. 두 숫자는 정의가 달라(백로그는 옵션·미확정 금액이 들어갈 수 있음) 크게 다를 수 있으며, 어느 쪽이든 계약이 취소되거나 지연되면 줄어들 수 있고 분기마다 한 번 갱신됩니다.</div>`:""}${(VL.ttm!=null||VL.ann!=null)?`<div class="sub" style="margin:8px 0 0">PSR = 시가총액 ÷ 최근 4분기 매출(연환산 = 최신 분기 매출 × 4, 빠르게 성장 중일 때 참고). EV/Sales = (시가총액 + 총부채 − 현금·단기투자) ÷ 매출. 적자 기업은 PER 대신 매출 대비로 비교하며, 같은 업종끼리 비교해야 의미가 있습니다. 분기 재무제표 기준이라 최근 증자·차입은 반영되지 않을 수 있습니다.</div>`:""}</section>`;
   // 차트
-  const st=cutIdx(D,(RANGES.find(r=>r[0]===curRange)||RANGES[2])[1]);
-  const short=curRange!=="전체"&&D[0]>(()=>{const e=new Date(D[n-1]);e.setMonth(e.getMonth()-(RANGES.find(r=>r[0]===curRange)||RANGES[2])[1]);return e.toISOString().slice(0,10)})();
+  let st=cutIdx(D,(RANGES.find(r=>r[0]===curRange)||RANGES[2])[1]),en=n;
+  if(CUS){const a=D.findIndex(x=>x>=CUS.a);let b=-1;for(let i=n-1;i>=0;i--)if(D[i]<=CUS.b){b=i;break}if(a>=0&&b-a>=4){st=a;en=b+1}else CUS=null}
+  const short=!CUS&&curRange!=="전체"&&D[0]>(()=>{const e=new Date(D[n-1]);e.setMonth(e.getMonth()-(RANGES.find(r=>r[0]===curRange)||RANGES[2])[1]);return e.toISOString().slice(0,10)})();
   const SP=[];if(S.vh&&S.vh.length===n){let sm=0;for(let i=0;i<n;i++){if(i>=20){const av=sm/20;if(av>0&&S.vh[i]>=3*av)SP.push({d:D[i],k:"거래량",ti:`거래량 급증 (20일 평균의 ${(S.vh[i]/av).toFixed(1)}배 · ${fmN(S.vh[i],0)}주)`,u:null,r:S.vh[i]/av})}sm+=S.vh[i];if(i>=20)sm-=S.vh[i-20]}SP.sort((a,b)=>b.r-a.r);SP.length=Math.min(SP.length,12)}
   const MA50=sma(V,50),MA200=sma(V,200);
   const MEV=[...SP,...(S.edates||[]).filter(e=>e.act!=null||e.d<=new Date().toISOString().slice(0,10)).map(e=>({d:e.d,k:"실적",ti:"실적 발표"+(e.sur!=null?` (EPS 서프라이즈 ${e.sur>=0?"+":""}${e.sur}%)`:e.act!=null?` (EPS ${e.act})`:""),u:null})),...((S.filings&&S.filings.ev)||[])];
-  const chart=`<section class="card c12"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><h2 style="margin:0">가격 차트 <span class="sub" style="margin:0">일별 종가${pxIn(S)?" · 점선은 장중 고가·저가":""}${short?" · 상장 이후 가용 구간":""} · 마우스를 올리면 값이 보입니다</span></h2><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><a class="lnk" style="margin:0;padding:3px 12px;font-size:12px" href="https://www.investing.com/search/?q=${encodeURIComponent(S.sym)}" target="_blank" rel="noopener noreferrer">investing.com 차트 ↗</a><div class="tabs" style="margin:0">${RANGES.map(r=>`<button class="${r[0]===curRange?'on':''}" onclick="setRange('${r[0]}')">${r[0]}</button>`).join("")}</div></div></div></div><div style="margin-top:8px">${stkChart(D.slice(st),V.slice(st),MEV,maOn?{a:MA50.slice(st),b:MA200.slice(st)}:null,pxIn(S)?{hi:S.px.hi.slice(st),lo:S.px.lo.slice(st)}:null,rsiOn?rsiSeries(V).slice(st):null,{vl:(volOn&&S.vh&&S.vh.length===V.length)?S.vh.slice(st):null,va:(volOn&&S.vh&&S.vh.length===V.length)?sma(S.vh,20).slice(st):null,bb:bbOn?(()=>{const b=bbSeries(V);return{u:b.u.slice(st),l:b.l.slice(st)}})():null,ne:S.next_earn||null})}</div></section>`;
+  const chart=`<section class="card c12"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><h2 style="margin:0">가격 차트 <span class="sub" style="margin:0">일별 종가${pxIn(S)?" · 점선은 장중 고가·저가":""}${short?" · 상장 이후 가용 구간":""} · 마우스를 올리면 값이 보이고, 드래그하면 그 구간만 확대됩니다</span></h2><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><a class="lnk" style="margin:0;padding:3px 12px;font-size:12px" href="https://www.investing.com/search/?q=${encodeURIComponent(S.sym)}" target="_blank" rel="noopener noreferrer">investing.com 차트 ↗</a><div class="tabs" style="margin:0">${RANGES.map(r=>`<button class="${!CUS&&r[0]===curRange?'on':''}" onclick="setRange('${r[0]}')">${r[0]}</button>`).join("")}</div><button class="${CSEL||CUS?'on':''}" style="margin:0;padding:3px 10px;font-size:12px;border:1px solid var(--bd);border-radius:6px;background:transparent;color:var(--tx);cursor:pointer" onclick="${CUS?'cusClear()':'cusTog()'}">${CUS?"✕ 구간 해제":CSEL?"구간 선택 중…":"↔ 구간 선택"}</button></div></div></div><div style="margin-top:8px">${stkChart(D.slice(st,en),V.slice(st,en),MEV,maOn?{a:MA50.slice(st,en),b:MA200.slice(st,en)}:null,pxIn(S)?{hi:S.px.hi.slice(st,en),lo:S.px.lo.slice(st,en)}:null,rsiOn?rsiSeries(V).slice(st,en):null,{vl:(volOn&&S.vh&&S.vh.length===V.length)?S.vh.slice(st,en):null,va:(volOn&&S.vh&&S.vh.length===V.length)?sma(S.vh,20).slice(st,en):null,bb:bbOn?(()=>{const b=bbSeries(V);return{u:b.u.slice(st,en),l:b.l.slice(st,en)}})():null,ne:(en>=n&&S.next_earn)||null})}</div></section>`;
   // 수익
   const E=S.earn||[];let earn;
   if(E.length){const rows=E.map((e,i)=>({...e,g:(i>0&&E[i-1].rev>0&&e.rev!=null)?(e.rev/E[i-1].rev-1)*100:null})).reverse();
