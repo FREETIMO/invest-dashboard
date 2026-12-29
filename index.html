@@ -281,6 +281,7 @@ main#v-stock{align-items:start}
 </div></nav>
 <aside class="postit" id="postit" hidden aria-label="투자 명언"><span class="mn">📌 명언</span><ul class="ql" id="pq"></ul><div class="ft"><button type="button" id="pm" title="접기">▁ 접기</button></div></aside>
 <div id="alert" class="alert" hidden></div>
+<div id="tdy" class="evsoon" hidden></div>
 <div id="evsoon" class="evsoon" hidden></div>
 <main id="v-macro">
   <section class="card c12 stknav"><a href="#" class="chip" data-t="phase" onclick="goTo('phase');return false">시장 국면</a><a href="#" class="chip" data-t="mn-heat" onclick="goTo('mn-heat');return false">① 시장 열기</a><a href="#" class="chip" data-t="mn-val" onclick="goTo('mn-val');return false">② 밸류에이션</a><a href="#" class="chip" data-t="mn-brd" onclick="goTo('mn-brd');return false">③ 시장 내부</a><a href="#" class="chip" data-t="mn-fx" onclick="goTo('mn-fx');return false">④ 환율</a><a href="#" class="chip" data-t="mn-rate" onclick="goTo('mn-rate');return false">⑤ 금리</a><a href="#" class="chip" data-t="mn-com" onclick="goTo('mn-com');return false">⑥ 원자재</a><a href="#" class="chip" data-t="mn-econ" onclick="goTo('mn-econ');return false">⑦ 경기·물가</a><a href="#" class="chip" data-t="mn-dxy" onclick="goTo('mn-dxy');return false">⑧ 달러·위험선호</a></section>
@@ -639,7 +640,17 @@ function evItems(){
       else if(d.length===7&&d>=today.slice(0,7))vague.push({d,tag:sym,title:sym+" "+(x.title||""),lab:x.lab||d})}}
   out.sort((a,b)=>a.d===b.d?a.t.localeCompare(b.t):a.d<b.d?-1:1);vague.sort((a,b)=>a.d<b.d?-1:1);return{out,vague,today}}
 // 가까운 일정(오늘~D-3)을 일정 버튼 밖, 화면 위쪽에 바로 보여줌 (매크로·주식 탭)
+/* ===== 맨 위 "오늘 요약" 한 줄: 시장 · 환율 · 내 전략 · 다음 일정 ===== */
+function tdyGo(w){if(w==="mk"||w==="fx"){setView("macro");setTimeout(()=>goTo(w==="mk"?"mn-brd":"mn-fx"),120)}else if(w==="sp")setView("review");else if(w==="ev")evOpen()}
+function tdyDraw(){const el=document.getElementById("tdy");if(!el)return;const P=[],it=(w,tag,txt,tt)=>`<button type="button" class="it" onclick="tdyGo('${w}')" title="${esc(tt)}"><span class="dd s">${tag}</span>${txt}</button>`;
+  try{const m=mkSnap();if(m&&(m.l1!=null||m.l2!=null)){const c=(w,l)=>`<b style="color:${MK_LC[l]}">${w[l]}</b>`;P.push(it("mk","시장",`상승 ${m.l1!=null?c(MK_W1,m.l1):"-"} · 위험 감수 ${m.l2!=null?c(MK_W2,m.l2):"-"}${m.h!=null?` · 열기 ${m.h}점`:""}`,"3개월 기준 시장 내부 판정입니다. 누르면 매크로 탭의 시장 내부 카드로 이동합니다."))}}catch(e){}
+  try{const p=mkFxPos();if(p){const t=p.q>=50?`1년 중 상위 ${Math.max(1,100-p.q)}%`:`1년 중 하위 ${Math.max(1,p.q)}%`;P.push(it("fx","환율",`원/달러 ${Math.round(p.cur).toLocaleString()}원 <small>${t}</small>`,"높을수록 달러가 비싼 시기입니다. 누르면 환율 카드로 이동합니다."))}}catch(e){}
+  try{const R=rvAll(),A=R.sp.filter(x=>!x.end);if(A.length)P.push(it("sp","전략",`진행 중 ${A.length}개 <small>${esc(A.slice(0,2).map(x=>x.title).join(" · ").slice(0,36))}${A.length>2?" 외":""}</small>`,"누르면 복기 탭으로 이동합니다."))}catch(e){}
+  try{if(EVD||EVS||EVN||STK){const r=evItems(),nx=r.out.find(x=>x.d>=r.today&&!/정부 계약 종료/.test(x.title));if(nx){const n=Math.round((Date.parse(nx.d)-Date.parse(r.today))/864e5);if(n>3)P.push(it("ev","일정",`${n===0?"오늘":n===1?"내일":"D-"+n} ${esc(nx.title.slice(0,28))}`,"누르면 일정 달력이 열립니다."))}}}catch(e){}
+  if(!P.length){el.hidden=true;return}
+  el.hidden=false;el.innerHTML=`<span class="ttl">오늘 요약</span>${P.join("")}`}
 function evSoon(){
+  try{tdyDraw()}catch(e){}
   const el=document.getElementById("evsoon");if(!el)return;
     let L=[],dl=()=>0,T0=0;
   if(EVD||EVS||EVN||STK){try{const r=evItems();T0=Date.parse(r.today);dl=d=>Math.round((Date.parse(d)-T0)/864e5);L=r.out.filter(x=>{const n=dl(x.d);return n>=0&&n<=3&&!/정부 계약 종료/.test(x.title)})}catch(e){L=[]}}
@@ -747,6 +758,33 @@ const BRD_END={"RSP":["대형주 쏠림","고르게 상승"],"IWM":["대형주 �
 let BRD_ROWS={},BRD_UI={};
 const BRD_WN={"1w":5,"1m":21,"3m":63,"6m":126,"1y":252,"2y":504,"5y":1260};
 function brdSt(ds,k){const n=ds.length;if(k==="ytd"){const y=ds[n-1].slice(0,4),i=ds.findIndex(x=>x.slice(0,4)===y);return Math.max(0,i-1)}return Math.max(0,n-1-(BRD_WN[k]||63))}
+/* ===== 탭 연동 공통: 시장 스냅샷 · 환율 위치 ===== */
+const MK_W1=["골고루","보통","쏠림"],MK_W2=["강함","보통","약함"],MK_LC=["#2f9e5b","#d99a00","#e07a2b"];
+function mkSnap(){const o={t:Date.now()},B=DATA&&DATA.brd;
+  try{if(B&&B.sec&&B.sec.length){const l=brdLv(B,"3m");o.l1=l[0];o.l2=l[1]}}catch(e){}
+  try{if(B&&B.asof)o.a=B.asof;if(B&&B.br&&B.br.n&&B.br.n.length){o.n=B.br.n[B.br.n.length-1];o.nt=B.br.t;o.sp=B.br.sp[B.br.sp.length-1]}}catch(e){}
+  try{const H=DATA&&DATA.heat,hv=H&&(H.hist&&H.hist.v&&H.hist.v.length?H.hist.v:H.series);if(hv&&hv.length&&hv[hv.length-1]!=null)o.h=Math.round(hv[hv.length-1])}catch(e){}
+  try{const f=DATA&&DATA.fx&&DATA.fx[0];if(f&&f[1]>0)o.fx=f[1]}catch(e){}
+  return o.l1==null&&o.h==null&&o.fx==null?null:o}
+function mkTxt(o){if(!o)return"";const P=[];if(o.l1!=null)P.push("상승 "+MK_W1[o.l1]);if(o.l2!=null)P.push("위험 감수 "+MK_W2[o.l2]);if(o.n!=null)P.push(`200일선 위 섹터 ${o.n}/${o.nt}`);if(o.h!=null)P.push("시장 열기 "+o.h+"점");if(o.fx)P.push("원/달러 "+Math.round(o.fx).toLocaleString());return P.join(" · ")}
+function mkDiffTxt(a,b){if(!a||!b)return"";const P=[],pc=(x,y)=>{const v=(y/x-1)*100;return(v>=0?"+":"−")+Math.abs(v).toFixed(1)+"%"};
+  if(a.l1!=null&&b.l1!=null)P.push(a.l1===b.l1?`상승 ${MK_W1[b.l1]} 유지`:`상승 ${MK_W1[a.l1]}→${MK_W1[b.l1]}`);
+  if(a.l2!=null&&b.l2!=null)P.push(a.l2===b.l2?`위험 감수 ${MK_W2[b.l2]} 유지`:`위험 감수 ${MK_W2[a.l2]}→${MK_W2[b.l2]}`);
+  if(a.n!=null&&b.n!=null)P.push(`200일선 위 섹터 ${a.n}→${b.n}개`);
+  if(a.h!=null&&b.h!=null)P.push(`열기 ${a.h}→${b.h}점`);
+  if(a.sp>0&&b.sp>0)P.push("S&P 500 "+pc(a.sp,b.sp));
+  if(a.fx>0&&b.fx>0)P.push("원/달러 "+pc(a.fx,b.fx));
+  return P.join(" · ")}
+function fxSer(){const H=DATA&&DATA.fx_hist;return H&&H.dates&&H.v&&H.v[0]&&H.v[0].length===H.dates.length?H:null}
+function fxCur(){try{const f=DATA.fx[0];if(f&&f[1]>0)return f[1]}catch(e){}const H=fxSer();return H?H.v[0][H.v[0].length-1]:null}
+function fxAt(d){const H=fxSer();if(!H||!d||d<H.dates[0])return null;let lo=0,hi=H.dates.length-1;while(lo<hi){const m=(lo+hi+1)>>1;if(H.dates[m]<=d)lo=m;else hi=m-1}return H.v[0][lo]}
+function mkFxPos(){const H=fxSer(),cur=fxCur();if(!H||!cur)return null;const n=H.dates.length,cut=new Date(Date.parse(H.dates[n-1])-365*864e5).toISOString().slice(0,10);let i0=H.dates.findIndex(x=>x>=cut);if(i0<0)i0=0;const w=H.v[0].slice(i0);if(w.length<30)return null;
+  const hi=Math.max(...w,cur),lo=Math.min(...w,cur),q=Math.round(w.filter(x=>x<=cur).length/w.length*100);return {cur,hi,lo,q,full:(Date.parse(H.dates[n-1])-Date.parse(H.dates[i0]))/864e5>=330}}
+function fxBuyLine(){const p=mkFxPos();if(!p)return"";const t=p.q>=50?`상위 ${Math.max(1,100-p.q)}%`:`하위 ${Math.max(1,p.q)}%`;
+  return `<div class="sub" style="margin:8px 0 0">💱 달러를 살 때 환율 · 원/달러 <b style="color:var(--tx)">${p.cur.toLocaleString(undefined,{maximumFractionDigits:1})}원</b> · ${p.full?"1년":"가용 구간"} 범위(${Math.round(p.lo).toLocaleString()}~${Math.round(p.hi).toLocaleString()}원) 중 <b style="color:var(--tx)">${t}</b> <span style="margin:0">(높을수록 같은 달러를 사는 데 원화가 더 듭니다)</span></div>`}
+function fxFill(F){const H=fxSer();if(!H)return"";let sw=0,sa=0,sq=0,miss=0;(F||[]).forEach(f=>{if(f.t==="s")return;const r=fxAt(f.d);if(!r){miss++;return}sw+=f.p*f.s*r;sa+=f.p*f.s;sq+=f.s});
+  if(!(sa>0))return"";const ar=sw/sa,cur=fxCur(),df=cur?(cur/ar-1)*100:null;
+  return `<div class="sub" style="margin:6px 0 0">💱 매수한 날의 환율로 계산하면 · 평균 매입 환율 <b style="color:var(--tx)">${ar.toLocaleString(undefined,{maximumFractionDigits:1})}원</b> (금액 가중) · 원화 평균 단가 <b style="color:var(--tx)">${Math.round(sw/sq).toLocaleString()}원</b>${df!=null?` · 지금 환율은 그보다 <b style="color:var(--tx)">${df>=0?"+":"−"}${Math.abs(df).toFixed(1)}%</b>`:""}${miss?` · 환율 이력 밖 ${miss}건 제외`:""}</div>`}
 /* 기간 k의 판정(0 좋음쪽 / 1 보통 / 2 나쁨쪽). ① 상승이 골고루 퍼졌나, ② 위험 감수 */
 function brdLv(B,k){const bm=B.bm&&B.bm.r?B.bm.r[k]:null,S=B.sec.filter(x=>x.r&&x.r[k]!=null),m200=B.sec.filter(x=>x.m200!=null),n200=m200.filter(x=>x.m200).length,rsp=(B.pairs||[]).find(p=>p.a==="RSP"),rv=rsp&&rsp.r?rsp.r[k]:null;
   const c=[];if(rv!=null)c.push(rv>=0);if(bm!=null&&S.length)c.push(S.filter(x=>x.r[k]>bm).length>=6);if(m200.length)c.push(n200>=8);
@@ -1409,6 +1447,28 @@ function chgItems(order){
 }
 (function(){const f=()=>{const n=document.querySelector("nav");document.documentElement.style.setProperty("--navh",(n?n.offsetHeight:66)+"px")},init=()=>{f();addEventListener("resize",f);try{const n=document.querySelector("nav");if(n&&window.ResizeObserver)new ResizeObserver(f).observe(n)}catch(e){}};
   if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init);else init()})();
+/* ===== 종목 페이지 맨 위: 시장 배경 + 이 종목의 현재 전략 ===== */
+let BGP="3m";
+function bgSet(k){BGP=k;const y=window.scrollY;renderStock();window.scrollTo(0,y)}
+function bgGoMac(){setView("macro");setTimeout(()=>goTo("mn-brd"),120)}
+function bgGoSp(id){setView("review");setTimeout(()=>rvGoSp(id),160)}
+function bgRet(D,V,days){if(!D||!V||V.length<2)return null;const n=V.length,cut=new Date(Date.parse(D[n-1])-days*864e5).toISOString().slice(0,10);let i=D.findIndex(x=>x>=cut);if(i<0)return null;if(i===0&&D[0]>cut&&(Date.parse(D[0])-Date.parse(cut))/864e5>5)return null;return V[i]>0?(V[n-1]/V[i]-1)*100:null}
+function bgCard(S){let h="";
+  try{const up=C("--up"),dn=C("--dn"),mut=C("--mut"),sym=curSym,days={"1m":30,"3m":91,"6m":182}[BGP]||91,KLb={"1m":"1개월","3m":"3개월","6m":"6개월"},pc=v=>v==null?"-":(v>=0?"+":"−")+Math.abs(v).toFixed(1)+"%",col=v=>v==null?mut:v>=0?up:dn;
+    const bench=(STK&&STK.bench)||{},own=bgRet(S.px.d,S.px.v,days),L=[[sym,own,1]];
+    if(bench.UFO&&sym!=="UFO")L.push(["우주 ETF(UFO)",bgRet(bench.UFO.d,bench.UFO.v,days)]);if(bench.SPY&&sym!=="SPY")L.push(["S&P 500",bgRet(bench.SPY.d,bench.SPY.v,days)]);
+    const rets=L.map(([n,v,m])=>`<span style="white-space:nowrap">${m?`<b>${esc(n)}</b>`:esc(n)} <b style="color:${col(v)}">${pc(v)}</b></span>`).join(" · "),
+      vs=L.slice(1).filter(x=>x[1]!=null&&own!=null).map(([n,v])=>`${esc(n)} 대비 <b style="color:${col(own-v)}">${own-v>=0?"+":"−"}${Math.abs(own-v).toFixed(1)}%p</b>`).join(" · ");
+    const mk=mkSnap(),chip=(w,l)=>`<span style="display:inline-block;padding:1px 9px;border-radius:99px;font-size:12px;font-weight:700;color:#fff;background:${MK_LC[l]}">${w[l]}</span>`;
+    const mkl=mk&&(mk.l1!=null||mk.l2!=null)?`시장 내부 · 상승 ${mk.l1!=null?chip(MK_W1,mk.l1):"-"} · 위험 감수 ${mk.l2!=null?chip(MK_W2,mk.l2):"-"}${mk.h!=null?` · 열기 <b>${mk.h}점</b>`:""}`:"";
+    const btn=["1m","3m","6m"].map(k=>`<button class="${k===BGP?"on":""}" onclick="bgSet('${k}')">${KLb[k]}</button>`).join("");
+    let sp="";const R=rvAll(),A=R.sp.filter(x=>!x.end&&x.sym===sym);
+    if(A.length)sp=A.map(x=>`<div style="margin-top:7px;padding:6px 10px;border-left:3px solid #8f6508;background:rgba(184,134,11,.06);border-radius:0 8px 8px 0;font-size:13px">📌 <b>현재 전략</b> · ${esc(x.title)} <span class="sub" style="margin:0">· ${rvSpan(x.d)} 유지 중</span>${x.kill?`<div style="margin-top:2px"><b style="color:#d4402f;font-size:12px">깨지는 조건</b> ${esc(String(x.kill).replace(/\s+/g," ").slice(0,90))}${String(x.kill).length>90?"…":""}</div>`:""} <a href="javascript:void 0" onclick="bgGoSp('${x.id}')" style="color:var(--ac);font-size:12px">전략 전체 보기 ▸</a></div>`).join("");
+    if(!(own!=null||mkl)&&!sp)return"";
+    h=`<section class="card c12" id="a-bg" style="padding:10px 16px"><div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><b style="font-size:14px">시장 배경</b><div class="tabs" style="margin:0">${btn}</div><span class="sub" style="margin:0">${KLb[BGP]} 수익률</span></div>
+    ${own!=null?`<div style="margin-top:6px;font-size:13.5px">${rets}</div>${vs?`<div class="sub" style="margin:2px 0 0">${vs} <a href="javascript:void 0" onclick="goTo('a-tech')" style="color:var(--ac)">상대강도 차트 ▸</a></div>`:""}`:""}
+    ${mkl?`<div style="margin-top:6px;font-size:13px">${mkl} <a href="javascript:void 0" onclick="bgGoMac()" style="color:var(--ac);font-size:12px">매크로 탭에서 자세히 ▸</a></div>`:""}${sp}</section>`}catch(e){h=""}
+  return h}
 const STK_NAV=[["오늘","a-today"],["포트폴리오","a-pf"],["종목","a-head"],["차트","a-chart"],["메모","a-notes"],["신호이력","a-sig"],["지표","a-tech"],["변동성","a-vol"],["추세","a-trend"],["매크로","a-macro"],["이벤트","a-event"],["적립식","dca-box"],["구간매수","bp-box"],["구간매도","sl-box"],["체결기록","fl-box"],["시나리오","a-scn"],["비교","a-cmp"],["수주잔고","a-bl"],["재무","a-fin"],["내부자","a-ins"],["기관","a-inst"],["수익","a-earn"],["목표주가","a-analyst"],["리스크","a-risk"],["뉴스","a-news"],["공시","a-sec"],["계약","a-con"]];
 const STK_H2=[["오늘 바뀐 것","a-today"],["내 포트폴리오","a-pf"],["가격 차트","a-chart"],["내 메모","a-notes"],["신호판 이력","a-sig"],["기술·상대","a-tech"],["변동성·낙폭","a-vol"],["추세","a-trend"],["매크로 민감도","a-macro"],["이벤트 스터디","a-event"],["시나리오 계산기","a-scn"],["종목 비교","a-cmp"],["수주잔고 추이","a-bl"],["현금·희석","a-fin"],["내부자 거래","a-ins"],["주요 기관 보유자","a-inst"],["수익","a-earn"],["애널리스트 목표주가","a-analyst"],["리스크","a-risk"],["뉴스","a-news"],["SEC 공시","a-sec"],["계약","a-con"]];
 function stkAnchors(el){
@@ -2297,6 +2357,7 @@ function bpHtml(S,cur){
     <label class="sub" style="margin:0">체결가 ${sy}<input id="bp-fp" type="number" min="0" step="any" ${IN(80)}></label>
     <label class="sub" style="margin:0">수량 <input id="bp-fs" type="number" min="0" step="any" ${IN(80)}></label><button class="bpb" onclick="bpFillAdd()">기록 추가</button></div>
     ${pos.buy>0?`<div class="sub" style="margin:8px 0 0">${qty>0?`보유 <b style="color:var(--tx)">${Q(qty)}주</b> · 평균 단가 <b style="color:var(--tx)">${Pf(avg)}</b> · 현재가 대비 <b style="color:${pl>=0?up:dn}">${sg(pl)}</b> (평가 ${M(qty*P)}) · `:"보유 수량 없음 · "}누적 매수 <b style="color:var(--tx)">${M(spent)}</b>${pos.sell?` · 누적 매도 <b style="color:var(--tx)">${M(pos.sell)}</b> · 실현 손익 <b style="color:${pos.real>=0?up:dn}">${pos.real>=0?"+":"-"}${M(Math.abs(pos.real))}</b>`:""}${pos.over?` <span style="color:${OR}">⚠ 보유 수량보다 많은 매도 ${Q(pos.over)}주는 계산에서 제외했습니다</span>`:""}</div>`:""}
+    ${sy==="$"?fxFill(B.f):""}
     ${fr?`<div style="overflow-x:auto;margin-top:6px"><table class="bpt"><thead><tr><th style="text-align:left">날짜</th><th>구분</th><th>체결가</th><th>수량</th><th>금액</th><th></th></tr></thead><tbody>${fr}</tbody></table></div>${B.f.length>30?`<div class="sub" style="margin:4px 0 0">최근 30건만 표시(전체 ${B.f.length}건은 저장되어 있음)</div>`:""}`:`<div class="sub" style="margin-top:8px">아직 기록한 체결이 없습니다. 위에서 날짜·체결가·수량을 넣고 "기록 추가"를 누르세요.</div>`}`;
   FLHTML=fills;
 
@@ -2316,7 +2377,7 @@ function bpHtml(S,cur){
     ${spRows?`<div style="overflow-x:auto;margin-top:6px"><table class="bpt"><thead><tr><th>가정 가격</th><th>적용 구간</th><th>하루 매수</th><th>소진까지</th><th>소진 예정일</th><th>추가 수량</th><th>최종 수량</th><th>평균 단가</th><th>그 가격 손익</th><th></th></tr></thead><tbody>${spRows}</tbody></table></div>
     <div class="sub" style="margin:6px 0 0">그 가격이 계속된다고 가정한 대략적인 계산입니다(주말만 제외, 휴장일 미반영). 최종 수량·평균 단가에는 체결 기록 카드의 내용이 포함됩니다.</div>`:""}`;
   return `<div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap"><h2 style="margin:0">구간 매수 규칙 <span class="sub" style="margin:0">${esc(sym)} · 현재가가 속한 구간에 따라 하루 매수액이 정해집니다</span></h2></div>
-    <div style="margin-top:10px">${order}</div>${map}<div style="margin-top:14px">${edit}</div>${scen}${sim}${bar}`;
+    <div style="margin-top:10px">${order}</div>${map}<div style="margin-top:14px">${edit}</div>${scen}${sim}${bar}${sy==="$"?fxBuyLine():""}`;
 }
 
 /* ===== 구간 매도 규칙 (체결 기록 f에서 t==="s"가 매도, 나머지는 매수 · 이 브라우저에만 저장) ===== */
@@ -2587,7 +2648,7 @@ function renderStock0(){
   const w=(STK.meta&&STK.meta.warnings||[]).filter(x=>String(x).startsWith(curSym+":")||String(x).startsWith(curSym+" "));
   const techCard=techRel(S,tile,up,dn,ac,mut),msC=msCard(S,order,up,dn,ac,mut),cmpCard=compCard(order),finC=finCard(S,tile,cur),evC=evCard(S),scC=scCard(S),hiC=hiCard(S,cur,up,dn,ac,mut),volC=volCard(S,tile,up,dn,ac,mut),blC=blCard(S,up,dn,ac,mut);
   let top="";try{top=chgCard(order)+pfCard(order)}catch(e){top=""}
-  el.innerHTML=stkNav(curSym)+top+`<div id="tgt-box" style="display:contents">${tgtHtml(S)}</div>`+tabs+head+dilBanner(S)+chart+ntCard(curSym,S)+(()=>{try{return sigCard(curSym,S)}catch(e){return""}})()+techCard+volC+hiC+msC+evC+`<section class="card c12" id="dca-box">${dcaHtml(S,cur)}</section><section class="card c12" id="bp-box">${bpSafe(S,cur)}</section><section class="card c12" id="sl-box">${slSafe(S,cur)}</section><section class="card c12" id="fl-box">${FLHTML}</section>`+scC+cmpCard+blC+finC+insCard+instCard
+  el.innerHTML=stkNav(curSym)+top+`<div id="tgt-box" style="display:contents">${tgtHtml(S)}</div>`+tabs+bgCard(S)+head+dilBanner(S)+chart+ntCard(curSym,S)+(()=>{try{return sigCard(curSym,S)}catch(e){return""}})()+techCard+volC+hiC+msC+evC+`<section class="card c12" id="dca-box">${dcaHtml(S,cur)}</section><section class="card c12" id="bp-box">${bpSafe(S,cur)}</section><section class="card c12" id="sl-box">${slSafe(S,cur)}</section><section class="card c12" id="fl-box">${FLHTML}</section>`+scC+cmpCard+blC+finC+insCard+instCard
     +`<section class="card c6"><h2>수익</h2><p class="sub">분기 매출·순이익·EPS</p>${earn}</section>`
     +`<div class="c6" style="display:flex;flex-direction:column;gap:14px;min-width:0"><section class="card"><h2>애널리스트 목표주가</h2><p class="sub">월가 평균 목표가와 현재가 비교</p>${an}</section>${riskCard}</div>`
     +newsCard+secCard+conCard
@@ -2981,12 +3042,17 @@ function galCmp(M,tot,totc,W){const PL=34,PR=12,band=(W-PL-PR)/M.length,X=i=>PL+
     vals.forEach((v,i)=>{if(v==null){fl();return}seg.push(X(i).toFixed(1)+","+Y(v).toFixed(1))});fl();
     vals.forEach((v,i)=>{if(v!=null)out+=`<circle cx="${X(i).toFixed(1)}" cy="${Y(v).toFixed(1)}" r="3" fill="${col}" stroke="var(--card)" stroke-width="1"/>`});return out};
   g+=`<g pointer-events="none">${line(mv,tx,"5 3")}${line(pc,ac)}</g>`;
+  const FM={};try{Object.values(bpAll()).forEach(B=>(Array.isArray(B&&B.f)?B.f:[]).forEach(f=>{const k=String(f.d||"").slice(0,7);if(!k)return;const q=FM[k]=FM[k]||{b:0,s:0};f.t==="s"?q.s++:q.b++}))}catch(e){}
+  const GB="#2f9e5b",GS="#d4402f";let anyF=false;
   M.forEach((o,i)=>{
-    const tip=`<b>${o.k.slice(0,4)}년 ${+o.k.slice(5)}월</b><br><span style="color:${ac}">●</span> 투자 화제도 ${my[i]}점 (최고 달 대비 ${Math.round(pc[i])}%)<br><span style="color:${tx}">●</span> 시장 열기 ${mv[i]==null?"데이터 없음":Math.round(mv[i])+"점 ("+lab(mv[i])+")"}`;
+    const fm=FM[o.k];if(fm&&(fm.b||fm.s)){anyF=true;const yb=PT+ih-5;
+      if(fm.b)g+=`<path pointer-events="none" d="M${X(i)-(fm.s?7:0)} ${yb} l-5 9 h10 z" fill="${GB}"/>`;
+      if(fm.s)g+=`<path pointer-events="none" d="M${X(i)+(fm.b?7:0)} ${yb+9} l-5 -9 h10 z" fill="${GS}"/>`}
+    const tip=`<b>${o.k.slice(0,4)}년 ${+o.k.slice(5)}월</b><br><span style="color:${ac}">●</span> 투자 화제도 ${my[i]}점 (최고 달 대비 ${Math.round(pc[i])}%)<br><span style="color:${tx}">●</span> 시장 열기 ${mv[i]==null?"데이터 없음":Math.round(mv[i])+"점 ("+lab(mv[i])+")"}${fm&&(fm.b||fm.s)?`<br><span style="color:${GB}">▲</span> 내 매수 ${fm.b}건 · <span style="color:${GS}">▼</span> 내 매도 ${fm.s}건`:""}`;
     g+=`<rect x="${X(i)-band/2}" y="${PT}" width="${band}" height="${ih}" fill="transparent" data-tip="${esc(tip)}"/>`;
     if(i%lblEvery===0)g+=`<text x="${X(i)}" y="${H-PB+16}" font-size="11" text-anchor="middle" fill="${mut}">${o.k.slice(2,4)+"."+o.k.slice(5)}</text>`});
   return sec(`<svg viewBox="0 0 ${W} ${H}" id="gsvg2" role="img" aria-label="투자 화제도와 시장 열기 비교 차트">${g}</svg>
-    <div class="sub" style="margin:6px 0 0;display:flex;gap:14px;flex-wrap:wrap;align-items:center"><span><i style="display:inline-block;width:16px;height:3px;background:${ac};margin-right:4px;vertical-align:middle"></i>투자 화제도 (열기 + 위축, 기록 중 최고 달 = 100)</span><span><i style="display:inline-block;width:16px;height:0;border-top:2px dashed ${tx};margin-right:4px;vertical-align:middle"></i>시장 열기 (종합 점수의 월평균, 50 = 평균 수준)</span></div>`);
+    <div class="sub" style="margin:6px 0 0;display:flex;gap:14px;flex-wrap:wrap;align-items:center"><span><i style="display:inline-block;width:16px;height:3px;background:${ac};margin-right:4px;vertical-align:middle"></i>투자 화제도 (열기 + 위축, 기록 중 최고 달 = 100)</span><span><i style="display:inline-block;width:16px;height:0;border-top:2px dashed ${tx};margin-right:4px;vertical-align:middle"></i>시장 열기 (종합 점수의 월평균, 50 = 평균 수준)</span>${anyF?`<span><span style="color:${GB}">▲</span> 내 매수 · <span style="color:${GS}">▼</span> 내 매도 (그 달에 체결 기록이 있는 달, 칸에 마우스를 올리면 건수)</span>`:""}</div>`);
 }
 function galWarn(INT,CM){return `<div style="margin:10px 0 0;padding:9px 12px;border:1px solid #d99a00;background:rgba(217,154,0,.1);border-radius:10px;font-size:12.5px;line-height:1.6"><b>⚠ 해석 주의</b> — 이 지표는 <b>내가 접해서 저장한 연예인·인플루언서·SNS 콘텐츠와 밈·유행에서 드러난, 투자라는 행위 자체에 대한 열기·위축(화제)의 정도</b>를 기록한 것일 뿐입니다. <b>어떤 종목이 좋다·나쁘다를 말해 주지 않으며, 매수·매도 등 매매 신호로 쓰기에는 부적합</b>합니다. 내가 접하고 저장한 콘텐츠만 모은 소수의 표본이고 별 점수도 임의 가중치라서, 시장 전체의 분위기를 대표하지 않습니다. 시장이 오를 때 열기 기록이 늘고 빠질 때 위축 기록이 느는 식으로 가격을 뒤따라갈 수도 있습니다. 군중 속에서 내 판단이 휩쓸리는지 점검하는 참고 자료로만 쓰세요.${INT?` <b>화제도</b>는 열기와 위축을 합쳐 방향을 지우므로, 높다고 좋은 시기도 나쁜 시기도 아닙니다. 눈에 띄는 장면을 더 많이 저장하게 되는 내 습관 때문에 극단적인 시기에 부풀려질 수 있습니다.`:""}${CM?`<div style="margin-top:7px"><b>비교 차트 읽는 법</b> — 두 선은 단위가 달라 <b>높이를 직접 비교할 수 없고, 오르내림이 비슷한 방향인지만</b> 보세요. 화제도 선이 먼저 오르면 내가 접한 콘텐츠 쪽이 먼저 달아오른 것이고, 시장 선만 오르면 내가 접한 콘텐츠에는 드러나지 않았지만 시장은 뜨거워진 것일 수 있습니다. 이 선은 ‘내 관심’이 아니라 연예인·인플루언서·SNS·밈에서 내가 포착한 언급량이라, 내가 얼마나 자주 찾아보고 저장했는지에도 영향을 받습니다. 사진이 몇 달 치뿐이면 우연히 비슷해 보일 수 있고, 어느 쪽이 먼저인지(선행·후행)는 이 차트만으로 단정할 수 없습니다. 시장 열기는 투자자예탁금·신용융자·VIX·하이일드 스프레드를 합친 값이며 데이터가 있는 기간만 그려집니다.</div>`:""}</div>`}
 function galChart(){
@@ -3121,12 +3187,12 @@ function rvCkDel(t){if(!confirm("이 점검 기록을 지울까요?"))return;con
 function rvCkMemo(v){rvAll().cd.memo=v;rvSv()}
 function rvCkS(id,s){const R=rvAll(),c=R.cd.st[id]||{};R.cd.st[id]={s:c.s===s?"":s,txt:c.txt||""};rvSv();renderReview()}
 function rvCkSt(id,v){const R=rvAll(),c=R.cd.st[id]||{s:"",txt:""};c.txt=v;R.cd.st[id]=c;rvSv()}
-function rvCkDone(){const R=rvAll();const st=R.sp.filter(e=>!e.end&&R.cd.st[e.id]&&R.cd.st[e.id].s).map(e=>({id:e.id,title:e.title,s:R.cd.st[e.id].s,txt:(R.cd.st[e.id].txt||"").trim()}));R.ck.unshift({t:Date.now(),sm:rvSum(R).t,items:rvCkL(R).slice(),ok:R.cd.ok.slice(),memo:R.cd.memo.trim(),st});R.ck=R.ck.slice(0,60);R.cd={ok:[],memo:"",st:{}};RVC="이번 점검을 기록했습니다";rvSv();renderReview();try{evSoon()}catch(e){}}
+function rvCkDone(){const R=rvAll();const st=R.sp.filter(e=>!e.end&&R.cd.st[e.id]&&R.cd.st[e.id].s).map(e=>({id:e.id,title:e.title,s:R.cd.st[e.id].s,txt:(R.cd.st[e.id].txt||"").trim()}));R.ck.unshift({t:Date.now(),sm:rvSum(R).t,mk:(()=>{try{return mkSnap()}catch(e){return null}})(),items:rvCkL(R).slice(),ok:R.cd.ok.slice(),memo:R.cd.memo.trim(),st});R.ck=R.ck.slice(0,60);R.cd={ok:[],memo:"",st:{}};RVC="이번 점검을 기록했습니다";rvSv();renderReview();try{evSoon()}catch(e){}}
 function rvCk(R){const st=rvStale(),last=R.ck[0],ok=R.cd.ok;
   const head=last?`마지막 점검 <b>${rvD(last.t)}</b> · ${st.n===0?"오늘":st.n+"일 전"}${st.stale?` <span style="color:#e08a2b">· 점검할 때가 됐어요 (${RV_DAYS}일 기준)</span>`:""}`:`<span style="color:#e08a2b">아직 점검한 적이 없습니다</span>`;
   const CL=rvCkL(R),list=RVCKE?CL.map((t,i)=>`<div style="display:flex;gap:6px;align-items:center;padding:3px 0"><input type="text" class="gsel" style="flex:1;min-width:0;border-radius:10px" value="${esc(t)}" onchange="rvCkRen(${i},this.value)"><button type="button" class="bpx" title="삭제" onclick="rvCkRm(${i})">✕</button></div>`).join("")+`<div style="display:flex;gap:6px;align-items:center;padding:6px 0 0"><input type="text" id="rv-ckn" class="gsel" style="flex:1;min-width:0;border-radius:10px" placeholder="새 점검 항목 (예: 원/달러 환율과 SGOV 수익률을 확인했다)" onkeydown="if(event.key==='Enter')rvCkAdd()"><button type="button" class="bpb" onclick="rvCkAdd()">추가</button></div><div class="sub" style="margin:6px 0 0"><a href="javascript:void 0" onclick="rvCkReset()" style="color:var(--ac)">처음 항목으로 되돌리기</a></div>`:CL.map((t,i)=>`<label style="display:flex;gap:8px;align-items:flex-start;padding:5px 0;font-size:13.5px;cursor:pointer"><input type="checkbox" ${ok.includes(i)?"checked":""} onchange="rvCkT(${i},this.checked)" style="margin-top:3px"><span>${esc(t)}</span></label>`).join("");
   const sp=R.sp.filter(e=>!e.end),stBlk=sp.length?`<h3 style="margin:14px 0 2px;font-size:14px">전략별 가설 상태</h3><div class="sub" style="margin:0 0 4px">현재 전략마다 지금도 그 가설이 맞는지 하나만 고릅니다.</div>${sp.map(e=>{const c=R.cd.st[e.id]||{};return `<div style="padding:7px 0;border-top:1px solid var(--bd)"><div style="font-size:13.5px"><b>${esc(e.title)}</b> <span class="sub" style="margin:0">· ${rvSpan(e.d)} 유지 중</span></div>${["kill","goal"].filter(f=>e[f]).map(f=>rvFB(f,f==="kill"?"바꾸는 조건 · 깨지는 조건":"점검할 것 · 목표",esc(e[f]),1)).join("")}<div style="margin:5px 0 4px">${Object.keys(RV_ST).map(k=>`<button type="button" class="rvc${c.s===k?" on":""}" style="margin:0 6px 0 0" onclick="rvCkS('${e.id}','${k}')"><span style="color:${RV_ST[k][1]}">●</span> ${RV_ST[k][0]}</button>`).join("")}</div><input type="text" class="gsel" style="width:100%;box-sizing:border-box;border-radius:10px" placeholder="한 줄 (선택): 왜 그렇게 봤나" value="${esc(c.txt||"")}" oninput="rvCkSt('${e.id}',this.value)"></div>`}).join("")}`:"";
-  const hist=R.ck.length?`<h3 style="margin:16px 0 4px;font-size:14px">지난 점검</h3>${R.ck.slice(0,8).map(c=>{const IT=c.items||RV_CK,miss=IT.filter((_,i)=>!(c.ok||[]).includes(i));return `<div style="padding:7px 0;border-top:1px solid var(--bd);font-size:13px"><b>${rvD(c.t)}</b> · ${(c.ok||[]).length} / ${IT.length} 확인 <a href="javascript:void 0" onclick="rvCkDel(${c.t})" style="color:var(--ac);font-size:12px;margin-left:6px">삭제</a>${c.sm?`<div class="sub" style="margin:2px 0 0">그 기간: ${esc(c.sm)}</div>`:""}${miss.length?`<div class="sub" style="margin:2px 0 0">못 한 것: ${miss.map(esc).join(" · ")}</div>`:""}${(c.st||[]).length?`<div style="margin-top:3px">${c.st.map(x=>`<span style="margin-right:10px"><b style="color:${RV_ST[x.s]?RV_ST[x.s][1]:"var(--tx)"}">●</b> ${esc(x.title)} ${RV_ST[x.s]?RV_ST[x.s][0]:""}${x.txt?" · "+esc(x.txt):""}</span>`).join("")}</div>`:""}${c.memo?`<div style="margin-top:3px;white-space:pre-wrap">${esc(c.memo)}</div>`:""}</div>`}).join("")}`:"";
+  const hist=R.ck.length?`<h3 style="margin:16px 0 4px;font-size:14px">지난 점검</h3>${R.ck.slice(0,8).map(c=>{const IT=c.items||RV_CK,miss=IT.filter((_,i)=>!(c.ok||[]).includes(i));return `<div style="padding:7px 0;border-top:1px solid var(--bd);font-size:13px"><b>${rvD(c.t)}</b> · ${(c.ok||[]).length} / ${IT.length} 확인 <a href="javascript:void 0" onclick="rvCkDel(${c.t})" style="color:var(--ac);font-size:12px;margin-left:6px">삭제</a>${c.sm?`<div class="sub" style="margin:2px 0 0">그 기간: ${esc(c.sm)}</div>`:""}${c.mk?`<div class="sub" style="margin:2px 0 0">📌 점검 시점 시장: ${esc(mkTxt(c.mk))}</div>`:""}${miss.length?`<div class="sub" style="margin:2px 0 0">못 한 것: ${miss.map(esc).join(" · ")}</div>`:""}${(c.st||[]).length?`<div style="margin-top:3px">${c.st.map(x=>`<span style="margin-right:10px"><b style="color:${RV_ST[x.s]?RV_ST[x.s][1]:"var(--tx)"}">●</b> ${esc(x.title)} ${RV_ST[x.s]?RV_ST[x.s][0]:""}${x.txt?" · "+esc(x.txt):""}</span>`).join("")}</div>`:""}${c.memo?`<div style="margin-top:3px;white-space:pre-wrap">${esc(c.memo)}</div>`:""}</div>`}).join("")}`:"";
   return `<section id="rn-5" class="card c12"><h2>⑤ 정기 점검</h2><p class="sub">한 달에 한 번, 아래를 하나씩 확인하고 기록합니다. ${RV_DAYS}일이 지나면 맨 위 알림 띠에 표시됩니다.</p><div style="margin-top:6px">${head}</div>
    ${stBlk}<div style="margin-top:12px;font-size:13px;font-weight:700;display:flex;gap:10px;align-items:baseline">점검 항목 <a href="javascript:void 0" onclick="rvCkEdit()" style="color:var(--ac);font-size:12px;font-weight:400">${RVCKE?"편집 끝내기":"항목 편집 (추가·수정·삭제)"}</a></div><div style="margin-top:2px">${list}</div><div class="sub" style="margin:10px 0 0;padding:6px 10px;border-left:3px solid var(--ac)"><b style="color:var(--tx)">${last?"지난 점검 이후":"최근 30일"}</b> · ${esc(rvSum(R).t)}</div><textarea class="rvt" style="margin-top:8px;min-height:60px" placeholder="이번 점검에서 느낀 점, 바꿀 것 (선택)" oninput="rvCkMemo(this.value)">${esc(R.cd.memo)}</textarea>
    <div style="margin-top:10px;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button type="button" class="bpb" onclick="rvCkDone()">이번 점검 완료로 기록</button><span class="sub" style="margin:0">확인 <b id="rv-cnt" style="color:var(--tx)">${ok.length} / ${CL.length}</b>${RVC?` · <b style="color:var(--tx)">${esc(RVC)}</b>`:""}</span></div>${hist}</section>`}
@@ -3158,14 +3224,14 @@ function rvSync(sym){const R=rvAll();rvMerge();
   const C=rvCamps(bpGet(sym).f||[]),E=R.jl.filter(e=>e.gk&&e.sym===sym),used=new Set();
   C.forEach(c=>{const e=E.find(x=>!used.has(x)&&x.act===c.act&&rvDd(c.d,x.d0||x.d)<=RV_GAP&&rvDd(x.d,c.d0)<=RV_GAP);
     if(e){used.add(e);e.d0=c.d0;e.d=c.d;e.n=c.n;e.ps=c.ps;e.sq=c.sq}
-    else{const ne={id:rvId(),t:Date.now(),d:c.d,d0:c.d0,sym,act:c.act,conf:"",why:"",gk:"c",n:c.n,ps:c.ps,sq:c.sq},sp0=rvAutoSp(R,sym);if(sp0)ne.sp=sp0;R.jl.unshift(ne)}});
+    else{const ne={id:rvId(),t:Date.now(),d:c.d,d0:c.d0,sym,act:c.act,conf:"",why:"",gk:"c",n:c.n,ps:c.ps,sq:c.sq},sp0=rvAutoSp(R,sym);if(sp0)ne.sp=sp0;try{const m=mkSnap();if(m)ne.mk=m}catch(e){}R.jl.unshift(ne)}});
   E.forEach(e=>{if(used.has(e))return;if(!e.why&&!e.rv)R.jl=R.jl.filter(x=>x!==e);else{delete e.gk;delete e.n;delete e.ps;delete e.sq}});
   rvSortJ();rvSv()}
 function rvAuto(sym){rvSync(sym)}
 function rvJd(f,v){rvAll().jd[f]=v;rvSv()}
 function rvJAdd(){const R=rvAll(),j=R.jd,why=(j.why||"").trim();
   if(!why){RVJM="이유를 한 줄이라도 적어 주세요";renderReview();return}
-  const sp0=j.sp||rvAutoSp(R,j.sym||""),ne={id:rvId(),t:Date.now(),d:j.d||rvToday(),sym:j.sym||"",act:j.act&&j.act!=="wait"?j.act:"buy",conf:j.conf||"m",why};if(sp0)ne.sp=sp0;R.jl.unshift(ne);rvSortJ();
+  const sp0=j.sp||rvAutoSp(R,j.sym||""),ne={id:rvId(),t:Date.now(),d:j.d||rvToday(),sym:j.sym||"",act:j.act&&j.act!=="wait"?j.act:"buy",conf:j.conf||"m",why};if(sp0)ne.sp=sp0;try{const m=mkSnap();if(m)ne.mk=m}catch(e){}R.jl.unshift(ne);rvSortJ();
   R.jd={d:j.d,sym:j.sym,act:j.act,conf:j.conf};RVJM="일지에 추가했습니다";rvSv();renderReview();try{evSoon()}catch(e){}}
 function rvJFind(id){return rvAll().jl.find(e=>e.id===id)}
 function rvJEd(id){RVE=id;renderReview()}
@@ -3204,6 +3270,7 @@ function rvSum(R){const last=R.ck[0],since=last?last.t:Date.now()-30*864e5,sd0=n
   const ns=R.sp.filter(e=>(e.t||0)>=since).length,ne=R.sp.filter(e=>e.end&&e.end.d>=sd0).length;if(ns||ne)P.push(`새 전략 ${ns} · 끝낸 전략 ${ne}`);
   const ch=[];let any=false;R.sp.filter(e=>!e.end).forEach(e=>{const c=R.cd.st[e.id];if(!c||!c.s)return;any=true;const pv=last&&(last.st||[]).find(x=>x.id===e.id);if(pv&&pv.s!==c.s)ch.push(`${e.title} ${RV_ST[pv.s][0]}→${RV_ST[c.s][0]}`);else if(!pv)ch.push(`${e.title} ${RV_ST[c.s][0]}`)});
   if(ch.length)P.push("전략 상태: "+ch.join(", "));else if(any)P.push("전략 상태 변화 없음");
+  try{const md=last&&last.mk?mkDiffTxt(last.mk,mkSnap()):"";if(md)P.push("시장: "+md)}catch(e){}
   return {t:P.join(" · "),from:last?null:30}}
 function rvJRow(e){const A=RV_ACT[e.act]||RV_ACT.wait,n=rvAge(e),LK='style="color:var(--ac)"',ph="";
   const span=e.gk&&e.d0&&e.d0!==e.d,live=e.gk&&rvDd(e.d,rvToday())<=RV_GAP&&span;
@@ -3215,6 +3282,7 @@ function rvJRow(e){const A=RV_ACT[e.act]||RV_ACT.wait,n=rvAge(e),LK='style="colo
   const meta=`<div><b style="font-size:14px">${e.gk&&e.d0&&e.d0!==e.d?sd(e.d0)+" ~ "+sd(e.d):sd(e.d)}</b></div><div style="margin-top:4px">${e.sym?`<span class="rvc on" style="margin:0 6px 0 0;padding:1px 9px;cursor:default;font-size:12px">${esc(e.sym)}</span>`:`<span class="sub" style="margin:0 6px 0 0">시장 전체</span>`}<b style="color:${A[1]}">${A[0]}</b>${cf}</div>${spl}${auto}`;
   const why=editing?`<textarea class="rvt" style="min-height:60px" id="rv-w-${e.id}" placeholder="${e.gk||e.p?"이 "+(e.act==="sell"?"매도":"매수")+"의 이유 (한두 줄이면 충분합니다)":"이유"}">${esc(e.why)}</textarea><div style="margin-top:6px"><button type="button" class="bpb" onclick="rvJWhy('${e.id}')">저장</button></div>`
     :`<div style="white-space:pre-wrap;font-size:13.5px;line-height:1.6">${esc(e.why)}</div>`;
+  const mkl=e.mk?`<div class="sub" style="margin:6px 0 0;padding:4px 8px;border-left:3px solid #2f6fd1;font-size:12px;line-height:1.5">📌 기록한 시점(${esc(e.mk.a||rvD(e.mk.t))})의 시장 · ${esc(mkTxt(e.mk))}</div>`:"";
   const tools=`<div class="sub" style="margin:8px 0 0">${e.why&&RVE!==e.id?`<a href="javascript:void 0" onclick="rvJEd('${e.id}')" ${LK}>이유 수정</a> · `:""}<a href="javascript:void 0" onclick="rvJDel('${e.id}')" ${LK}>삭제</a></div>`;
   let back="";
   if(!e.why)back=`<div class="sub" style="margin:0">이유를 먼저 적어 주세요</div>`;
@@ -3222,7 +3290,7 @@ function rvJRow(e){const A=RV_ACT[e.act]||RV_ACT.wait,n=rvAge(e),LK='style="colo
   else if(RVR===e.id||n>=RV_RDAYS)back=`<div class="sub" style="margin:0 0 4px">${n>=RV_RDAYS?`<b style="color:#e08a2b">돌아볼 때가 됐어요</b> · `:""}"결과: / 이유가 맞았나: / 다음에 바꿀 것:" 세 줄로 쓰면 색으로 나뉘어 보입니다</div><textarea class="rvt" style="min-height:96px" id="rv-r-${e.id}" placeholder="결과: &#10;이유가 맞았나: &#10;다음에 바꿀 것: ">${esc(e.rv?e.rv.txt:"")}</textarea><div style="margin-top:6px;display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="bpb" onclick="rvJRv('${e.id}')">돌아보기 저장</button>${e.sym&&rvPx(e.sym)?`<button type="button" class="bpb" onclick="rvJFill('${e.id}')" title="매수가·현재가·이후 최저/최고를 첫 줄에 채웁니다">결과 숫자 넣기</button>`:""}</div>`;
   else back=`<div class="sub" style="margin:0">${Math.max(1,Math.round((RV_RDAYS-n)/30))}개월쯤 뒤 돌아보기 · <a href="javascript:void 0" onclick="rvJRo('${e.id}')" ${LK}>지금 적기</a></div>`;
   const lb=(t,c)=>`<div style="font-size:11.5px;font-weight:700;color:${c};margin-bottom:3px">${t}</div>`;
-  return `<div class="rvj" id="rv-j-${e.id}"><div>${meta}</div><div>${lb("그때의 이유","#2f9e5b")}${why}${tools}</div><div style="${e.rv&&RVR!==e.id?"padding:6px 10px 8px;background:rgba(184,134,11,.06);border-radius:10px;":""}">${lb("돌아본 기록","#8f6508")}${back}</div></div>`}
+  return `<div class="rvj" id="rv-j-${e.id}"><div>${meta}</div><div>${lb("그때의 이유","#2f9e5b")}${why}${mkl}${tools}</div><div style="${e.rv&&RVR!==e.id?"padding:6px 10px 8px;background:rgba(184,134,11,.06);border-radius:10px;":""}">${lb("돌아본 기록","#8f6508")}${back}</div></div>`}
 function rvJr(R,syms){
   const j=R.jd,sel=(id,opts,v,ch)=>`<select class="gsel" id="${id}" onchange="${ch}">${opts.map(([k,t])=>`<option value="${esc(k)}"${k===v?" selected":""}>${esc(t)}</option>`).join("")}</select>`;
   const form=`<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px"><input type="date" class="gsel" value="${esc(j.d||rvToday())}" onchange="rvJd('d',this.value)">${sel("rv-js",[["","시장 전체·기타"]].concat(syms.map(k=>[k,k])),j.sym||"","rvJd('sym',this.value)")}${sel("rv-ja",["buy","sell","plan"].map(k=>[k,RV_ACT[k][0]]),j.act&&j.act!=="wait"?j.act:"buy","rvJd('act',this.value)")}${sel("rv-jc",[["h","확신 상"],["m","확신 중"],["l","확신 하"]],j.conf||"m","rvJd('conf',this.value)")}<select class="gsel" onchange="rvJd('sp',this.value)">${rvSpOpts(R,j.sp)}</select></div>
