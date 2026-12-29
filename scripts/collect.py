@@ -476,6 +476,39 @@ def breadth(warn):
         o["p2"] = _pct_rank(v, 504)
         if len(v) >= 900: o["p5"] = _pct_rank(v, 1260)
         out["pairs"].append(o)
+    # ---- 섹터·테마의 "S&P 500 대비 상대 성과"(마우스 올리면 뜨는 작은 차트용)와 "200일선 위 섹터 수" 추이 ----
+    try:
+        items = out["sec"] + out["thm"]
+        cd = set(px["SPY"])
+        for it in items: cd &= set(px[it["sym"]])
+        cd = sorted(cd)
+        if len(cd) >= 260 and items:
+            out["cd"] = cd
+            sp = px["SPY"]
+            for it in items:
+                s = px[it["sym"]]
+                it["rs"] = [round(100 * (s[d] / s[cd[0]]) / (sp[d] / sp[cd[0]]), 2) for d in cd]
+            secs = [px[it["sym"]] for it in out["sec"]]
+            if len(cd) > 210 and secs:
+                cum = []
+                for s_ in secs:
+                    acc, cs = 0.0, [0.0]
+                    for d in cd:
+                        acc += s_[d]; cs.append(acc)
+                    cum.append(cs)
+                ns = []
+                for i in range(199, len(cd)):
+                    ns.append(sum(1 for s_, cs in zip(secs, cum) if s_[cd[i]] > (cs[i + 1] - cs[i - 199]) / 200))
+                out["br"] = {"d": cd[199:], "n": ns, "t": len(secs), "sp": [round(sp[d], 2) for d in cd[199:]]}
+            for p in out["pairs"]:
+                if p["d"] == cd: del p["d"]   # 날짜가 같으면 중복 저장하지 않음(클라이언트가 cd를 씀)
+    except Exception as e:
+        warn.append(f"시장 내부 추이 계산 실패: {type(e).__name__} {str(e)[:80]}")
+    # ---- 빠진 항목(화면에 안내) ----
+    miss = [s for s in syms if s not in px]
+    for name, a, b in BRD_PAIRS:
+        if a in px and b in px and not any(p["a"] == a and p["b"] == b for p in out["pairs"]): miss.append(f"{name}(데이터 부족)")
+    if miss: out["miss"] = miss
     return out
 
 
