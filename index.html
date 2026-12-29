@@ -1683,7 +1683,7 @@ function pfUpd(){
 }
 let PF_SHOW=false,PF_DET=null,PF_OPEN=null,PF_STO=false,PF_TXO=false;
 function pfDet(){PF_DET=!PF_DET;pfDetVis()}
-function pfDetVis(){const d=document.getElementById("pf-det"),b=document.getElementById("pf-dtb");if(!d||!b)return;d.style.display=PF_DET?"":"none";b.textContent=PF_DET?"▴ 종목별 표 접기":"▾ 종목별 상세 · 입력 표 펼치기"}
+function pfDetVis(){const d=document.getElementById("pf-det"),b=document.getElementById("pf-dtb");if(!d||!b)return;d.style.display=PF_DET?"":"none";b.innerHTML=(PF_DET?"▾ ":"▸ ")+'<b>종목별 상세 · 입력 표</b> <span class="sub" style="margin:0">'+(PF_DET?"접으려면 누르세요":"보유 수량·평단 입력, 종목별 손익")+"</span>"}
 function pfTog(){PF_SHOW=!PF_SHOW;pfRowVis()}
 function pfRowVis(){
   let un=0;document.querySelectorAll("tr[data-pfk]").forEach(tr=>{const k=tr.dataset.pfk,q=pfNum("pf-q-"+k),held=q>0;if(!held)un++;tr.style.display=(held||PF_SHOW)?"":"none"});
@@ -1700,6 +1700,7 @@ function pfCard(order){
   <div id="pf-sum" style="margin-top:10px"></div>
   <div id="pf-bar" style="margin:10px 0 12px"></div>
   <div class="pfdw">
+  <button id="pf-dtb" class="pfd" onclick="pfDet()" style="margin:0;padding:8px 12px;border:1px solid var(--bd);border-radius:10px;background:transparent;color:var(--tx);font:inherit;cursor:pointer;text-align:left;align-self:stretch"></button>
   <details id="pf-st" class="pfd" ${PF_STO?"open":""} ontoggle="PF_STO=this.open" style="margin:0;border:1px solid var(--bd);border-radius:10px;padding:8px 12px"><summary style="cursor:pointer;font-weight:700">하락 스트레스 테스트 <span class="sub" style="margin:0;font-weight:400">시장이 크게 빠지면 내 평가금액은 얼마나 줄어드나</span></summary>
     <div id="pf-stc" class="evbar" style="margin:8px 0 8px"><span class="sub" style="margin:0">기준 지수</span>${Object.keys(ST_B).filter(k=>stBench(k)).map(k=>`<button type="button" data-b="${k}" class="${ST.b===k?"on":""}" onclick="stSet(null,null,'${k}')">${ST_B[k]}</button>`).join("")}<span style="width:8px"></span><span class="sub" style="margin:0">하락폭</span>${[-10,-20,-30,-40].map(v=>`<button type="button" data-sh="${v}" class="${ST.sh===v?"on":""}" onclick="stSet(${v})">${v}%</button>`).join("")}<span class="sub" style="margin:0 0 0 4px">직접 입력 −</span><input id="pf-st-in" type="number" min="1" max="95" step="1" value="${Math.abs(ST.sh)}" oninput="stSet(this.value)" style="width:58px;padding:3px 6px;border:1px solid var(--bd);border-radius:6px;background:transparent;color:var(--tx);font:inherit"><span class="sub" style="margin:0">%</span><span style="width:10px"></span><span class="sub" style="margin:0">베타 기준</span><button type="button" data-m="all" class="${ST.m==="all"?"on":""}" onclick="stSet(null,'all')">전체</button><button type="button" data-m="dn" class="${ST.m==="dn"?"on":""}" onclick="stSet(null,'dn')">하락일(보수적)</button></div>
     <div id="pf-stb"></div></details>
@@ -1709,7 +1710,6 @@ function pfCard(order){
     <div id="tx-out" style="margin-top:10px"></div>
     <div class="sub" style="margin:8px 0 0">미국 등 해외 상장 주식·ETF를 팔아 생긴 차익을 1월 1일~12월 31일(<b style="color:var(--tx)">결제일 기준</b> — 연말 매매는 결제일이 다음 해로 넘어갈 수 있음) 동안 합산해, 기본공제 250만 원을 뺀 금액에 22%(지방소득세 포함)를 매깁니다. 손실은 같은 해 이익과 합산되지만 다음 해로 넘기지 못합니다. 신고·납부는 다음 해 5월입니다. 원화 환산은 취득일·양도일 환율이 기준인데 여기서는 평균 매수 환율과 현재 환율로 단순화했고, 배당소득세·국내 상장 종목·금융소득종합과세는 다루지 않습니다. <b style="color:var(--tx)">참고용 추정이며 세무 자문이 아닙니다.</b> 세법이 바뀔 수 있으니 신고 전 국세청 안내를 확인하세요. 입력값은 이 브라우저에만 저장됩니다.</div></details>
   </div>
-  <button id="pf-dtb" onclick="pfDet()" style="padding:5px 12px;border:1px solid var(--bd);border-radius:6px;background:transparent;color:var(--tx);font:inherit;cursor:pointer"></button>
   <div id="pf-det" style="display:none;margin-top:10px">
   <div id="pf-sum2" style="margin-bottom:10px"></div>
   <div class="scroll"><table><tr><th>종목</th><th>현재가</th><th>수량(주)</th><th>평균 매수가</th><th>목표 비중(%)</th><th>평가금액</th><th>손익</th><th>현재 비중</th><th>목표 대비</th><th>시나리오 기대수익</th></tr>${tr}</table></div>
