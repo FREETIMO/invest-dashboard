@@ -706,7 +706,7 @@ document.addEventListener("click",e=>{const a=e.target.closest&&e.target.closest
 window.addEventListener("load",()=>{try{lkRender()}catch(e){}});
 /* ===== ③ 시장 내부 (data.brd: collect.py의 breadth) ===== */
 let BRP="3m";const BRP_L=[["1w","1주"],["1m","1개월"],["3m","3개월"],["6m","6개월"],["ytd","올해"],["1y","1년"],["2y","2년"],["5y","5년"]];
-const BRD_TXT={"RSP":["동일가중이 더 많이 올랐습니다: 상승이 여러 종목으로 넓게 퍼져 있습니다","동일가중이 덜 올랐습니다: 소수 대형주가 지수를 끌고 가는 좁은 장입니다"],
+const BRD_TXT={"RSP":["동일가중이 더 많이 올랐습니다: 상승이 여러 종목으로 골고루 퍼져 있습니다","동일가중이 덜 올랐습니다: 소수 대형주가 지수를 끌고 가는 쏠린 장입니다"],
   "IWM":["소형주가 더 강합니다: 위험을 감수하는 분위기이거나 경기 낙관 쪽입니다","대형주가 더 강합니다: 소형주는 상대적으로 약해 위험 회피 쪽입니다"],
   "IWF":["성장주가 더 강합니다","가치주가 더 강합니다"],
   "XLY":["경기소비재가 더 강합니다: 소비·경기 낙관 쪽입니다","필수소비재가 더 강합니다: 방어적인 쪽입니다"],
@@ -719,61 +719,88 @@ function brdDraw(){const e=$("brd");if(e)e.innerHTML=brdHtml(C("--up"),C("--dn")
 function brdA(c,a){c=String(c||"").trim();let m=/^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(c);if(m){let h=m[1];if(h.length===3)h=h.split("").map(x=>x+x).join("");return `rgba(${parseInt(h.slice(0,2),16)},${parseInt(h.slice(2,4),16)},${parseInt(h.slice(4,6),16)},${a})`}
   m=/^rgba?\(([^)]+)\)$/i.exec(c);if(m){const p=m[1].split(",").map(x=>x.trim());return `rgba(${p[0]},${p[1]},${p[2]},${a})`}return c}
 const BRD_EZ={"RSP":"대부분의 종목 vs 큰 종목 몇 개","IWM":"작은 회사 vs 큰 회사","IWF":"성장 기대주 vs 싸 보이는 주식","XLY":"경기 따라 쓰는 소비 vs 꼭 필요한 소비","HYG":"위험한 채권 vs 안전한 채권","SPHB":"출렁이는 종목 vs 차분한 종목"};
-const BRD_UD={"RSP":["대부분의 종목이 큰 종목보다 더 오름 → 상승이 고르게 퍼짐","큰 종목 몇 개가 지수를 끌고 감 → 좁은 장"],"IWM":["소형주가 대형주보다 강함 → 위험 선호·경기 낙관","대형주가 소형주보다 강함 → 안전 선호"],"IWF":["성장주가 가치주보다 강함","가치주가 성장주보다 강함"],"XLY":["경기소비재가 필수소비재보다 강함 → 경기 낙관","필수소비재가 경기소비재보다 강함 → 방어적"],"HYG":["위험한 채권(하이일드)이 국채보다 강함 → 위험 감수","국채가 하이일드보다 강함 → 위험 회피"],"SPHB":["출렁이는 종목이 차분한 종목보다 강함 → 위험 감수","차분한 종목이 출렁이는 종목보다 강함 → 방어적"]};
+const BRD_UD={"RSP":["대부분의 종목이 큰 종목보다 더 오름 → 상승이 고르게 퍼짐","큰 종목 몇 개가 지수를 끌고 감 → 쏠린 장"],"IWM":["소형주가 대형주보다 강함 → 위험 선호·경기 낙관","대형주가 소형주보다 강함 → 안전 선호"],"IWF":["성장주가 가치주보다 강함","가치주가 성장주보다 강함"],"XLY":["경기소비재가 필수소비재보다 강함 → 경기 낙관","필수소비재가 경기소비재보다 강함 → 방어적"],"HYG":["위험한 채권(하이일드)이 국채보다 강함 → 위험 감수","국채가 하이일드보다 강함 → 위험 회피"],"SPHB":["출렁이는 종목이 차분한 종목보다 강함 → 위험 감수","차분한 종목이 출렁이는 종목보다 강함 → 방어적"]};
 const BRD_END={"RSP":["대형주 쏠림","고르게 상승"],"IWM":["대형주 강세","소형주 강세"],"IWF":["가치주 강세","성장주 강세"],"XLY":["방어적(필수소비재)","경기 낙관(경기소비재)"],"HYG":["안전한 채권 선호","위험한 채권 선호"],"SPHB":["차분한 종목 선호","출렁이는 종목 선호"]};
+let BRD_ROWS={},BRD_UI={};
+const BRD_WN={"1w":5,"1m":21,"3m":63,"6m":126,"1y":252,"2y":504,"5y":1260};
+function brdSt(ds,k){const n=ds.length;if(k==="ytd"){const y=ds[n-1].slice(0,4),i=ds.findIndex(x=>x.slice(0,4)===y);return Math.max(0,i-1)}return Math.max(0,n-1-(BRD_WN[k]||63))}
+/* 기간 k의 판정(0 좋음쪽 / 1 보통 / 2 나쁨쪽). ① 상승이 골고루 퍼졌나, ② 위험 감수 */
+function brdLv(B,k){const bm=B.bm&&B.bm.r?B.bm.r[k]:null,S=B.sec.filter(x=>x.r&&x.r[k]!=null),m200=B.sec.filter(x=>x.m200!=null),n200=m200.filter(x=>x.m200).length,rsp=(B.pairs||[]).find(p=>p.a==="RSP"),rv=rsp&&rsp.r?rsp.r[k]:null;
+  const c=[];if(rv!=null)c.push(rv>=0);if(bm!=null&&S.length)c.push(S.filter(x=>x.r[k]>bm).length>=6);if(m200.length)c.push(n200>=8);
+  const ok=c.filter(Boolean).length,l1=!c.length?null:ok===c.length?0:ok>=2?1:2;
+  const rk=["IWM","HYG","SPHB","XLY"].map(a=>(B.pairs||[]).find(p=>p.a===a)).filter(p=>p&&p.r&&p.r[k]!=null),u=rk.filter(p=>p.r[k]>0).length,l2=!rk.length?null:u>=3?0:u===2?1:2;
+  return [l1,l2]}
 function brdHtml(up,dn,ac,mut){const B=DATA&&DATA.brd;
   if(!B||!B.sec||!B.sec.length)return `<p class="sub" style="margin-top:8px">아직 데이터가 없습니다. collect.py를 올리고 update-data를 한 번 실행하면 표시됩니다.</p>`;
+  BRD_UI={up,dn};BRD_ROWS={};BRD_CUR=[];
   const k=BRP,KL=(BRP_L.find(x=>x[0]===k)||[0,k])[1],pc=v=>v==null?"-":(v>=0?"+":"−")+Math.abs(v).toFixed(1)+"%",col=v=>v==null?mut:v>=0?up:dn,bm=B.bm&&B.bm.r?B.bm.r[k]:null;
   const has=x=>x.r&&x.r[k]!=null,S=B.sec.filter(has).sort((a,b)=>b.r[k]-a.r[k]);
   const rankMap=(L,key)=>{const m={};L.filter(x=>x[key]&&x[key][k]!=null).sort((a,b)=>b[key][k]-a[key][k]).forEach((x,i)=>m[x.sym]=i+1);return m};
   const R0=rankMap(S,"r"),RP=rankMap(S,"rp"),canRank=S.length>3&&Object.keys(RP).length===S.length;
   const arrow=x=>{if(!canRank)return"";const d=RP[x.sym]-R0[x.sym];return d>0?`<span style="color:${up};font-size:11.5px"> ▲${d}</span>`:d<0?`<span style="color:${dn};font-size:11.5px"> ▼${-d}</span>`:`<span class="sub" style="margin:0;font-size:11.5px"> –</span>`};
-  const rowsOf=(L,withArrow)=>{const mx=Math.max(1,...L.map(x=>Math.abs(x.r[k])));return L.map(x=>{const v=x.r[k],w=Math.abs(v)/mx*50;return `<div style="display:grid;grid-template-columns:136px 1fr 62px 66px;gap:8px;align-items:center;padding:3px 0;font-size:13px"><span>${esc(x.n)}${withArrow?arrow(x):""} <span class="sub" style="margin:0;font-size:11px">${x.sym}</span></span><div style="position:relative;height:14px"><div style="position:absolute;left:50%;top:0;bottom:0;width:1px;background:var(--bd)"></div><div style="position:absolute;top:2px;height:10px;border-radius:3px;background:${col(v)};${v>=0?`left:50%;width:${w}%`:`right:50%;width:${w}%`}"></div></div><b style="text-align:right;color:${col(v)}">${pc(v)}</b><span class="sub" style="margin:0;text-align:right;font-size:11.5px">${bm==null?"":(v-bm>=0?"+":"−")+Math.abs(v-bm).toFixed(1)+"%p"}</span></div>`}).join("")};
+  /* 섹터·테마: 선택 기간의 S&P 500 대비 상대 성과(시작=100) — 막대에 마우스를 올리면 작은 차트로 */
+  const cd=B.cd||null;
+  if(cd&&cd.length>5){const st=brdSt(cd,k);[...B.sec,...(B.thm||[])].forEach(x=>{if(x.rs&&x.rs.length===cd.length){const v=x.rs.slice(st),b0=v[0];BRD_ROWS[x.sym]={n:x.n,v:v.map(y=>y/b0*100),d0:cd[st],d1:cd[cd.length-1]}}})}
+  const rowsOf=(L,withArrow)=>{const mx=Math.max(1,...L.map(x=>Math.abs(x.r[k])));return L.map(x=>{const v=x.r[k],w=Math.abs(v)/mx*50,hv=BRD_ROWS[x.sym];return `<div class="${hv?"brdrow":""}" ${hv?`data-s="${x.sym}" style="cursor:help;display:grid;`:`style="display:grid;`}grid-template-columns:136px 1fr 62px 66px;gap:8px;align-items:center;padding:3px 0;font-size:13px"><span>${esc(x.n)}${withArrow?arrow(x):""} <span class="sub" style="margin:0;font-size:11px">${x.sym}</span></span><div style="position:relative;height:14px"><div style="position:absolute;left:50%;top:0;bottom:0;width:1px;background:var(--bd)"></div><div style="position:absolute;top:2px;height:10px;border-radius:3px;background:${col(v)};${v>=0?`left:50%;width:${w}%`:`right:50%;width:${w}%`}"></div></div><b style="text-align:right;color:${col(v)}">${pc(v)}</b><span class="sub" style="margin:0;text-align:right;font-size:11.5px">${bm==null?"":(v-bm>=0?"+":"−")+Math.abs(v-bm).toFixed(1)+"%p"}</span></div>`}).join("")};
   const btn=`<div class="tabs" style="margin:8px 0 0">${BRP_L.map(([a,t])=>`<button class="${a===k?"on":""}" onclick="brdSet('${a}')">${t}</button>`).join("")}</div>`;
-  /* ---- 1. 신호등 3칸 ---- */
-  const G="#2f9e5b",Y="#d99a00",O="#e07a2b",BL="#2f6fd1";
+  /* ---- 신호등 3칸 ---- */
+  const G="#2f9e5b",Y="#d99a00",O="#e07a2b",BL="#2f6fd1",LC=[G,Y,O];
   const beat=bm==null?null:S.filter(x=>x.r[k]>bm).length,m200=B.sec.filter(x=>x.m200!=null),n200=m200.filter(x=>x.m200).length,n50=B.sec.filter(x=>x.m50).length,rsp=(B.pairs||[]).find(p=>p.a==="RSP"),rv=rsp&&rsp.r?rsp.r[k]:null;
   const c1=[];if(rv!=null)c1.push([rv>=0,`동일가중(모든 종목을 같은 비중으로 담은 지수)이 시가총액가중(큰 회사일수록 비중이 큰 지수)보다 ${rv>=0?"더 올랐다":"덜 올랐다"} (${pc(rv)})`]);
   if(beat!=null)c1.push([beat>=6,`S&P 500보다 더 오른 섹터 ${beat} / ${S.length}개`]);
   if(m200.length)c1.push([n200>=8,`200일선(최근 200일 평균 가격) 위 섹터 ${n200} / ${m200.length}개 (50일선 위 ${n50}개)`]);
-  const ok1=c1.filter(x=>x[0]).length,L1=!c1.length?null:ok1===c1.length?["넓음",G]:ok1>=2?["보통",Y]:["좁음",O];
+  const ok1=c1.filter(x=>x[0]).length,L1=!c1.length?null:ok1===c1.length?["골고루",G]:ok1>=2?["보통",Y]:["쏠림",O];
   const rk=["IWM","HYG","SPHB","XLY"].map(a=>(B.pairs||[]).find(p=>p.a===a)).filter(p=>p&&p.r&&p.r[k]!=null),up2=rk.filter(p=>p.r[k]>0).length;
   const L2=!rk.length?null:up2>=3?["강함",G]:up2===2?["보통",Y]:["약함",O];
   const nm=x=>x.n,t1=S[0],t2=S[1],last=S[S.length-1],iwf=(B.pairs||[]).find(p=>p.a==="IWF"),sty=iwf&&iwf.r&&iwf.r[k]!=null?(iwf.r[k]>=0?"성장주":"가치주")+" 쪽이 더 강함":"";
   const light=(ttl,sub,L,big,lines)=>`<div style="flex:1 1 230px;min-width:0;border:1px solid var(--bd);border-radius:12px;padding:10px 12px;border-top:4px solid ${L}"><div class="sub" style="margin:0">${ttl}</div><div style="font-size:11.5px;color:var(--mut);margin-bottom:2px">${sub}</div><div style="font-size:22px;font-weight:800;color:${L}">${big}</div>${lines.map(t=>`<div style="font-size:12.5px;margin-top:3px">${t}</div>`).join("")}</div>`;
+  /* 기간별 판정 한 줄 */
+  const PK=[["1m","1개월"],["3m","3개월"],["6m","6개월"],["1y","1년"],["2y","2년"]],W1=["골고루","보통","쏠림"],W2=["강함","보통","약함"];
+  const lvc=(w,l)=>l==null?`<span class="sub" style="margin:0">-</span>`:`<span style="display:inline-block;padding:1px 9px;border-radius:99px;font-size:12px;font-weight:700;color:#fff;background:${LC[l]}">${w[l]}</span>`;
+  const lvRow=`<div style="margin-top:10px;border:1px solid var(--bd);border-radius:12px;padding:8px 12px;overflow-x:auto"><div style="display:grid;grid-template-columns:150px repeat(${PK.length},minmax(62px,1fr));gap:6px 8px;align-items:center;font-size:12.5px;min-width:430px"><span class="sub" style="margin:0">기간별로 보면</span>${PK.map(([a,t])=>`<b style="text-align:center;${a===k?"color:var(--ac)":""}">${t}</b>`).join("")}<span>① 상승이 골고루 퍼졌나</span>${PK.map(([a])=>`<span style="text-align:center">${lvc(W1,brdLv(B,a)[0])}</span>`).join("")}<span>② 위험을 감수하는가</span>${PK.map(([a])=>`<span style="text-align:center">${lvc(W2,brdLv(B,a)[1])}</span>`).join("")}</div><div class="sub" style="margin:6px 0 0">1개월만 나쁘고 1년은 좋다면 일시적인 흔들림, 모든 기간이 같은 쪽이면 흐름이 길게 이어지는 것입니다. ①의 200일선 조건은 기간과 상관없이 현재 값입니다.</div></div>`;
+  /* ---- 흐름 6개(차트·기간·저울) ---- */
+  const dstr=d=>d?d.slice(2).replace(/-/g,"."):"",pos=q=>q>=50?`상위 ${Math.max(1,100-q)}%`:`하위 ${Math.max(1,q)}%`,ext=[];
+  const pairs=(B.pairs||[]).map((p,pi)=>{const pd=p.d||cd;if(!pd||pd.length!==p.v.length)return"";const st=brdSt(pd,k);
+    const vs=p.v.slice(st),ds=pd.slice(st),short=vs.length<(k==="5y"?1200:k==="2y"?480:3)&&(k==="5y"||k==="2y");
+    BRD_CUR[pi]={len:vs.length,tip:i=>{const v=vs[i],v0=vs[0],v1=vs[vs.length-1],f=x=>(x>=0?"+":"−")+Math.abs(x).toFixed(1)+"%";return `<b>${ds[i]||""}</b><br>${esc(p.a)} ÷ ${esc(p.b)} 비율 ${v.toFixed(4)}<br>기간 시작 대비 <b>${f((v/v0-1)*100)}</b><br>이날 이후 지금까지 <b>${f((v1/v-1)*100)}</b>`}};
+    const v=p.r&&p.r[k]!=null?p.r[k]:(vs.length>1?(vs[vs.length-1]/vs[0]-1)*100:null),t=BRD_TXT[p.a],say=v==null||!t?"":v>=0?t[0]:t[1],ez=BRD_EZ[p.a],en=BRD_END[p.a];
+    const lastv=vs[vs.length-1],pq=vs.length>1?Math.round(vs.filter(x=>x<=lastv).length/vs.length*100):null,isx=pq!=null&&vs.length>=60&&(pq<=10||pq>=90);
+    if(isx)ext.push(`${esc(p.n)} (${pos(pq)})`);
+    const gauge=pq!=null&&en?`<div style="margin-top:8px"><div style="position:relative;height:8px;border-radius:99px;background:linear-gradient(90deg,${brdA(mut,.25)},${brdA(mut,.08)},${brdA(mut,.25)})"><div style="position:absolute;left:50%;top:-2px;bottom:-2px;width:1px;background:var(--bd)"></div><div style="position:absolute;top:-4px;left:calc(${Math.max(2,Math.min(98,pq))}% - 8px);width:16px;height:16px;border-radius:50%;background:${ac};border:2px solid var(--card)"></div></div><div style="display:flex;justify-content:space-between;font-size:11.5px;margin-top:5px;color:var(--mut)"><span>◀ ${en[0]}</span><span>${en[1]} ▶</span></div><div class="sub" style="margin:2px 0 0;text-align:center">지금 비율은 위 차트 기간(${KL}) 중 ${pos(pq)}${short?" · 데이터가 이 기간보다 짧음":""}</div></div>`:"";
+    return `<div class="mini"${isx?` style="border-color:${O}"`:""}><div class="sub" style="margin:0"><b style="color:var(--tx)">${esc(p.n)}</b>${ez?` <span style="font-size:11.5px">(${ez})</span>`:""}${isx?` <span style="display:inline-block;padding:0 7px;border-radius:99px;font-size:11px;font-weight:700;color:#fff;background:${O}">극단</span>`:""}</div><div class="big" style="color:${col(v)}">${pc(v)}</div><div class="sub" style="margin:2px 0 4px">${KL} 동안 ${esc(p.a)} ÷ ${esc(p.b)} 비율의 변화</div><div class="brdsp" data-i="${pi}" style="position:relative;cursor:crosshair">${spark(vs,col(v))}<div class="brdln" style="position:absolute;top:0;bottom:0;width:1px;background:var(--tx);opacity:.5;display:none;pointer-events:none"></div></div><div style="display:flex;justify-content:space-between;font-size:10.5px;color:var(--mut)"><span>${dstr(ds[0])}</span><span>차트·저울 기간: ${KL}</span><span>${dstr(ds[ds.length-1])}</span></div>${BRD_UD[p.a]?`<div style="font-size:12px;margin-top:6px;line-height:1.5"><div><b style="color:${up}">▲ 차트가 올라가면</b> ${BRD_UD[p.a][0]}</div><div><b style="color:${dn}">▼ 내려가면</b> ${BRD_UD[p.a][1]}</div></div>`:""}<div style="font-size:12.5px;margin-top:5px">${esc(say)}</div>${gauge}</div>`}).join("");
+  const extLine=ext.length?`<div style="margin-top:10px;padding:8px 12px;border:1px solid ${O};border-radius:10px;font-size:13px"><b style="color:${O}">지금 유난히 치우친 흐름</b> <span class="sub" style="margin:0">(${KL} 기간 중 상위·하위 10% 안)</span><br>${ext.join(" · ")}<div class="sub" style="margin:3px 0 0">아래 흐름 카드에 주황 테두리와 "극단" 표시가 붙어 있습니다. 극단이라고 곧 반대로 돌아선다는 뜻은 아닙니다.</div></div>`:"";
   const lights=`<div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:12px">${
-    L1?light("① 상승이 넓은가","오른 종목이 많은지, 몇 개에 몰렸는지",L1[1],L1[0],c1.map(([o,t])=>`<span style="color:${o?G:O};font-weight:700">${o?"✓":"✗"}</span> ${t}`)):""}${
+    L1?light("① 상승이 골고루 퍼졌나","여러 종목이 함께 오르는지, 몇 개에 쏠렸는지",L1[1],L1[0],c1.map(([o,t])=>`<span style="color:${o?G:O};font-weight:700">${o?"✓":"✗"}</span> ${t}`)):""}${
     L2?light("② 위험을 감수하는 분위기인가","소형주·위험한 채권·출렁이는 종목이 앞서는지",L2[1],L2[0],rk.map(p=>`<span style="color:${p.r[k]>0?G:O};font-weight:700">${p.r[k]>0?"✓":"✗"}</span> ${(BRD_END[p.a]||["",""])[p.r[k]>0?1:0]} (${pc(p.r[k])})`)):""}${
     t1?light("③ 어디가 이끄는가","수익률 1위·꼴찌 섹터",BL,esc(nm(t1)),[`2위 ${esc(nm(t2||t1))} · 꼴찌 ${esc(nm(last))}`,sty].filter(Boolean)):""}</div>
-    <div class="sub" style="margin:6px 0 0">${KL} 기준. 색은 좋고 나쁨이 아니라 강도입니다(초록 강함 · 노랑 보통 · 주황 약함). 판정 기준(섹터 6개, 200일선 위 8개 등)은 임의의 값이라 참고용입니다.</div>`;
-  /* ---- 2. 섹터 타일판 ---- */
-  const below=m200.filter(x=>!x.m200).map(x=>x.n);
-  const secBlk=`<h3 style="font-size:14px;margin:16px 0 6px">섹터 11개 <span class="sub" style="margin:0;font-weight:400">${KL} 수익률${canRank?" · ▲▼ 한 달 전 같은 기간 순위 대비":""} · 오른쪽 숫자는 S&amp;P 500 대비</span></h3>${rowsOf(S,true)}<div style="margin-top:8px;font-size:13px">200일선 아래 섹터: ${below.length?below.map(esc).join(", "):"없음"}</div>`;
+    <div class="sub" style="margin:6px 0 0">${KL} 기준. 색은 좋고 나쁨이 아니라 강도입니다(초록 강함 · 노랑 보통 · 주황 약함). 판정 기준(섹터 6개, 200일선 위 8개 등)은 임의의 값이라 참고용입니다.</div>${lvRow}${extLine}`;
+  /* ---- 섹터 막대 ---- */
+  const below=m200.filter(x=>!x.m200).map(x=>x.n),hint=Object.keys(BRD_ROWS).length?" · 막대에 마우스를 올리면 S&P 500 대비 흐름 차트":"";
+  const secBlk=`<h3 style="font-size:14px;margin:16px 0 6px">섹터 11개 <span class="sub" style="margin:0;font-weight:400">${KL} 수익률${canRank?" · ▲▼ 한 달 전 같은 기간 순위 대비":""} · 오른쪽 숫자는 S&amp;P 500 대비${hint}</span></h3>${rowsOf(S,true)}<div style="margin-top:8px;font-size:13px">200일선 아래 섹터: ${below.length?below.map(esc).join(", "):"없음"}</div>`;
+  /* ---- 200일선 위 섹터 수 추이 ---- */
+  let brBlk="";
+  if(B.br&&B.br.d&&B.br.d.length>5){const R=B.br,st=brdSt(R.d,k),ds=R.d.slice(st),ns=R.n.slice(st),sp=R.sp.slice(st),T=R.t,W=400,H=110,n=ds.length,x=i=>i/(n-1)*W,mn=Math.min(...sp),mx=Math.max(...sp);
+    const ptsN=ns.map((v,i)=>`${x(i).toFixed(1)},${(H-4-v/T*(H-8)).toFixed(1)}`).join(" "),ptsS=sp.map((v,i)=>`${x(i).toFixed(1)},${(H-4-(v-mn)/(mx-mn||1)*(H-8)).toFixed(1)}`).join(" ");
+    const cur=ns[n-1],lo=Math.min(...ns),hi=Math.max(...ns),spc=(sp[n-1]/sp[0]-1)*100,dn_=cur-ns[0];
+    let note="";if(n>=20){if(spc>2&&dn_<=-3)note=`⚠ S&P 500은 ${pc(spc)} 올랐는데 200일선 위 섹터는 ${-dn_}개 줄었습니다. 상승이 일부 섹터에 쏠리는 쪽입니다.`;else if(spc<-2&&dn_>=3)note=`S&P 500은 ${pc(spc)} 내렸는데 200일선 위 섹터는 ${dn_}개 늘었습니다. 속은 오히려 골고루 퍼지는 쪽입니다.`;else note=`S&P 500 ${pc(spc)} · 200일선 위 섹터 ${dn_>=0?"+":"−"}${Math.abs(dn_)}개: 지수와 섹터 수가 비슷한 방향입니다.`}
+    BRD_CUR.push({len:n,tip:i=>`<b>${ds[i]}</b><br>200일선 위 섹터 <b>${ns[i]} / ${T}개</b><br>S&P 500 기간 시작 대비 <b>${pc((sp[i]/sp[0]-1)*100)}</b>`});
+    brBlk=`<h3 style="font-size:14px;margin:18px 0 4px">200일선 위 섹터 수 추이 <span class="sub" style="margin:0;font-weight:400">${KL} · 섹터 ${T}개 중 몇 개가 자기 200일 평균선 위에 있는지</span></h3><div style="border:1px solid var(--bd);border-radius:10px;padding:6px 8px"><div class="brdsp" data-i="${BRD_CUR.length-1}" style="position:relative;cursor:crosshair"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" style="width:100%;height:120px;display:block"><line x1="0" x2="${W}" y1="${H/2}" y2="${H/2}" stroke="${brdA(mut,.4)}" stroke-dasharray="3 3" vector-effect="non-scaling-stroke"/><polyline fill="none" stroke="${brdA(mut,.9)}" stroke-width="1.5" vector-effect="non-scaling-stroke" points="${ptsS}"/><polyline fill="none" stroke="${ac}" stroke-width="2" vector-effect="non-scaling-stroke" points="${ptsN}"/></svg><div class="brdln" style="position:absolute;top:0;bottom:0;width:1px;background:var(--tx);opacity:.5;display:none;pointer-events:none"></div></div><div style="display:flex;justify-content:space-between;font-size:10.5px;color:var(--mut);margin-top:2px"><span>${dstr(ds[0])}</span><span>세로축 0~${T}개 (점선 = 절반)</span><span>${dstr(ds[n-1])}</span></div></div><div style="font-size:12.5px;margin-top:6px"><b style="color:${ac}">━ 200일선 위 섹터 수</b> · 지금 <b>${cur}개</b> (이 기간 최저 ${lo}개 · 최고 ${hi}개) <span style="color:${mut}">━ 회색선 S&amp;P 500(비교용, 기간 안에서 위아래 폭을 맞춤)</span></div>${note?`<div style="font-size:12.5px;margin-top:4px">${note}</div>`:""}`}
   const th=(B.thm||[]).filter(has).sort((a,b)=>b.r[k]-a.r[k]),thBlk=th.length?`<h3 style="font-size:14px;margin:16px 0 4px">내 관심 테마 <span class="sub" style="margin:0;font-weight:400">ETF 기준 · 티커는 collect.py의 BRD_THEMES에서 바꿀 수 있습니다</span></h3>${rowsOf(th,false)}`:"";
-  /* ---- 3·4. 흐름: 차트 + 기간 표시 + 저울, 쉬운 말은 괄호 ---- */
-  const dstr=d=>d?d.slice(2).replace(/-/g,"."):"",WN={"1w":5,"1m":21,"3m":63,"6m":126,"1y":252,"2y":504,"5y":1260};
-  BRD_CUR=[];
-  const pairs=(B.pairs||[]).map((p,pi)=>{const n=p.v.length;let st=Math.max(0,n-1-(WN[k]||63));
-    if(k==="ytd"){const y=p.d[n-1].slice(0,4),i=p.d.findIndex(x=>x.slice(0,4)===y);st=Math.max(0,i-1)}
-    const vs=p.v.slice(st),ds=p.d.slice(st),short=vs.length<(k==="5y"?1200:k==="2y"?480:3)&&(k==="5y"||k==="2y");
-    BRD_CUR[pi]={a:p.a,b:p.b,d:ds,v:vs};
-    const v=p.r&&p.r[k]!=null?p.r[k]:(vs.length>1?(vs[vs.length-1]/vs[0]-1)*100:null),t=BRD_TXT[p.a],say=v==null||!t?"":v>=0?t[0]:t[1],ez=BRD_EZ[p.a],en=BRD_END[p.a];
-    const last=vs[vs.length-1],pq=vs.length>1?Math.round(vs.filter(x=>x<=last).length/vs.length*100):null,pos=q=>q>=50?`상위 ${100-q}%`:`하위 ${q}%`;
-    const gauge=pq!=null&&en?`<div style="margin-top:8px"><div style="position:relative;height:8px;border-radius:99px;background:linear-gradient(90deg,${brdA(mut,.25)},${brdA(mut,.08)},${brdA(mut,.25)})"><div style="position:absolute;left:50%;top:-2px;bottom:-2px;width:1px;background:var(--bd)"></div><div style="position:absolute;top:-4px;left:calc(${Math.max(2,Math.min(98,pq))}% - 8px);width:16px;height:16px;border-radius:50%;background:${ac};border:2px solid var(--card)"></div></div><div style="display:flex;justify-content:space-between;font-size:11.5px;margin-top:5px;color:var(--mut)"><span>◀ ${en[0]}</span><span>${en[1]} ▶</span></div><div class="sub" style="margin:2px 0 0;text-align:center">지금 비율은 위 차트 기간(${KL}) 중 ${pos(pq)}${short?" · 데이터가 이 기간보다 짧음":""}</div></div>`:"";
-    return `<div class="mini"><div class="sub" style="margin:0"><b style="color:var(--tx)">${esc(p.n)}</b>${ez?` <span style="font-size:11.5px">(${ez})</span>`:""}</div><div class="big" style="color:${col(v)}">${pc(v)}</div><div class="sub" style="margin:2px 0 4px">${KL} 동안 ${esc(p.a)} ÷ ${esc(p.b)} 비율의 변화</div><div class="brdsp" data-i="${pi}" style="position:relative;cursor:crosshair">${spark(vs,col(v))}<div class="brdln" style="position:absolute;top:0;bottom:0;width:1px;background:var(--tx);opacity:.5;display:none;pointer-events:none"></div></div><div style="display:flex;justify-content:space-between;font-size:10.5px;color:var(--mut)"><span>${dstr(ds[0])}</span><span>차트·저울 기간: ${KL}</span><span>${dstr(ds[ds.length-1])}</span></div>${BRD_UD[p.a]?`<div style="font-size:12px;margin-top:6px;line-height:1.5"><div><b style="color:${up}">▲ 차트가 올라가면</b> ${BRD_UD[p.a][0]}</div><div><b style="color:${dn}">▼ 내려가면</b> ${BRD_UD[p.a][1]}</div></div>`:""}<div style="font-size:12.5px;margin-top:5px">${esc(say)}</div>${gauge}</div>`}).join("");
-  return `<p class="sub" style="margin-top:6px">${esc(B.asof||"")} 기준 · 야후 파이낸스 ETF 배당 포함 수익률 · 버튼으로 기간을 바꾸면 아래 숫자가 모두 따라 바뀝니다</p>${btn}${lights}${secBlk}${thBlk}<h3 style="font-size:14px;margin:18px 0 6px">시장 내부 흐름 (비율의 변화) <span class="sub" style="margin:0;font-weight:400">큰 숫자·차트·저울 모두 위에서 고른 기간 기준 (저울은 지금 비율이 그 기간 중 어디쯤인지)</span></h3><div class="row">${pairs}</div><div class="sub" style="margin:10px 0 0">이 카드는 지수가 오르는 속이 어떤지 보는 참고용이고, 매수·매도 신호가 아닙니다. 상승이 좁아지는 것은 하락의 원인이 아니라 자주 함께 나타나는 현상이고, 좁은 장이 1~2년 이어진 적도 많습니다. ETF 기준이라 실제 지수와 차이가 있을 수 있고, 데이터는 지연·누락될 수 있습니다.</div>`}
+  const missBlk=B.miss&&B.miss.length?`<div style="margin-top:10px;padding:7px 12px;border:1px dashed ${O};border-radius:10px;font-size:12.5px"><b style="color:${O}">⚠ 이번 수집에서 빠진 항목</b> ${B.miss.map(esc).join(", ")}<div class="sub" style="margin:2px 0 0">야후 응답 실패 등으로 빠졌을 수 있고, 다음 갱신 때 다시 시도합니다. 위 판정(섹터 수 등)이 평소와 다를 수 있습니다.</div></div>`:"";
+  return `<p class="sub" style="margin-top:6px">${esc(B.asof||"")} 기준 · 야후 파이낸스 ETF 배당 포함 수익률 · 버튼으로 기간을 바꾸면 아래 숫자가 모두 따라 바뀝니다</p>${btn}${lights}${secBlk}${brBlk}${thBlk}<h3 style="font-size:14px;margin:18px 0 6px">시장 내부 흐름 (비율의 변화) <span class="sub" style="margin:0;font-weight:400">큰 숫자·차트·저울 모두 위에서 고른 기간 기준 (저울은 지금 비율이 그 기간 중 어디쯤인지)</span></h3><div class="row">${pairs}</div>${missBlk}<div class="sub" style="margin:10px 0 0">이 카드는 지수가 오르는 속이 어떤지 보는 참고용이고, 매수·매도 신호가 아닙니다. 상승이 일부에 쏠리는 것은 하락의 원인이 아니라 자주 함께 나타나는 현상이고, 쏠린 장이 1~2년 이어진 적도 많습니다. ETF 기준이라 실제 지수와 차이가 있을 수 있고, 데이터는 지연·누락될 수 있습니다.</div>`}
 
 (function(){const g=()=>document.getElementById("gtip");
-  const fmt=v=>(v>=0?"+":"−")+Math.abs(v).toFixed(1)+"%";
-  function mv(e){const t=e.target&&e.target.closest&&e.target.closest(".brdsp"),tp=g();if(!tp)return;
+  function place(tp,e){tp.dataset.b="1";tp.hidden=false;const w=tp.offsetWidth,h=tp.offsetHeight;tp.style.left=Math.max(8,Math.min(innerWidth-w-8,e.clientX+14))+"px";tp.style.top=Math.max(8,e.clientY-h-12)+"px"}
+  function mv(e){const tg=e.target,t=tg&&tg.closest&&tg.closest(".brdsp"),rw=tg&&tg.closest&&tg.closest(".brdrow"),tp=g();if(!tp)return;
     document.querySelectorAll(".brdln").forEach(x=>x.style.display="none");
-    if(!t){if(tp.dataset.b){tp.hidden=true;tp.dataset.b=""}return}
-    const p=BRD_CUR[+t.dataset.i];if(!p||!p.v||!p.v.length)return;
-    const r=t.getBoundingClientRect(),n=p.v.length,f=Math.max(0,Math.min(1,(e.clientX-r.left)/r.width)),i=Math.round(f*(n-1)),v=p.v[i],v0=p.v[0],v1=p.v[n-1];
-    const ln=t.querySelector(".brdln");ln.style.left=(i/(n-1)*100)+"%";ln.style.display="block";
-    tp.innerHTML=`<b>${p.d&&p.d[i]?p.d[i]:""}</b><br>${esc(p.a)} ÷ ${esc(p.b)} 비율 ${v.toFixed(4)}<br>기간 시작 대비 <b>${fmt((v/v0-1)*100)}</b><br>이날 이후 지금까지 <b>${fmt((v1/v-1)*100)}</b>`;
-    tp.dataset.b="1";tp.hidden=false;const w=tp.offsetWidth,h=tp.offsetHeight;tp.style.left=Math.max(8,Math.min(innerWidth-w-8,e.clientX+14))+"px";tp.style.top=Math.max(8,e.clientY-h-12)+"px"}
-  document.addEventListener("mousemove",mv);document.addEventListener("touchmove",e=>{if(e.touches[0])mv({target:document.elementFromPoint(e.touches[0].clientX,e.touches[0].clientY),clientX:e.touches[0].clientX,clientY:e.touches[0].clientY})},{passive:true});
+    if(t){const p=BRD_CUR[+t.dataset.i];if(!p||!p.len)return;
+      const r=t.getBoundingClientRect(),f=Math.max(0,Math.min(1,(e.clientX-r.left)/r.width)),i=Math.round(f*(p.len-1)),ln=t.querySelector(".brdln");
+      if(ln){ln.style.left=(i/(p.len-1)*100)+"%";ln.style.display="block"}
+      tp.innerHTML=p.tip(i);place(tp,e);return}
+    if(rw){const o=BRD_ROWS[rw.dataset.s];if(!o)return;const v=o.v,mn=Math.min(...v,100),mx=Math.max(...v,100),W=190,H=54,y=q=>(H-3-(q-mn)/(mx-mn||1)*(H-6)).toFixed(1),pts=v.map((q,i)=>`${(i/(v.length-1)*W).toFixed(1)},${y(q)}`).join(" "),fin=v[v.length-1],c=fin>=100?BRD_UI.up:BRD_UI.dn,d2=x=>x?x.slice(2).replace(/-/g,"."):"";
+      tp.innerHTML=`<b>${esc(o.n)}</b> <span style="font-size:11px">S&amp;P 500 대비 상대 성과 (시작=100)</span><br><svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" style="display:block;margin:4px 0"><line x1="0" x2="${W}" y1="${y(100)}" y2="${y(100)}" stroke="currentColor" opacity=".4" stroke-dasharray="3 3"/><polyline fill="none" stroke="${c}" stroke-width="2" points="${pts}"/></svg>${d2(o.d0)} → ${d2(o.d1)}<br>100 → <b style="color:${c}">${fin.toFixed(1)}</b> (${fin>=100?"S&amp;P 500보다 "+(fin-100).toFixed(1)+"% 더 오름":"S&amp;P 500보다 "+(100-fin).toFixed(1)+"% 덜 오름"})<br><span style="font-size:11px">100보다 위로 가면 지수보다 강해진 것</span>`;place(tp,e);return}
+    if(tp.dataset.b){tp.hidden=true;tp.dataset.b=""}}
+  document.addEventListener("mousemove",mv);const tt=e=>{if(e.touches[0])mv({target:document.elementFromPoint(e.touches[0].clientX,e.touches[0].clientY),clientX:e.touches[0].clientX,clientY:e.touches[0].clientY})};document.addEventListener("touchmove",tt,{passive:true});document.addEventListener("touchstart",tt,{passive:true});
 })();
 function render(){const y=window.scrollY;render0();if(Math.abs(window.scrollY-y)>1)window.scrollTo({top:y,behavior:"instant"})}
 function render0(){
@@ -2985,7 +3012,7 @@ function galChart(){
   return head+`<svg viewBox="0 0 ${W} ${H}" id="gsvg" role="img" aria-label="${INT?'월별 화제도 점수 차트':'월별 분위기 점수 차트'}">${g}</svg>${lg}${galWarn(INT,CM)}</section>`;
 }
 (function(){const tip=document.createElement("div");tip.id="gtip";tip.hidden=true;document.body.appendChild(tip);
-  document.addEventListener("mousemove",e=>{const t=e.target&&e.target.closest&&e.target.closest("#gsvg [data-tip],#gsvg2 [data-tip],#phsvg [data-tip]");if(!t){if(!(e.target&&e.target.closest&&e.target.closest(".brdsp")))tip.hidden=true;return}tip.innerHTML=t.getAttribute("data-tip");tip.hidden=false;const w=tip.offsetWidth,h=tip.offsetHeight;tip.style.left=Math.min(innerWidth-w-8,e.clientX+14)+"px";tip.style.top=Math.max(8,e.clientY-h-12)+"px"});
+  document.addEventListener("mousemove",e=>{const t=e.target&&e.target.closest&&e.target.closest("#gsvg [data-tip],#gsvg2 [data-tip],#phsvg [data-tip]");if(!t){if(!(e.target&&e.target.closest&&e.target.closest(".brdsp,.brdrow")))tip.hidden=true;return}tip.innerHTML=t.getAttribute("data-tip");tip.hidden=false;const w=tip.offsetWidth,h=tip.offsetHeight;tip.style.left=Math.min(innerWidth-w-8,e.clientX+14)+"px";tip.style.top=Math.max(8,e.clientY-h-12)+"px"});
   document.addEventListener("click",e=>{const t=e.target&&e.target.closest&&e.target.closest("#gsvg [data-k]");if(!t)return;const g=document.getElementById("gm-"+t.getAttribute("data-k"));if(g)g.scrollIntoView({behavior:"smooth",block:"start"})});
 })();
 function lbShow(){const x=GALV[lbI];if(!x)return;$("lbi").src=x.img;$("lbc").innerHTML=`<b>${esc(x.date||"")}${okStar(x)?" · "+"★".repeat(+x.star):""}${okMood(x)?" · "+moodLab(x):""} · ${lbI+1} / ${GALV.length}</b>${esc(x.memo||"")}`;$("lb").hidden=false}
