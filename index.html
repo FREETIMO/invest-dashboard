@@ -3272,6 +3272,24 @@ function rvSum(R){const last=R.ck[0],since=last?last.t:Date.now()-30*864e5,sd0=n
   if(ch.length)P.push("전략 상태: "+ch.join(", "));else if(any)P.push("전략 상태 변화 없음");
   try{const md=last&&last.mk?mkDiffTxt(last.mk,mkSnap()):"";if(md)P.push("시장: "+md)}catch(e){}
   return {t:P.join(" · "),from:last?null:30}}
+/* 일지에 붙은 "그날의 시장" 정보를 날짜·값까지 직접 고칠 수 있게 */
+let RVMKE=null;
+function rvMkEd(id){RVMKE=RVMKE===id?null:id;renderReview()}
+function rvMkForm(e){const m=e.mk||{},LK='style="color:var(--ac)"',id=e.id,
+  so=(k,W,v)=>`<select class="gsel" id="rv-mk-${k}-${id}" style="padding:2px 8px;font-size:12.5px"><option value=""${v==null?" selected":""}>모름</option>${W.map((t,i)=>`<option value="${i}"${v===i?" selected":""}>${t}</option>`).join("")}</select>`,
+  ni=(k,v,w,ph)=>`<input type="number" step="any" class="gsel" id="rv-mk-${k}-${id}" value="${v==null?"":esc(v)}" placeholder="${ph}" style="width:${w}px;padding:2px 8px;font-size:12.5px;border-radius:10px">`;
+  return `<div style="margin:6px 0 0;padding:8px 10px;border:1px solid #2f6fd1;border-radius:10px;font-size:12.5px;line-height:1.9"><b style="color:#2f6fd1">📌 그날의 시장 정보 수정</b> <span class="sub" style="margin:0">(비워 두면 "모름"으로 저장됩니다)</span>
+  <div>날짜 <input type="date" class="gsel" id="rv-mk-a-${id}" value="${esc(m.a||(m.t?new Date(m.t+9*36e5).toISOString().slice(0,10):e.d||rvToday()))}" style="padding:2px 8px;font-size:12.5px"> <a href="javascript:void 0" onclick="rvMkNow('${id}')" ${LK}>지금 시장 값으로 채우기</a></div>
+  <div>상승 ${so("l1",MK_W1,m.l1)} · 위험 감수 ${so("l2",MK_W2,m.l2)}</div>
+  <div>200일선 위 섹터 ${ni("n",m.n,56,"개수")} / ${ni("nt",m.nt,56,"전체")} · 시장 열기 ${ni("h",m.h,64,"점수")}점 · 원/달러 ${ni("fx",m.fx,84,"환율")}원</div>
+  <div><button type="button" class="bpb" onclick="rvMkSave('${id}')">저장</button> <button type="button" class="bpb" onclick="rvMkEd('${id}')">취소</button>${e.mk?` <a href="javascript:void 0" onclick="rvMkDel('${id}')" ${LK}>이 정보 지우기</a>`:""}</div></div>`}
+function rvMkNow(id){const o=mkSnap();if(!o){alert("지금 시장 데이터를 불러오지 못했습니다.");return}const set=(k,v)=>{const x=document.getElementById("rv-mk-"+k+"-"+id);if(x)x.value=v==null?"":v};
+  set("a",o.a||rvToday());set("l1",o.l1);set("l2",o.l2);set("n",o.n);set("nt",o.nt);set("h",o.h);set("fx",o.fx!=null?Math.round(o.fx*10)/10:null)}
+function rvMkSave(id){const e=rvJFind(id);if(!e)return;const g=k=>{const x=document.getElementById("rv-mk-"+k+"-"+id);return x?x.value.trim():""},nu=k=>{const v=g(k);return v===""||!isFinite(+v)?null:+v},lv=k=>{const v=g(k);return v===""?null:+v};
+  const a=g("a"),n=nu("n"),o={t:(e.mk&&e.mk.t)||Date.now(),m:1};if(/^\d{4}-\d{2}-\d{2}$/.test(a))o.a=a;
+  const l1=lv("l1"),l2=lv("l2"),h=nu("h"),fx=nu("fx");if(l1!=null)o.l1=l1;if(l2!=null)o.l2=l2;if(n!=null){o.n=n;o.nt=nu("nt")||(e.mk&&e.mk.nt)||11}if(h!=null)o.h=h;if(fx!=null)o.fx=fx;if(e.mk&&e.mk.sp)o.sp=e.mk.sp;
+  if(o.l1==null&&o.l2==null&&o.n==null&&o.h==null&&o.fx==null)delete e.mk;else e.mk=o;RVMKE=null;rvSv();renderReview()}
+function rvMkDel(id){const e=rvJFind(id);if(!e)return;if(!confirm("이 일지에 붙은 시장 정보를 지울까요?"))return;delete e.mk;RVMKE=null;rvSv();renderReview()}
 function rvJRow(e){const A=RV_ACT[e.act]||RV_ACT.wait,n=rvAge(e),LK='style="color:var(--ac)"',ph="";
   const span=e.gk&&e.d0&&e.d0!==e.d,live=e.gk&&rvDd(e.d,rvToday())<=RV_GAP&&span;
   const auto=e.gk?`<div class="sub" style="margin:3px 0 0">${span?"분할 "+(e.act==="sell"?"매도":"매수")+" ":""}체결 ${e.n}건 · 평균 ${rvP(e.ps/e.sq)}${live?` · <b style="color:#2f9e5b">진행 중</b>`:""}<br>(체결 기록에서 자동 집계)</div>`:e.p?`<div class="sub" style="margin:3px 0 0">체결가 ${rvP(e.p)}<br>(체결 기록에서 자동 생성)</div>`:"";
@@ -3282,7 +3300,7 @@ function rvJRow(e){const A=RV_ACT[e.act]||RV_ACT.wait,n=rvAge(e),LK='style="colo
   const meta=`<div><b style="font-size:14px">${e.gk&&e.d0&&e.d0!==e.d?sd(e.d0)+" ~ "+sd(e.d):sd(e.d)}</b></div><div style="margin-top:4px">${e.sym?`<span class="rvc on" style="margin:0 6px 0 0;padding:1px 9px;cursor:default;font-size:12px">${esc(e.sym)}</span>`:`<span class="sub" style="margin:0 6px 0 0">시장 전체</span>`}<b style="color:${A[1]}">${A[0]}</b>${cf}</div>${spl}${auto}`;
   const why=editing?`<textarea class="rvt" style="min-height:60px" id="rv-w-${e.id}" placeholder="${e.gk||e.p?"이 "+(e.act==="sell"?"매도":"매수")+"의 이유 (한두 줄이면 충분합니다)":"이유"}">${esc(e.why)}</textarea><div style="margin-top:6px"><button type="button" class="bpb" onclick="rvJWhy('${e.id}')">저장</button></div>`
     :`<div style="white-space:pre-wrap;font-size:13.5px;line-height:1.6">${esc(e.why)}</div>`;
-  const mkl=e.mk?`<div class="sub" style="margin:6px 0 0;padding:4px 8px;border-left:3px solid #2f6fd1;font-size:12px;line-height:1.5">📌 기록한 시점(${esc(e.mk.a||rvD(e.mk.t))})의 시장 · ${esc(mkTxt(e.mk))}</div>`:"";
+  const mkl=RVMKE===e.id?rvMkForm(e):e.mk?`<div class="sub" style="margin:6px 0 0;padding:4px 8px;border-left:3px solid #2f6fd1;font-size:12px;line-height:1.5">📌 ${e.mk.m?"그때":"기록한 시점"}(${esc(e.mk.a||rvD(e.mk.t))})의 시장 · ${esc(mkTxt(e.mk))||"(비어 있음)"} <a href="javascript:void 0" onclick="rvMkEd('${e.id}')" ${LK}>수정</a></div>`:`<div class="sub" style="margin:6px 0 0"><a href="javascript:void 0" onclick="rvMkEd('${e.id}')" ${LK}>📌 그날의 시장 정보 넣기</a></div>`;
   const tools=`<div class="sub" style="margin:8px 0 0">${e.why&&RVE!==e.id?`<a href="javascript:void 0" onclick="rvJEd('${e.id}')" ${LK}>이유 수정</a> · `:""}<a href="javascript:void 0" onclick="rvJDel('${e.id}')" ${LK}>삭제</a></div>`;
   let back="";
   if(!e.why)back=`<div class="sub" style="margin:0">이유를 먼저 적어 주세요</div>`;
