@@ -404,7 +404,7 @@ BRD_THEMES = [("우주", "UFO"), ("항공우주·방산", "ITA"), ("반도체", 
 BRD_PAIRS = [("시장 폭 · 동일가중 ÷ 시가총액가중", "RSP", "SPY"), ("소형주 ÷ 대형주", "IWM", "SPY"),
              ("성장주 ÷ 가치주", "IWF", "IWD"), ("경기소비재 ÷ 필수소비재", "XLY", "XLP"),
              ("신용 위험선호 · 하이일드 ÷ 국채", "HYG", "IEF"), ("고변동 ÷ 저변동", "SPHB", "SPLV")]
-BRD_WIN = {"1w": 5, "1m": 21, "3m": 63, "6m": 126, "1y": 252}
+BRD_WIN = {"1w": 5, "1m": 21, "3m": 63, "6m": 126, "1y": 252, "2y": 504, "5y": 1260}
 BRD_SHIFT = 21   # "한 달 전 순위"를 만들 때 뒤로 미루는 거래일 수
 
 
@@ -472,7 +472,7 @@ def breadth(warn):
         ds = sorted(set(px[a]) & set(px[b]))
         if len(ds) < 130: continue
         v = [px[a][k] / px[b][k] for k in ds]
-        o = {"n": name, "a": a, "b": b, "r": _brd_returns(ds, v), "d": ds[-260:], "v": [round(x, 5) for x in v[-260:]]}
+        o = {"n": name, "a": a, "b": b, "r": _brd_returns(ds, v), "d": ds, "v": [round(x, 5) for x in v]}
         o["p2"] = _pct_rank(v, 504)
         if len(v) >= 900: o["p5"] = _pct_rank(v, 1260)
         out["pairs"].append(o)
