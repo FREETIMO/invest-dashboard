@@ -80,7 +80,9 @@ def get_price(t, old_asof=None):
         "px": {"d": [day(i) for i in h.index], "v": [round(float(x), 2) for x in h["Close"]],
                # 장중 고가·저가(일봉 꼬리): 52주 범위·고점 대비 판정용. 값이 비어 있으면 종가로 대체
                "hi": [round(float(x), 2) for x in h["High"].fillna(h["Close"])],
-               "lo": [round(float(x), 2) for x in h["Low"].fillna(h["Close"])]},
+               "lo": [round(float(x), 2) for x in h["Low"].fillna(h["Close"])],
+               # 시가: 캔들 차트용. 값이 비어 있으면 종가로 대체
+               "o": [round(float(x), 2) for x in h["Open"].fillna(h["Close"])]},
         "vol": vol[-1],
         "vh": vol,                                        # 일별 거래량(가격과 같은 날짜 순서): 거래량 급증 표시용
         "avgvol": int(sum(vol[-20:]) / len(vol[-20:])),
@@ -177,16 +179,13 @@ def get_analyst(t):
         if rs is not None and not rs.empty:
             r = rs.iloc[0]                               # 가장 최근(0m)
             out["rec"] = {k: int(r[k]) for k in ("strongBuy", "buy", "hold", "sell", "strongSell") if k in rs.columns}
-            # 최근 몇 달(0m, -1m, -2m, -3m) 컨센서스 변화
-            out["recs"] = [{"p": str(x.get("period", "")), **{k: int(x[k]) for k in ("strongBuy", "buy", "hold", "sell", "strongSell") if k in rs.columns}}
-                           for _, x in rs.head(4).iterrows()]
     except Exception:
         pass
     try:
         ud = t.upgrades_downgrades
         rows = []
         if ud is not None and not ud.empty:
-            for idx, r in ud.sort_index(ascending=False).head(40).iterrows():
+            for idx, r in ud.sort_index(ascending=False).head(8).iterrows():
                 rows.append({
                     "d": day(idx),
                     "firm": str(r.get("Firm", "")),
@@ -200,20 +199,6 @@ def get_analyst(t):
     except Exception:
         pass
     return out
-
-
-def merge_ahist(old_a, new_a, today):
-    """목표가·의견 수 일별 스냅샷을 쌓는다(야후는 과거 컨센서스 추이를 주지 않으므로 이 사이트가 직접 기록). 같은 날은 덮어쓰고 최대 600개."""
-    hist = list((old_a or {}).get("hist") or [])
-    pt, rec = (new_a or {}).get("pt") or {}, (new_a or {}).get("rec") or {}
-    if pt.get("mean") is None:
-        return hist
-    snap = {"d": today, "mean": pt.get("mean"), "median": pt.get("median"), "low": pt.get("low"), "high": pt.get("high"),
-            "b": (rec.get("strongBuy") or 0) + (rec.get("buy") or 0), "h": rec.get("hold") or 0,
-            "s": (rec.get("sell") or 0) + (rec.get("strongSell") or 0)}
-    hist = [x for x in hist if x.get("d") != today] + [snap]
-    hist.sort(key=lambda x: x["d"])
-    return hist[-600:]
 
 
 def get_rev_est(t):
@@ -236,7 +221,7 @@ def get_rev_est(t):
     return out
 
 
-def get_inst(t, keep=10):
+def get_inst(t, keep=5):
     """주요 기관 보유자 상위 N곳(13F, 분기·지연). 증감 = 직전 보고 대비 보유 주식 수 변화율(%)."""
     df = t.institutional_holders
     if df is None or getattr(df, "empty", True):
@@ -619,89 +604,6 @@ def marker_title(base, items):
     return FORM_KO.get(base, base)
 
 
-DIL_DAYS = 400
-
-
-def dil_kind(form, base, items):
-    """증자·희석 관련 공시 분류. supp=증권 발행 설명서(424B5·424B4: 실제 발행·ATM), shelf=선반등록(S-3),
-    s1=S-1(신규 발행 또는 기존 주주 매도용), priv=비등록 주식 발행(8-K 3.02). 424B3·424B7 등 재판매용은 제외."""
-    if base.startswith("424B"):
-        return "supp" if base in ("424B5", "424B4") else None
-    if base in ("S-3", "S-3ASR"): return "shelf"
-    if base == "S-1": return "s1"
-    if base == "8-K" and "3.02" in items: return "priv"
-    return None
-
-
-def _strip_html(doc_html):
-    t = re.sub(r"(?is)<(script|style).*?</\1>", " ", doc_html)
-    t = re.sub(r"(?s)<[^>]+>", " ", t)
-    return re.sub(r"\s+", " ", html.unescape(t))
-
-
-def _usd(g1, g2):
-    v = float(g1.replace(",", ""))
-    u = (g2 or "").lower()
-    return v * (1e9 if u == "billion" else 1e6 if u == "million" else 1)
-
-
-def analyze_dil(doc_html):
-    """증권 신고서·발행 설명서 앞부분에서 ATM 여부·규모·발행가·주식 수를 글자로 읽는다(추정). 못 읽으면 항목을 비운다."""
-    t = _strip_html(doc_html)[:60000]
-    out = {"atm": bool(re.search(r"at[- ]the[- ]market|sales agreement|equity distribution agreement", t, re.I)),
-           "resale": bool(re.search(r"selling (?:stock|share)holders?", t, re.I)
-                          and re.search(r"not receive any (?:of the )?proceeds", t, re.I))}
-    snip = None
-    m = re.search(r"up to (?:an aggregate (?:offering price |amount )?of )?\$\s?(\d[\d,]*(?:\.\d+)?)\s*(million|billion)?", t, re.I)
-    if m and _usd(m.group(1), m.group(2)) >= 1e6:
-        out["amt"] = _usd(m.group(1), m.group(2)); snip = m
-    else:
-        m = re.search(r"(?:aggregate (?:offering|gross) (?:price|proceeds)|gross proceeds) of (?:approximately |up to )?\$\s?(\d[\d,]*(?:\.\d+)?)\s*(million|billion)?", t, re.I)
-        if m and _usd(m.group(1), m.group(2)) >= 1e6:
-            out["amt"] = _usd(m.group(1), m.group(2)); snip = m
-    m = re.search(r"(\d[\d,]{6,})\s+shares of (?:our )?(?:Class A )?common stock", t, re.I)
-    if m:
-        v = int(m.group(1).replace(",", ""))
-        if v >= 100000:
-            out["sh"] = v
-            snip = snip or m
-    m = re.search(r"(?:public offering price|offering price|price) of \$\s?(\d+\.\d+) per share", t, re.I) or re.search(r"\$\s?(\d+\.\d+) per share", t)
-    if m:
-        v = float(m.group(1))
-        if 0.05 <= v <= 10000: out["px"] = v
-    if snip:
-        a = max(0, snip.start() - 70)
-        out["x"] = t[a: snip.end() + 150].strip()[:230]
-    return out
-
-
-def add_dilution(fl, old, warn, max_docs=3):
-    """희석 공시 중 가장 최근 발행 설명서(120일 이내)와 선반등록·S-1(400일 이내)의 본문을 읽어 규모를 덧붙인다. 같은 공시는 다시 읽지 않는다."""
-    L = fl.get("dil") or []
-    oldm = {e.get("u"): e for e in (old or []) if e.get("u")}
-    today = datetime.date.today()
-    picks = []
-    for kinds, days in ((("supp",), 120), (("shelf", "s1"), DIL_DAYS)):
-        lim = (today - datetime.timedelta(days=days)).isoformat()
-        e = next((x for x in L if x["k"] in kinds and x["d"] >= lim), None)
-        if e: picks.append(e)
-    n = 0
-    for e in picks:
-        o = oldm.get(e["u"])
-        if o and o.get("an"):
-            for k in ("atm", "resale", "amt", "sh", "px", "x", "an"):
-                if k in o: e[k] = o[k]
-            continue
-        if n >= max_docs: continue
-        n += 1
-        try:
-            e.update(analyze_dil(sec_get(e["u"])))
-            e["an"] = 1
-        except Exception as ex:
-            warn.append(f"증자 공시 본문 읽기 실패({e['d']} {e['f']}): {type(ex).__name__} {str(ex)[:60]}")
-    return L
-
-
 def parse_filings(j, cik, today=None, days=180, keep=20):
     today = today or datetime.date.today()
     r = j["filings"]["recent"]
@@ -710,8 +612,7 @@ def parse_filings(j, cik, today=None, days=180, keep=20):
     docs = r.get("primaryDocument") or [""] * n
     cut = (today - datetime.timedelta(days=days)).isoformat()
     c90 = (today - datetime.timedelta(days=90)).isoformat()
-    out, f4, f4docs, evs, dil = [], 0, [], [], []
-    dcut = (today - datetime.timedelta(days=DIL_DAYS)).isoformat()
+    out, f4, f4docs, evs = [], 0, [], []
     for i in range(n):
         form, d = r["form"][i], r["filingDate"][i]
         if form == "4":
@@ -726,9 +627,6 @@ def parse_filings(j, cik, today=None, days=180, keep=20):
         items = [x.strip() for x in (its[i] or "").split(",") if x.strip()]
         acc = r["accessionNumber"][i].replace("-", "")
         url = f"https://www.sec.gov/Archives/edgar/data/{cik}/{acc}/{docs[i]}"
-        dk = dil_kind(form, base, items)
-        if dk and d >= dcut and len(dil) < 15:
-            dil.append({"d": d, "f": form, "k": dk, "u": url})
         mk = marker_kind(base, items)
         if mk and len(evs) < 80:                         # 가격 차트 마커용(최근 공시 범위 전체, 제목·링크만)
             evs.append({"d": d, "k": mk, "ti": marker_title(base, items), "u": url})
@@ -744,8 +642,7 @@ def parse_filings(j, cik, today=None, days=180, keep=20):
         out.append({"d": d, "f": form, "it": items, "ti": ti, "tg": filing_tags(base, items), "u": url})
     out.sort(key=lambda x: x["d"], reverse=True)
     evs.sort(key=lambda x: x["d"])
-    dil.sort(key=lambda x: x["d"], reverse=True)
-    return {"cik": cik, "f4": f4, "f4docs": f4docs, "items": out[:keep], "ev": evs, "dil": dil,
+    return {"cik": cik, "f4": f4, "f4docs": f4docs, "items": out[:keep], "ev": evs,
             "page": f"https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK={cik}&owner=include&count=40"}
 
 
@@ -998,14 +895,6 @@ def main():
         s["edates"] = ed or []
         s["next_earn"] = get_next_earn(t, ed)
         s["analyst"] = get_analyst(t)
-        try:
-            oa = (old.get(sym) or {}).get("analyst") or {}
-            if not s["analyst"].get("pt") and oa.get("pt"):            # 이번 수집 실패 시 이전 값 유지
-                s["analyst"] = {**oa, **{k: v for k, v in s["analyst"].items() if v}}
-                warn.append(f"{sym}: 애널리스트 일부 실패 -> 이전 값 유지")
-            s["analyst"]["hist"] = merge_ahist(oa, s["analyst"], datetime.datetime.now(KST).strftime("%Y-%m-%d"))
-        except Exception:
-            s["analyst"]["hist"] = ((old.get(sym) or {}).get("analyst") or {}).get("hist") or []
         for key, fn_, what in (("rev_est", get_rev_est, "매출 컨센서스"), ("inst", get_inst, "기관 보유자")):
             v = retry(lambda: fn_(t), f"{sym} {what}", warn, tries=2)
             if v is None or (not v and (old.get(sym) or {}).get(key)):
@@ -1014,15 +903,6 @@ def main():
                 if prev: warn.append(f"{sym}: {what} 없음/실패 -> 이전 값 유지")
             else:
                 s[key] = v
-        # 기관 보유자 직전 분기 목록(신규 진입·이탈 비교용): 보고 기준일이 바뀌면 이전 목록을 inst_prev로 넘긴다
-        try:
-            oi = (old.get(sym) or {}).get("inst") or []
-            op = (old.get(sym) or {}).get("inst_prev") or []
-            dmax = lambda L: max([x.get("d") or "" for x in L] or [""])
-            if s.get("inst") and oi and dmax(s["inst"]) > dmax(oi): s["inst_prev"] = oi
-            else: s["inst_prev"] = op
-        except Exception as e:
-            s["inst_prev"] = []
         nw = retry(lambda: get_news({**w, "name": s["name"]}), f"{sym} 뉴스", warn, tries=2)
         if nw is None:                                   # 실패(빈 목록은 정상으로 취급)
             prev = (old.get(sym) or {}).get("news")
@@ -1046,10 +926,6 @@ def main():
             if s["filings"]: warn.append(f"{sym}: SEC 공시 실패 -> 이전 값 유지")
         else:
             add_excerpts(fl, warn)
-            try:
-                fl["dil"] = add_dilution(fl, ((old.get(sym) or {}).get("filings") or {}).get("dil"), warn)
-            except Exception as e:
-                warn.append(f"{sym}: 증자 공시 분석 실패 {type(e).__name__}")
             d4 = fl.pop("f4docs", [])
             ins = retry(lambda: get_insider(fl["cik"], d4, fl["f4"], warn), f"{sym} 내부자 거래", warn, tries=1) if d4 else summarize_insider([], 0)
             fl["ins"] = ins if ins is not None else ((old.get(sym) or {}).get("filings") or {}).get("ins")
