@@ -713,7 +713,30 @@ const BRD_TXT={"RSP":["동일가중이 더 많이 올랐습니다: 상승이 여
   "HYG":["하이일드 채권이 국채보다 더 올랐습니다: 신용 위험을 감수하는 분위기입니다","국채가 하이일드보다 더 올랐습니다: 신용 위험을 피하는 분위기입니다"],
   "SPHB":["고변동 종목이 더 강합니다: 위험을 더 감수하는 분위기입니다","저변동 종목이 더 강합니다: 방어적인 분위기입니다"]};
 let BRD_CUR=[];
-function brdSet(k){BRP=k;try{brdDraw()}catch(e){}}
+/* 섹터·테마 막대를 누르면 가운데 창(다른 도움말 창과 같은 방식)으로 자세히 */
+function brdOpen(sym){const B=DATA&&DATA.brd;if(!B)return;const isSec=(B.sec||[]).some(y=>y.sym===sym),x=[...(B.sec||[]),...(B.thm||[])].find(y=>y.sym===sym);if(!x)return;
+  const k=BRP,KL=(BRP_L.find(q=>q[0]===k)||[0,k])[1],up=C("--up"),dn=C("--dn"),ac=C("--ac"),mut=C("--mut"),pc=v=>v==null?"-":(v>=0?"+":"−")+Math.abs(v).toFixed(1)+"%",col=v=>v==null?mut:v>=0?up:dn;
+  const v=x.r&&x.r[k]!=null?x.r[k]:null,bm=B.bm&&B.bm.r?B.bm.r[k]:null,df=v!=null&&bm!=null?v-bm:null;
+  const rk=(L,key)=>L.filter(y=>y[key]&&y[key][k]!=null).sort((a,b)=>b[key][k]-a[key][k]).findIndex(y=>y.sym===sym)+1,nS=(B.sec||[]).filter(y=>y.r&&y.r[k]!=null).length;
+  const r0=isSec?rk(B.sec,"r"):0,rp=isSec?rk(B.sec,"rp"):0,dr=r0&&rp?rp-r0:0;
+  const box=(t,b,c)=>`<div style="flex:1 1 120px;min-width:0;border:1px solid var(--bd);border-radius:10px;padding:8px 10px"><div class="sub" style="margin:0;line-height:1.4">${t}</div><div style="font-size:20px;font-weight:800;line-height:1.4;color:${c||"var(--tx)"}">${b}</div></div>`;
+  let chart=`<div class="sub">이 기간의 일별 데이터가 아직 없습니다. collect.py를 올리고 update-data를 한 번 실행하면 표시됩니다.</div>`;
+  const cd=B.cd;
+  if(cd&&x.rs&&x.rs.length===cd.length&&cd.length>5){const st=brdSt(cd,k),ds=cd.slice(st),raw=x.rs.slice(st),b0=raw[0],a=raw.map(y=>y/b0*100),n=a.length,W=560,H=200,mn=Math.min(...a,100),mx=Math.max(...a,100),y=q=>(H-6-(q-mn)/(mx-mn||1)*(H-12)).toFixed(1),pts=a.map((q,i)=>`${(i/(n-1)*W).toFixed(1)},${y(q)}`).join(" "),fin=a[n-1],c=fin>=100?up:dn,d2=t=>t?t.slice(2).replace(/-/g,"."):"";
+    BRD_CUR.push({len:n,tip:i=>`<b>${ds[i]}</b><br>${esc(x.n)} 상대 성과 <b>${a[i].toFixed(1)}</b><br>${a[i]>=100?"S&amp;P 500보다 "+(a[i]-100).toFixed(1)+"% 앞섬":"S&amp;P 500보다 "+(100-a[i]).toFixed(1)+"% 뒤처짐"}`});
+    chart=`<h5 style="margin:14px 0 4px">S&amp;P 500 대비 상대 성과 <span class="sub" style="margin:0;font-weight:400">${KL} · 시작=100 · 차트 위에 마우스를 올리면 날짜별 값</span></h5><div class="brdsp" data-i="${BRD_CUR.length-1}" style="position:relative;cursor:crosshair;border:1px solid var(--bd);border-radius:10px;padding:6px 8px;box-sizing:border-box"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" style="width:100%;height:210px;display:block"><line x1="0" x2="${W}" y1="${y(100)}" y2="${y(100)}" stroke="${brdA(mut,.7)}" stroke-dasharray="4 4" vector-effect="non-scaling-stroke"/><polyline fill="none" stroke="${c}" stroke-width="2" vector-effect="non-scaling-stroke" points="${pts}"/></svg><div class="brdln" style="position:absolute;top:6px;bottom:6px;width:1px;background:var(--tx);opacity:.5;display:none;pointer-events:none"></div></div><div style="display:flex;justify-content:space-between;font-size:11.5px;color:var(--mut);margin-top:3px"><span>${d2(ds[0])}</span><span>점선 = 100(지수와 같은 수준)</span><span>${d2(ds[n-1])}</span></div><div style="margin-top:8px">${d2(ds[0])} → ${d2(ds[n-1])}: 100 → <b style="color:${c}">${fin.toFixed(1)}</b> (S&amp;P 500보다 ${Math.abs(fin-100).toFixed(1)}% ${fin>=100?"더 오름":"덜 오름"})</div>`}
+  const mm=[];if(x.m200!=null)mm.push(`200일선 <b>${x.m200?"위":"아래"}</b>`);if(x.m50!=null)mm.push(`50일선 <b>${x.m50?"위":"아래"}</b>`);if(x.dd!=null)mm.push(`52주 고점 대비 <b>${x.dd.toFixed(1)}%</b>`);
+  let m=document.getElementById("hlpm");if(!m){m=document.createElement("div");m.id="hlpm";m.onclick=e=>{if(e.target===m)helpClose()};document.body.appendChild(m)}
+  m.dataset.brd=sym;
+  m.innerHTML=`<div class="box" role="dialog" aria-modal="true"><div class="hd"><span style="color:#2f6fd1;font-weight:700">${isSec?"섹터":"내 관심 테마"} · ${esc(sym)}</span><span style="flex:1"></span><button class="bt" onclick="helpClose()" title="닫기 (Esc)">✕ 닫기</button></div><div class="bd"><h4>${esc(x.n)} <span class="sub" style="margin:0;font-weight:400;font-size:13px">${esc(sym)} ETF</span></h4>
+  <div class="tabs" style="margin:0 0 10px">${BRP_L.map(([a,t])=>`<button class="${a===k?"on":""}" onclick="brdSet('${a}')">${t}</button>`).join("")}</div>
+  <div style="display:flex;flex-wrap:wrap;gap:8px">${box(KL+" 수익률",pc(v),col(v))}${box("S&amp;P 500",pc(bm),col(bm))}${box("지수 대비 차이",df==null?"-":(df>=0?"+":"−")+Math.abs(df).toFixed(1)+"%p",col(df))}${isSec&&r0?box("섹터 순위",`${r0} / ${nS}위${dr>0?` <span style="font-size:13px;color:${up}">▲${dr}</span>`:dr<0?` <span style="font-size:13px;color:${dn}">▼${-dr}</span>`:""}`):""}</div>
+  ${isSec&&r0&&rp?`<div class="sub" style="margin:4px 0 0">▲▼는 한 달 전에 끝난 같은 기간(${KL})의 순위와 비교한 변화입니다.</div>`:""}
+  ${mm.length?`<div style="margin-top:10px">${mm.join(" · ")}</div>`:""}
+  ${chart}
+  <div class="sub" style="margin:12px 0 0">야후 파이낸스 ETF 배당 포함 수익률 기준이며, 참고용입니다. 선이 100 위로 올라가면 지수보다 강해지는 중이고, 아래로 내려가면 약해지는 중입니다.</div></div></div>`;
+  m.classList.add("on");document.body.style.overflow="hidden";const bd=m.querySelector(".bd");if(bd)bd.scrollTop=0}
+function brdSet(k){BRP=k;try{brdDraw()}catch(e){}const m=document.getElementById("hlpm");if(m&&m.classList.contains("on")&&m.dataset.brd)brdOpen(m.dataset.brd)}
 function brdDraw(){const e=$("brd");if(e)e.innerHTML=brdHtml(C("--up"),C("--dn"),C("--ac"),C("--mut"))}
 /* 색(#hex 또는 rgb())에 투명도를 입힘 */
 function brdA(c,a){c=String(c||"").trim();let m=/^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(c);if(m){let h=m[1];if(h.length===3)h=h.split("").map(x=>x+x).join("");return `rgba(${parseInt(h.slice(0,2),16)},${parseInt(h.slice(2,4),16)},${parseInt(h.slice(4,6),16)},${a})`}
@@ -741,7 +764,7 @@ function brdHtml(up,dn,ac,mut){const B=DATA&&DATA.brd;
   /* 섹터·테마: 선택 기간의 S&P 500 대비 상대 성과(시작=100) — 막대에 마우스를 올리면 작은 차트로 */
   const cd=B.cd||null;
   if(cd&&cd.length>5){const st=brdSt(cd,k);[...B.sec,...(B.thm||[])].forEach(x=>{if(x.rs&&x.rs.length===cd.length){const v=x.rs.slice(st),b0=v[0];BRD_ROWS[x.sym]={n:x.n,v:v.map(y=>y/b0*100),d0:cd[st],d1:cd[cd.length-1]}}})}
-  const rowsOf=(L,withArrow)=>{const mx=Math.max(1,...L.map(x=>Math.abs(x.r[k])));return L.map(x=>{const v=x.r[k],w=Math.abs(v)/mx*50,hv=BRD_ROWS[x.sym];return `<div class="${hv?"brdrow":""}" ${hv?`data-s="${x.sym}" style="cursor:help;display:grid;`:`style="display:grid;`}grid-template-columns:136px 1fr 62px 66px;gap:8px;align-items:center;padding:3px 0;font-size:13px"><span>${esc(x.n)}${withArrow?arrow(x):""} <span class="sub" style="margin:0;font-size:11px">${x.sym}</span></span><div style="position:relative;height:14px"><div style="position:absolute;left:50%;top:0;bottom:0;width:1px;background:var(--bd)"></div><div style="position:absolute;top:2px;height:10px;border-radius:3px;background:${col(v)};${v>=0?`left:50%;width:${w}%`:`right:50%;width:${w}%`}"></div></div><b style="text-align:right;color:${col(v)}">${pc(v)}</b><span class="sub" style="margin:0;text-align:right;font-size:11.5px">${bm==null?"":(v-bm>=0?"+":"−")+Math.abs(v-bm).toFixed(1)+"%p"}</span></div>`}).join("")};
+  const rowsOf=(L,withArrow)=>{const mx=Math.max(1,...L.map(x=>Math.abs(x.r[k])));return L.map(x=>{const v=x.r[k],w=Math.abs(v)/mx*50,hv=BRD_ROWS[x.sym];return `<div class="${hv?"brdrow":""}" ${hv?`data-s="${x.sym}" onclick="brdOpen('${x.sym}')" title="눌러서 자세히 보기" style="cursor:pointer;display:grid;`:`style="display:grid;`}grid-template-columns:136px 1fr 62px 66px;gap:8px;align-items:center;padding:3px 0;font-size:13px"><span>${esc(x.n)}${withArrow?arrow(x):""} <span class="sub" style="margin:0;font-size:11px">${x.sym}</span></span><div style="position:relative;height:14px"><div style="position:absolute;left:50%;top:0;bottom:0;width:1px;background:var(--bd)"></div><div style="position:absolute;top:2px;height:10px;border-radius:3px;background:${col(v)};${v>=0?`left:50%;width:${w}%`:`right:50%;width:${w}%`}"></div></div><b style="text-align:right;color:${col(v)}">${pc(v)}</b><span class="sub" style="margin:0;text-align:right;font-size:11.5px">${bm==null?"":(v-bm>=0?"+":"−")+Math.abs(v-bm).toFixed(1)+"%p"}</span></div>`}).join("")};
   const btn=`<div class="tabs" style="margin:8px 0 0">${BRP_L.map(([a,t])=>`<button class="${a===k?"on":""}" onclick="brdSet('${a}')">${t}</button>`).join("")}</div>`;
   /* ---- 신호등 3칸 ---- */
   const G="#2f9e5b",Y="#d99a00",O="#e07a2b",BL="#2f6fd1",LC=[G,Y,O];
@@ -775,7 +798,7 @@ function brdHtml(up,dn,ac,mut){const B=DATA&&DATA.brd;
     t1?light("③ 어디가 이끄는가","수익률 1위·꼴찌 섹터",BL,esc(nm(t1)),[`2위 ${esc(nm(t2||t1))} · 꼴찌 ${esc(nm(last))}`,sty].filter(Boolean)):""}</div>
     <div class="sub" style="margin:6px 0 0">${KL} 기준. 색은 좋고 나쁨이 아니라 강도입니다(초록 강함 · 노랑 보통 · 주황 약함). 판정 기준(섹터 6개, 200일선 위 8개 등)은 임의의 값이라 참고용입니다.</div>${lvRow}${extLine}`;
   /* ---- 섹터 막대 ---- */
-  const below=m200.filter(x=>!x.m200).map(x=>x.n),hint=Object.keys(BRD_ROWS).length?" · 막대에 마우스를 올리면 S&P 500 대비 흐름 차트":"";
+  const below=m200.filter(x=>!x.m200).map(x=>x.n),hint=Object.keys(BRD_ROWS).length?" · 막대를 누르면 자세히 보기":"";
   const secBlk=`<h3 style="font-size:14px;margin:16px 0 6px">섹터 11개 <span class="sub" style="margin:0;font-weight:400">${KL} 수익률${canRank?" · ▲▼ 한 달 전 같은 기간 순위 대비":""} · 오른쪽 숫자는 S&amp;P 500 대비${hint}</span></h3>${rowsOf(S,true)}<div style="margin-top:8px;font-size:13px">200일선 아래 섹터: ${below.length?below.map(esc).join(", "):"없음"}</div>`;
   /* ---- 200일선 위 섹터 수 추이 ---- */
   let brBlk="";
@@ -791,14 +814,12 @@ function brdHtml(up,dn,ac,mut){const B=DATA&&DATA.brd;
 
 (function(){const g=()=>document.getElementById("gtip");
   function place(tp,e){tp.dataset.b="1";tp.hidden=false;const w=tp.offsetWidth,h=tp.offsetHeight;tp.style.left=Math.max(8,Math.min(innerWidth-w-8,e.clientX+14))+"px";tp.style.top=Math.max(8,e.clientY-h-12)+"px"}
-  function mv(e){const tg=e.target,t=tg&&tg.closest&&tg.closest(".brdsp"),rw=tg&&tg.closest&&tg.closest(".brdrow"),tp=g();if(!tp)return;
+  function mv(e){const tg=e.target,t=tg&&tg.closest&&tg.closest(".brdsp"),rw=null,tp=g();if(!tp)return;
     document.querySelectorAll(".brdln").forEach(x=>x.style.display="none");
     if(t){const p=BRD_CUR[+t.dataset.i];if(!p||!p.len)return;
       const r=t.getBoundingClientRect(),f=Math.max(0,Math.min(1,(e.clientX-r.left)/r.width)),i=Math.round(f*(p.len-1)),ln=t.querySelector(".brdln");
       if(ln){ln.style.left=(i/(p.len-1)*100)+"%";ln.style.display="block"}
       tp.innerHTML=p.tip(i);place(tp,e);return}
-    if(rw){const o=BRD_ROWS[rw.dataset.s];if(!o)return;const v=o.v,mn=Math.min(...v,100),mx=Math.max(...v,100),W=190,H=54,y=q=>(H-3-(q-mn)/(mx-mn||1)*(H-6)).toFixed(1),pts=v.map((q,i)=>`${(i/(v.length-1)*W).toFixed(1)},${y(q)}`).join(" "),fin=v[v.length-1],c=fin>=100?BRD_UI.up:BRD_UI.dn,d2=x=>x?x.slice(2).replace(/-/g,"."):"";
-      tp.innerHTML=`<b>${esc(o.n)}</b> <span style="font-size:11px">S&amp;P 500 대비 상대 성과 (시작=100)</span><br><svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" style="display:block;margin:4px 0"><line x1="0" x2="${W}" y1="${y(100)}" y2="${y(100)}" stroke="currentColor" opacity=".4" stroke-dasharray="3 3"/><polyline fill="none" stroke="${c}" stroke-width="2" points="${pts}"/></svg>${d2(o.d0)} → ${d2(o.d1)}<br>100 → <b style="color:${c}">${fin.toFixed(1)}</b> (${fin>=100?"S&amp;P 500보다 "+(fin-100).toFixed(1)+"% 더 오름":"S&amp;P 500보다 "+(100-fin).toFixed(1)+"% 덜 오름"})<br><span style="font-size:11px">100보다 위로 가면 지수보다 강해진 것</span>`;place(tp,e);return}
     if(tp.dataset.b){tp.hidden=true;tp.dataset.b=""}}
   document.addEventListener("mousemove",mv);const tt=e=>{if(e.touches[0])mv({target:document.elementFromPoint(e.touches[0].clientX,e.touches[0].clientY),clientX:e.touches[0].clientX,clientY:e.touches[0].clientY})};document.addEventListener("touchmove",tt,{passive:true});document.addEventListener("touchstart",tt,{passive:true});
 })();
@@ -1013,7 +1034,7 @@ function rsi14(v){if(v.length<16)return null;let g=0,l=0;for(let i=1;i<=14;i++){
  <h5>이 대시보드에서 읽는 법</h5><ul><li>막대의 진한 정도로 평균의 3배 이상인 날을 바로 찾을 수 있습니다. 같은 날 옆의 이벤트 점(실적, 계약, 증권 발행)이 있는지 같이 보세요.</li><li>거래량 선은 20일 평균입니다. 막대가 이 선 위에 오래 있으면 관심이 커지는 중입니다.</li><li>신호판의 "수급" 그룹에도 "거래량 평균의 150% 이하" 조건이 있습니다. 매도세가 가라앉았는지 보려는 용도입니다.</li></ul>
  <h5>주의할 점</h5><ul><li>거래량만으로 방향을 예측할 수는 없습니다. 가격 위치(고점인지 저점인지)와 함께 봐야 합니다.</li><li>FLY 같은 소형주는 한 번의 뉴스나 증자로 거래량이 급증하는 경우가 많아서, 급증이 곧 추세 전환은 아닙니다.</li><li>실적 발표일이나 지수 정기 변경일 같은 날은 거래량이 크게 늘어도 방향성이 없을 수 있습니다.</li></ul>`}};
 function helpOpen(k){const o=HELP[k];if(!o)return;let m=document.getElementById("hlpm");
-  if(!m){m=document.createElement("div");m.id="hlpm";m.onclick=e=>{if(e.target===m)helpClose()};document.body.appendChild(m)}
+  if(!m){m=document.createElement("div");m.id="hlpm";m.onclick=e=>{if(e.target===m)helpClose()};document.body.appendChild(m)}m.dataset.brd="";
   m.innerHTML=`<div class="box" role="dialog" aria-modal="true"><div class="hd"><span style="color:${o.col};font-weight:700">${esc(o.cat)}</span><span style="flex:1"></span><button class="bt" onclick="helpClose()" title="닫기 (Esc)">✕ 닫기</button></div><div class="bd"><h4>${esc(o.t)}</h4>${o.b}</div></div>`;
   m.classList.add("on");document.body.style.overflow="hidden";m.querySelector(".bd").scrollTop=0}
 function helpClose(){const m=document.getElementById("hlpm");if(m)m.classList.remove("on");if(!document.getElementById("ntm")||!document.getElementById("ntm").classList.contains("on"))document.body.style.overflow=""}
