@@ -2635,7 +2635,13 @@ const X_ACC={FLY:"FireflySpace"};
 function xLinks(sym){const s=String(sym||"").replace(/[^A-Za-z0-9.\-]/g,"");if(!s)return"";
   const st='style="margin:0;padding:3px 12px;font-size:12px"',ac=X_ACC[s];
   return `<span style="display:inline-flex;gap:6px;flex-wrap:wrap;margin-left:4px"><a class="lnk" ${st} href="https://x.com/search?q=${encodeURIComponent("$"+s)}&src=typed_query&f=live" target="_blank" rel="noopener noreferrer" title="X에서 $${s} 를 언급한 최신 글">𝕏 $${s} 검색 ↗</a>${ac?`<a class="lnk" ${st} href="https://x.com/${encodeURIComponent(ac)}" target="_blank" rel="noopener noreferrer" title="회사 공식 X 계정">𝕏 @${esc(ac)} ↗</a>`:""}</span>`}
-function renderStock(){const y=window.scrollY;renderStock0();try{document.querySelectorAll(".ntbar").forEach(b=>{if(!b._ro){b._ro=new ResizeObserver(()=>ntTlLayout(b));b._ro.observe(b)}ntTlLayout(b)})}catch(e){}try{if(document.getElementById("pf-det")){pfUpd();pfRowVis();pfDetVis()}}catch(e){}try{if(document.getElementById("sc-out"))scUpd(curSym)}catch(e){}if(Math.abs(window.scrollY-y)>1)window.scrollTo({top:y,behavior:"instant"})}
+// 차트 설정 기억(선·캔들, 일·주·월, 기간, 보조지표 켜고 끄기): 이 브라우저에만 저장
+let CSV=false;const CS_B=["maOn","rsiOn","volOn","bbOn","ichiOn","macdOn","planOn"];
+function csLoad(){CSV=true;try{const o=JSON.parse(localStorage.getItem("cs_v1")||"null");if(!o||typeof o!=="object")return;
+  if(o.ct==="L"||o.ct==="C")curCT=o.ct;if(o.tf==="D"||o.tf==="W"||o.tf==="M")curTF=o.tf;if(RANGES.some(r=>r[0]===o.rg))curRange=o.rg;
+  if(typeof o.maOn==="boolean")maOn=o.maOn;if(typeof o.rsiOn==="boolean")rsiOn=o.rsiOn;if(typeof o.volOn==="boolean")volOn=o.volOn;if(typeof o.bbOn==="boolean")bbOn=o.bbOn;if(typeof o.ichiOn==="boolean")ichiOn=o.ichiOn;if(typeof o.macdOn==="boolean")macdOn=o.macdOn;if(typeof o.planOn==="boolean")planOn=o.planOn}catch(e){}}
+function csSave(){try{localStorage.setItem("cs_v1",JSON.stringify({ct:curCT,tf:curTF,rg:curRange,maOn,rsiOn,volOn,bbOn,ichiOn,macdOn,planOn}))}catch(e){}}
+function renderStock(){const y=window.scrollY;if(!CSV)csLoad();renderStock0();csSave();try{document.querySelectorAll(".ntbar").forEach(b=>{if(!b._ro){b._ro=new ResizeObserver(()=>ntTlLayout(b));b._ro.observe(b)}ntTlLayout(b)})}catch(e){}try{if(document.getElementById("pf-det")){pfUpd();pfRowVis();pfDetVis()}}catch(e){}try{if(document.getElementById("sc-out"))scUpd(curSym)}catch(e){}if(Math.abs(window.scrollY-y)>1)window.scrollTo({top:y,behavior:"instant"})}
 function renderStock0(){
   RV.length=0;
   const el=$("v-stock");
