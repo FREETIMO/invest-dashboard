@@ -961,7 +961,7 @@ function stkChart(d,v,evs,ma,hl,rs,ex){
   const X=i=>PL+(Date.parse(d[i])-t0)/((t1-t0)||1)*(W-PL-PR),Y=LG?(a=>PT+(Math.log(top)-Math.log(Math.max(a,bot*.01)))/(Math.log(top)-Math.log(bot))*(H-PT-PB)):(a=>PT+(top-a)/(top-bot)*(H-PT-PB)),inv=y=>LG?Math.exp(Math.log(top)-(y-PT)/(H-PT-PB)*(Math.log(top)-Math.log(bot))):top-(y-PT)/(H-PT-PB)*(top-bot);
   const xs=v.map((_,i)=>X(i)),ys=v.map(Y),pts=xs.map((x,i)=>x.toFixed(1)+","+ys[i].toFixed(1)).join(" ");
   const ch=(v[n-1]/v[0]-1)*100;
-  STKV={W,H,top,bot,PT,PB,inv,LG,mc:(ex&&ex.mc)||null,o:(ex&&ex.cn&&ex.cn.o)||null,xs,ys,d,v,rs:rs||null,vl:(ex&&ex.vl)||null,va:(ex&&ex.va)||null,hl:hl||null,rd:`${sd(d[0])} ~ ${sd(d[n-1])} · 기간 시작 대비 ${sgn(ch)}`};
+  STKV={W,H,top,bot,PT,PB,inv,LG,mc:(ex&&ex.mc)||null,o:(ex&&ex.cn&&ex.cn.o)||null,xs,ys,d,v,rs:rs||null,vl:(ex&&ex.vl)||null,va:(ex&&ex.va)||null,hl:hl||null,rd:`${sd(d[0])} ~ ${sd(d[n-1])} · 기간 시작 대비 <span class="sub" style="margin:0">종가 기준</span> ${sgn(ch)}${hl?` · <span class="sub" style="margin:0">장중 기준</span> 최고 ${fmN(hl.hi[ih])}<span class="sub" style="margin:0">(${sd(d[ih])})</span> 대비 ${sgn((v[n-1]/hl.hi[ih]-1)*100)} · 최저 ${fmN(hl.lo[il])}<span class="sub" style="margin:0">(${sd(d[il])})</span> 대비 ${sgn((v[n-1]/hl.lo[il]-1)*100)}`:""}`};
   let g="";for(let i=0;i<4;i++){const val=LG?bot*Math.pow(top/bot,i/3):bot+(top-bot)*i/3,y=Y(val);g+=`<line x1="${PL}" x2="${W-PR}" y1="${y}" y2="${y}" stroke="${bd}" stroke-width=".8"/><text x="${W-PR+5}" y="${y+4}" font-size="11" fill="${mut}">${fmN(val,val>=100?0:2)}</text>`}
   const cl=x=>Math.min(W-PR-18,Math.max(PL+18,x));
   // 장중 고가·저가: 점선 + 속이 빈 점. 종가 기준 선 차트에 꼬리 끝값을 같이 보여 줌
