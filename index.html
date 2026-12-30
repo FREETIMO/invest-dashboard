@@ -1311,7 +1311,7 @@ function patFind(c,H,L,th,ms){
       else{if(st!=="dn")tg.push({p:rq.u+w0,t:st==="form"?"상방 이탈 시 목표":"목표가"});if(st!=="up")tg.push({p:rq.l-w0,t:st==="form"?"하방 이탈 시 목표":"목표가"})}
       tg=tg.filter(x=>x.p>0);const q1=f(n-1),xe=Math.min(n-1,Math.round(apx));
       const hit=st!=="form"&&tg.length&&(st==="up"?maxH(bo,n-1)>=tg[0].p:minL(bo,n-1)<=tg[0].p);
-      const o={ty,bias,st,hit,bi:bo,pivs:Wn,lines:[{i1:s,p1:u0,i2:xe,p2:U.k*xe+U.b,k:"up"},{i1:s,p1:l0,i2:xe,p2:Lw.k*xe+Lw.b,k:"lo"}],lv:[{p:q1.u,t:"상단선(현재)"},{p:q1.l,t:"하단선(현재)"}].filter(x=>x.p>0),tg,endI:st==="form"?n-1:Math.max(e,bo),s0:s,e0:e};
+      const o={ty,bias,st,hit,bi:bo,pivs:Wn,lines:[{i1:s,p1:u0,i2:xe,p2:U.k*xe+U.b,k:"up"},{i1:s,p1:l0,i2:xe,p2:Lw.k*xe+Lw.b,k:"lo"}],lv:[{p:q1.u,t:"상단선(현재)"},{p:q1.l,t:"하단선(현재)"}],tg,endI:st==="form"?n-1:Math.max(e,bo),s0:s,e0:e};
       if(!best||Wn.length>best.pivs.length)best=o}
     if(best)cand.push(best)}
   cand.sort((x,y)=>y.pivs.length-x.pivs.length||y.e0-x.e0);const kept=[];
@@ -1340,16 +1340,16 @@ function patPlan(o,cur){
   const T=o.ty,P=o.pivs,lv=o.lv,cu=cur>0?cur:null,fm=p=>fmN(p,p>=100?0:2),pc=(p,b)=>{const x=(p/b-1)*100;return(x>=0?"+":"−")+Math.abs(x).toFixed(1)+"%"};
   const rowS=(t,p,ex)=>`<div>· <b>${t}</b> ≈ ${fm(p)}${cu?` <span style="opacity:.8">(현재가 대비 ${pc(p,cu)})</span>`:""}${ex?` <span style="opacity:.8">${ex}</span>`:""}</div>`;
   const head=`<div style="margin:8px 0 2px;font-weight:700">📍 교과서식 접근 <span style="font-weight:500;opacity:.8">(관례를 가격으로 옮긴 것이며 투자 권유가 아닙니다)</span></div>`;
-  const bearT=["dtop","hs","tri_d","wdg_u"].includes(T),conv=!["dbot","dtop","ihs","hs"].includes(T);
+  const bearT=["dtop","hs","tri_d","wdg_u"].includes(T),conv=!["dbot","dtop","ihs","hs"].includes(T),lowPv=Math.min(...P.filter(q=>q.t===-1).map(q=>q.p)),lo1=conv?(lv[1].p>0?lv[1].p:lowPv):0;
   if(o.st==="fail")return{html:head+`<div>패턴이 무효가 되어 참고 대상이 아닙니다.</div>`,btn:[]};
   if(bearT){
-    const nm=conv?"하단선":"목선",conf=conv?lv[1].p:lv[0].p,inval=T==="dtop"?Math.max(P[0].p,P[2].p)*1.03:T==="hs"?P[2].p:lv[0].p,tg=o.tg.find(t=>!/상방/.test(t.t));
+    const nm=conv?"하단선":"목선",conf=conv?lo1:lv[0].p,inval=T==="dtop"?Math.max(P[0].p,P[2].p)*1.03:T==="hs"?P[2].p:lv[0].p,tg=o.tg.find(t=>!/상방/.test(t.t));
     if(o.st==="up")return{html:head+`<div>위로 이탈해 예상과 반대로 모양이 깨졌습니다. 참고 대상이 아닙니다.</div>`,btn:[]};
     const down=o.st==="brk"||o.st==="dn",v=down?`이미 아래로 이탈했습니다 — <b>신규 매수 보류</b> 구간입니다.${o.hit?" 목표가까지 하락이 진행됐습니다.":""}`:`<b>신규 매수 보류</b> 구간입니다. 보유 중이라면 종가가 ${nm} 아래로 마감하는지 점검할 자리입니다.`;
     return{html:head+`<div>${v}</div>`+rowS(`${nm} (이탈 확인 기준)`,conf)+rowS("무효 기준 (이 위로 마감하면 모양이 깨짐)",inval)+(tg?rowS("하락 목표 (참고)",tg.p):""),btn:[{p:inval,t:"무효 기준"}]}}
   if(o.st==="dn")return{html:head+`<div>아래로 이탈했습니다 — <b>신규 매수 보류</b> 구간입니다.</div>`,btn:[]};
-  const up=o.st==="brk"||o.st==="up",E=lv[0].p,lvN=conv?"상단선":"목선",S=T==="dbot"?Math.min(P[0].p,P[2].p)*.97:T==="ihs"?P[2].p:lv[1].p,
-    A=T==="dbot"?P[2].p:T==="ihs"?P[4].p:conv?lv[1].p:null,aggN=T==="dbot"?"두 번째 저점 부근":T==="ihs"?"오른쪽 어깨 저점 부근":"하단선 부근(지지 확인)",tg=o.tg.find(t=>!/하방/.test(t.t));
+  const up=o.st==="brk"||o.st==="up",E=lv[0].p,lvN=conv?"상단선":"목선",S=T==="dbot"?Math.min(P[0].p,P[2].p)*.97:T==="ihs"?P[2].p:lo1,
+    A=T==="dbot"?P[2].p:T==="ihs"?P[4].p:conv?lo1:null,aggN=T==="dbot"?"두 번째 저점 부근":T==="ihs"?"오른쪽 어깨 저점 부근":"하단선 부근(지지 확인)",tg=o.tg.find(t=>!/하방/.test(t.t));
   let v;const prog=tg&&cu&&tg.p>E?(cu-E)/(tg.p-E):null;
   if(!up)v=cu&&cu<E?`아직 돌파 전입니다. 종가가 ${lvN} 위로 마감하는지 확인하며 <b>기다리는 자리</b>입니다.`:`${lvN} 부근입니다. 종가 돌파가 확인되는지 지켜보는 자리입니다.`;
   else if(cu&&cu<S)v="돌파 이후 손절 기준 아래로 내려왔습니다 — 패턴을 다시 확인해야 합니다.";
@@ -1370,7 +1370,7 @@ function patUI(P,cur){if(!P)return"";const mut=C("--mut"),bt="padding:1px 9px;fo
   const chips=P.list.map(o=>{const col=patCol(o),on=o.id===patSel;return `<button title="누르면 목선·목표가와 설명이 보입니다" onclick="patPick('${o.id}')" style="padding:2px 9px;font-size:11.5px;border:1px solid ${col};border-radius:99px;cursor:pointer;color:${on?"#fff":col};background:${on?col:"transparent"};font-weight:700">${o.nm} · ${patStTxt(o)} <span style="font-weight:500;opacity:.85">${sd(o.d0)}~${sd(o.d1)}</span></button>`}).join(" ");
   const so=P.list.find(o=>o.id===patSel);let card="";
   if(so){const D=PATDOC[so.ty],col=patCol(so),pl=patPlan(so,cur),pc=p=>cur>0?` (현재가 ${p>=cur?"▲ +":"▼ −"}${Math.abs((p/cur-1)*100).toFixed(1)}%)`:"";
-    const bs=(a,pre)=>a.map(x=>`<button style="${bt}" title="이 가격을 수평선으로 저장합니다(이 브라우저에만 저장)" onclick="hlAdd(${Math.round(x.p*100)/100})">＋ ${pre}${x.t} ${fmN(x.p)}${pc(x.p)}</button>`).join(" ");
+    const bs=(a,pre)=>a.filter(x=>x.p>0).map(x=>`<button style="${bt}" title="이 가격을 수평선으로 저장합니다(이 브라우저에만 저장)" onclick="hlAdd(${Math.round(x.p*100)/100})">＋ ${pre}${x.t} ${fmN(x.p)}${pc(x.p)}</button>`).join(" ");
     card=`<div class="sub" style="margin:6px 0 0;padding:8px 10px;border:1px solid ${col};border-radius:8px;line-height:1.7"><div><b style="color:${col}">${D.nm}</b> · ${patStTxt(so)} · ${sd(so.d0)} ~ ${sd(so.d1)}</div><div style="display:flex;gap:6px;flex-wrap:wrap;margin:4px 0">${bs(so.lv,"")}${bs(so.tg,"")}${bs(pl.btn,"")}</div>${pl.html}<div style="margin-top:6px"><b>모양</b> ${D.sh}</div><div><b>성립</b> ${D.ok}</div><div><b>무효</b> ${D.no}</div><div><b>목표 계산</b> ${D.tg}</div></div>`}
   return `<div class="sub" style="margin:6px 0 0"><div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><span>📐 <b>패턴 후보</b></span>${chips||`<span>이 봉 단위·민감도에서는 보이는 구간에 뚜렷한 후보가 없습니다. 민감도를 높이거나 봉 단위·기간을 바꿔 보세요.</span>`}</div>${card}<div style="margin-top:4px;color:${mut}">※ 스윙 고점·저점(직전 극값에서 ${Math.round(P.th*100)}% 이상 되돌린 지점)을 규칙에 맞춰 본 '후보'일 뿐입니다. 사람마다 다르게 볼 수 있고, 형성 중인 모양은 틀릴 때가 많아 확정 신호로 쓰기 어렵습니다.${P.nx<60?` 이 봉 단위는 막대가 ${P.nx}개뿐이라 큰 패턴은 잡히지 않을 수 있습니다.`:""}</div></div>`}
 
