@@ -221,7 +221,7 @@ def get_rev_est(t):
     return out
 
 
-def get_inst(t, keep=5):
+def get_inst(t, keep=10):
     """주요 기관 보유자 상위 N곳(13F, 분기·지연). 증감 = 직전 보고 대비 보유 주식 수 변화율(%)."""
     df = t.institutional_holders
     if df is None or getattr(df, "empty", True):
