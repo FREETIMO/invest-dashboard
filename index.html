@@ -159,7 +159,10 @@ main#v-stock{align-items:start}
 .chip:hover{border-color:var(--ac)}
 .chgwrap{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.chggrp{display:flex;flex-wrap:wrap;align-items:center;gap:2px;padding:4px 8px 4px 10px;border:1px solid var(--bd);border-radius:12px}.chggrp .chip{margin:2px 2px}
 .stknav{position:sticky;top:var(--navh,66px);z-index:6;display:flex;gap:2px;overflow-x:auto;white-space:nowrap;padding:6px 10px!important;scrollbar-width:thin}
-.stknav .chip{margin:0 2px;border-color:transparent}.stknav .chip:hover{border-color:var(--ac)}.stknav .chip.cur{background:var(--ac);color:#fff;border-color:var(--ac);font-weight:700}
+.stknav .chip{margin:0 2px;border-color:transparent}
+.stknav .navsep{flex:none;width:1px;background:var(--bd);margin:3px 8px}
+.grp-h{font-size:13px;font-weight:700;color:var(--mut);padding:6px 4px 0;margin:4px 0 -6px;border-bottom:1px solid var(--bd);padding-bottom:4px}
+.grp-h span{font-weight:400;font-size:12px;margin-left:6px}.stknav .chip:hover{border-color:var(--ac)}.stknav .chip.cur{background:var(--ac);color:#fff;border-color:var(--ac);font-weight:700}
 [id^="a-"],[id^="mn-"],[id^="rn-"],[id^="rv-j-"],[id^="rv-th-"],[id^="rv-sp-"],#phase,#dca-box,#bp-box,#sl-box,#fl-box{scroll-margin-top:calc(var(--navh,66px) + 58px)}
 @keyframes flashk{0%{box-shadow:0 0 0 3px var(--ac)}100%{box-shadow:0 0 0 0 transparent}}
 .flash{animation:flashk 1.6s ease-out}
@@ -1937,7 +1940,7 @@ function bgCard(S){let h="";
     <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:8px">${own!=null?pn(KLb[BGP]+" 수익률",rets):""}${own!=null&&vsL?pn("상대강도 (차이)",vsL,`<a href="javascript:void 0" onclick="goTo('a-tech')" style="color:var(--ac);font-size:12px;white-space:nowrap">차트 ▸</a>`):""}${mkl?pn("시장 내부",mkl,`<a href="javascript:void 0" onclick="bgGoMac()" style="color:var(--ac);font-size:12px;white-space:nowrap">자세히 ▸</a>`):""}</div>
     ${sp}</section>`}catch(e){h=""}
   return h}
-const STK_NAV=[["오늘 요약","tdy"],["포트폴리오","a-pf"],["종목","a-head"],["차트","a-chart"],["메모","a-notes"],["신호이력","a-sig"],["지표","a-tech"],["변동성","a-vol"],["추세","a-trend"],["매크로","a-macro"],["이벤트","a-event"],["적립식","dca-box"],["구간매수","bp-box"],["구간매도","sl-box"],["체결기록","fl-box"],["시나리오","a-scn"],["비교","a-cmp"],["수주잔고","a-bl"],["재무","a-fin"],["내부자","a-ins"],["기관","a-inst"],["수익","a-earn"],["목표주가","a-analyst"],["리스크","a-risk"],["뉴스","a-news"],["공시","a-sec"],["계약","a-con"]];
+const STK_NAV=[["오늘 요약","tdy"],["포트폴리오","a-pf"],["종목","a-head"],["차트","a-chart"],["메모","a-notes"],["신호이력","a-sig"],["","-"],["지표","a-tech"],["변동성","a-vol"],["추세","a-trend"],["매크로","a-macro"],["이벤트","a-event"],["비교","a-cmp"],["","-"],["적립식","dca-box"],["구간매수","bp-box"],["구간매도","sl-box"],["체결기록","fl-box"],["시나리오","a-scn"],["","-"],["수주잔고","a-bl"],["재무","a-fin"],["내부자","a-ins"],["기관","a-inst"],["수익","a-earn"],["목표주가","a-analyst"],["리스크","a-risk"],["뉴스","a-news"],["공시","a-sec"],["계약","a-con"]];
 const STK_H2=[["오늘 바뀐 것","a-today"],["내 포트폴리오","a-pf"],["가격 차트","a-chart"],["내 메모","a-notes"],["신호판 이력","a-sig"],["기술·상대","a-tech"],["변동성·낙폭","a-vol"],["추세","a-trend"],["매크로 민감도","a-macro"],["이벤트 스터디","a-event"],["시나리오 계산기","a-scn"],["종목 비교","a-cmp"],["수주잔고 추이","a-bl"],["현금·희석","a-fin"],["내부자 거래","a-ins"],["주요 기관 보유자","a-inst"],["수익","a-earn"],["애널리스트 목표주가","a-analyst"],["리스크","a-risk"],["뉴스","a-news"],["SEC 공시","a-sec"],["계약","a-con"]];
 function stkAnchors(el){
   el.querySelectorAll("section.card").forEach(sec=>{if(sec.id)return;const h=sec.querySelector("h2,summary");if(!h)return;
@@ -1957,11 +1960,12 @@ function stkSpy(){_spyT=0;const nav=[...document.querySelectorAll(".stknav")].fi
   const a=nav.querySelector("a.cur");if(a){const l=a.offsetLeft-nav.clientWidth/2+a.offsetWidth/2;nav.scrollTo({left:Math.max(0,l),behavior:"smooth"})}}
 addEventListener("scroll",()=>{if(!_spyT)_spyT=requestAnimationFrame(stkSpy)},{passive:true});
 addEventListener("resize",()=>{if(!_spyT)_spyT=requestAnimationFrame(stkSpy)});
+function GH(t,sub){return `<div class="c12 grp-h">${t}${sub?`<span>${sub}</span>`:""}</div>`}
 function stkNav(sym){
   let dot={};try{chgItems([sym]).forEach(x=>{const id=CHG_ANC[x.k];if(id&&(!dot[id]||x.lv>dot[id].lv))dot[id]={lv:x.lv}})}catch(e){}
   try{const m=ntMetSplit(sym),n=m.risk+m.buy+m.watch;if(n>0)dot["a-notes"]={lv:m.risk?2:m.buy?3:4,tip:`충족 ${n}개 (멈춤·매도 검토 ${m.risk} · 계속 모으기 ${m.buy} · 점검 ${m.watch})`}}catch(e){}
   const col={2:"#d9363e",1:"#d99a00",3:"#3b6fd4",4:"#8e99a8"};
-  return `<section class="card c12 stknav">${STK_NAV.map(([t,id])=>`<a href="#" class="chip" data-t="${id}" onclick="goTo('${id}');return false">${t}${dot[id]?`<span title="${dot[id].tip||"오늘 새 내용"}" style="display:inline-block;width:7px;height:7px;border-radius:50%;background:${col[dot[id].lv]};margin-left:5px;vertical-align:middle"></span>`:""}</a>`).join("")}</section>`;
+  return `<section class="card c12 stknav">${STK_NAV.map(([t,id])=>id==="-"?`<span class="navsep"></span>`:`<a href="#" class="chip" data-t="${id}" onclick="goTo('${id}');return false">${t}${dot[id]?`<span title="${dot[id].tip||"오늘 새 내용"}" style="display:inline-block;width:7px;height:7px;border-radius:50%;background:${col[dot[id].lv]};margin-left:5px;vertical-align:middle"></span>`:""}</a>`).join("")}</section>`;
 }
 const CHG_ANC={"가격":"a-chart","거래량":"a-chart","목표가":"a-trend","의견":"a-trend","추정치":"a-trend","공매도":"a-trend","공시":"a-sec","일정":"a-earn","뉴스":"a-news"};
 let _scTok=0;
@@ -2269,7 +2273,7 @@ function scUpd(sym){
   let sum="";
   if(ev!=null){const er=(ev/last-1)*100,an=ev>0?(Math.pow(ev/last,12/st.m)-1)*100:null;
     const up=st.p[2]/last-1,dn=st.p[0]/last-1,rr=dn<0&&up>0?up/-dn:null;
-    sum=`<div class="stats" style="margin-top:10px"><div class="tile"><div class="sub" style="margin:0">확률 가중 기대 목표가</div><div class="big" style="font-size:20px">${sy}${fmN(ev)}</div></div><div class="tile"><div class="sub" style="margin:0">기대 수익률 (${st.m}개월)</div><div class="big" style="font-size:20px">${pc(er)}</div></div><div class="tile"><div class="sub" style="margin:0">연환산</div><div class="big" style="font-size:20px">${an==null?"-":pc(an)}</div></div><div class="tile"><div class="sub" style="margin:0">손익비 (강세 ÷ 약세 손실)</div><div class="big" style="font-size:20px">${rr==null?"-":rr.toFixed(1)+" : 1"}</div></div></div>`;
+    sum=`<div class="stats" style="margin-top:10px"><div class="tile"><div class="sub" style="margin:0">확률 가중 기대 목표가</div><div class="big" style="font-size:20px">${sy}${fmN(ev)}</div></div><div class="tile"><div class="sub" style="margin:0">기대 수익률 (${st.m}개월)</div><div class="big" style="font-size:20px">${pc(er)}</div></div><div class="tile"><div class="sub" style="margin:0">연환산</div><div class="big" style="font-size:20px">${an==null?"-":pc(an)}</div></div><div class="tile"><div class="sub" style="margin:0">손익비 (강세 ÷ 약세 손실)</div><div class="big" style="font-size:20px">${rr==null?"-":rr>20?"20 : 1 이상":rr.toFixed(1)+" : 1"}</div>${rr!=null&&dn>-.1?`<div class="sub" style="margin:2px 0 0;color:#d97706">약세 손실이 ${(-dn*100).toFixed(1)}%로 작아 비율이 과장돼 보입니다</div>`:rr==null?`<div class="sub" style="margin:2px 0 0">${dn>=0?"약세 목표가가 현재가 이상이라 손실이 없어 계산하지 않습니다":"계산할 수 없습니다"}</div>`:""}</div></div>`;
     if(Math.abs(sw-100)>0.5)sum+=`<div class="sub" style="margin:6px 0 0">확률 합계가 ${sw.toFixed(0)}%입니다. 합계가 100이 아니어도 비율로 환산해 계산합니다.</div>`;
     const fs=[0,10,20,30].map(t=>{const need=last*Math.pow(1+t/100,st.m/12);return `<td>${sy}${fmN(need)}</td>`}).join("");
     sum+=`<div class="sub" style="margin:12px 0 2px">원하는 연 수익률을 얻으려면 ${st.m}개월 뒤 필요한 주가</div><div class="scroll"><table><tr><th>연 목표 수익률</th><th>0% (본전)</th><th>10%</th><th>20%</th><th>30%</th></tr><tr><td>필요 주가</td>${fs}</tr></table></div>`}
@@ -2305,6 +2309,8 @@ function scCard(S){
 
 /* ===== 런웨이 계산기 (이 브라우저에만 저장: localStorage "rw_v1") ===== */
 let RW=null;
+let FD=(()=>{try{const o=JSON.parse(localStorage.getItem("fd_v1")||"null");if(o&&typeof o==="object")return o}catch(e){}return{}})();
+function fdTg(k,el){const v=el.open?1:0;if((FD[k]?1:0)===v)return;FD[k]=v;try{localStorage.setItem("fd_v1",JSON.stringify(FD))}catch(e){}}
 function rwAll(){if(RW)return RW;try{RW=JSON.parse(localStorage.getItem("rw_v1")||"{}")||{}}catch(e){RW={}}return RW}
 function rwSave(){try{localStorage.setItem("rw_v1",JSON.stringify(RW))}catch(e){}}
 function rwGet(sym){const A=rwAll();if(!A[sym])A[sym]={add:null,mode:"avg",man:null,g:0,buf:null};return A[sym]}
@@ -2356,7 +2362,7 @@ function rwOut(S,cur){
 function rwHtml(S,cur){
   const B=rwGet(S.sym),F=S.fin||{};if(F.cash==null)return"";
   const IN=w=>`style="width:${w}px;padding:4px 6px;border:1px solid var(--bd);border-radius:8px;background:transparent;color:var(--tx);font:inherit;font-size:13px;text-align:right"`,LB='class="sub" style="margin:0;display:flex;flex-direction:column;gap:3px"',v=x=>x==null?"":x;
-  return `<div id="rw-box" style="margin-top:16px;padding-top:12px;border-top:1px solid var(--bd)"><div style="font-weight:700">런웨이 계산기 <span class="sub" style="margin:0;font-weight:400">현금과 소진액은 자동으로 채워집니다. 아래 가정만 바꿔 보세요 (단위: 백만 ${esc(cur||"USD")})</span></div>
+  return `<details id="rw-box" ${FD.rw?"open":""} ontoggle="fdTg('rw',this)" style="margin-top:16px;padding-top:12px;border-top:1px solid var(--bd)"><summary style="font-weight:700;cursor:pointer">런웨이 계산기 <span class="sub" style="margin:0;font-weight:400">${FD.rw?"현금과 소진액은 자동으로 채워집니다. 아래 가정만 바꿔 보세요":"누르면 펼쳐집니다 · 증자·소진 가정을 넣어 런웨이를 계산해 볼 수 있어요"} (단위: 백만 ${esc(cur||"USD")})</span></summary>
     <div style="display:flex;gap:14px;flex-wrap:wrap;margin-top:8px;align-items:flex-end">
       <label ${LB}>추가 유입 현금<input id="rw-add" type="number" step="any" placeholder="0" value="${v(B.add)}" oninput="rwIn()" ${IN(110)}></label>
       <label ${LB}>소진액 기준<select id="rw-mode" onchange="rwIn()" ${IN(170).replace("text-align:right","text-align:left")}><option value="avg" ${B.mode==="avg"?"selected":""}>최근 4분기 평균</option><option value="last" ${B.mode==="last"?"selected":""}>최근 1분기</option><option value="man" ${B.mode==="man"?"selected":""}>직접 입력</option></select></label>
@@ -2366,7 +2372,7 @@ function rwHtml(S,cur){
       <label ${LB}>증자 금액 (가정)<input id="rw-eq" type="number" step="any" placeholder="예: 100" value="${v(B.eq)}" oninput="rwIn()" ${IN(110)}></label>
       <label ${LB}>발행가 (비우면 현재가)<input id="rw-ep" type="number" step="any" placeholder="현재가" value="${v(B.ep)}" oninput="rwIn()" ${IN(110)}></label></div>
     <div id="rw-out" style="margin-top:8px">${rwOut(S,cur)}</div>
-    <div class="sub" style="margin:8px 0 0">추가 유입 현금에는 계약금처럼 앞으로 들어올 돈을 직접 넣습니다(예: 입금 확인된 금액). 입금 시점이 분기 공시에 나오기 전이면 비워 두세요. 최소 유지 현금은 이 밑으로 내려가기 전에 증자할 것으로 보는 선입니다. 소진 증가율은 투자 확대로 소진이 분기마다 늘어난다고 볼 때 넣습니다. 분기 재무제표 기준 현금에서 출발한 단순 추정이라, 마지막 분기 이후의 증자나 입금은 반영되지 않습니다.<br><b>증자 금액·발행가</b>는 "만약 이만큼 증자하면"을 보는 가정 칸입니다. 증자 금액은 계산 시작 현금에 더해져 런웨이가 얼마나 늘어나는지 보이고, 같은 금액을 발행가로 나눈 만큼 새 주식이 생겨 기존 주주 지분이 희석되는 비율도 계산합니다. 인수 수수료·워런트·전환사채·주식 보상은 반영하지 않았고, 희석률의 기준 주식 수는 최근 분기말 발행주식수입니다.</div></div>`}
+    <div class="sub" style="margin:8px 0 0">추가 유입 현금에는 계약금처럼 앞으로 들어올 돈을 직접 넣습니다(예: 입금 확인된 금액). 입금 시점이 분기 공시에 나오기 전이면 비워 두세요. 최소 유지 현금은 이 밑으로 내려가기 전에 증자할 것으로 보는 선입니다. 소진 증가율은 투자 확대로 소진이 분기마다 늘어난다고 볼 때 넣습니다. 분기 재무제표 기준 현금에서 출발한 단순 추정이라, 마지막 분기 이후의 증자나 입금은 반영되지 않습니다.<br><b>증자 금액·발행가</b>는 "만약 이만큼 증자하면"을 보는 가정 칸입니다. 증자 금액은 계산 시작 현금에 더해져 런웨이가 얼마나 늘어나는지 보이고, 같은 금액을 발행가로 나눈 만큼 새 주식이 생겨 기존 주주 지분이 희석되는 비율도 계산합니다. 인수 수수료·워런트·전환사채·주식 보상은 반영하지 않았고, 희석률의 기준 주식 수는 최근 분기말 발행주식수입니다.</div></details>`}
 // ===== 증자·희석 공시: 수집기가 S-3·S-1·424B5·8-K 3.02와 본문에서 읽은 규모(추정)를 data/stocks.json 의 filings.dil 에 넣어 줌 =====
 const DIL_KO={supp:"증권 발행 설명서",shelf:"선반등록(S-3)",s1:"S-1 신고서",priv:"비등록 주식 발행(8-K 3.02)"};
 function dilAge(S,d){const t=Date.parse(S.asof||(S.px&&S.px.d[S.px.d.length-1])||new Date().toISOString().slice(0,10));return Math.round((t-Date.parse(d))/864e5)}
@@ -3133,7 +3139,7 @@ function renderStock0(){
   const w=(STK.meta&&STK.meta.warnings||[]).filter(x=>String(x).startsWith(curSym+":")||String(x).startsWith(curSym+" "));
   const techCard=techRel(S,tile,up,dn,ac,mut),msC=msCard(S,order,up,dn,ac,mut),cmpCard=compCard(order),finC=finCard(S,tile,cur),evC=evCard(S),scC=scCard(S),hiC=hiCard(S,cur,up,dn,ac,mut),volC=volCard(S,tile,up,dn,ac,mut),blC=blCard(S,up,dn,ac,mut);
   let top="";try{top=chgCard(order)+pfCard(order)}catch(e){top=""}
-  el.innerHTML=stkNav(curSym)+top+`<div id="tgt-box" style="display:contents">${tgtHtml(S)}</div>`+tabs+bgCard(S)+head+dilBanner(S)+chart+ntCard(curSym,S)+(()=>{try{return sigCard(curSym,S)}catch(e){return""}})()+techCard+volC+hiC+msC+evC+`<section class="card c12" id="dca-box">${dcaHtml(S,cur)}</section><section class="card c12" id="bp-box">${bpSafe(S,cur)}</section><section class="card c12" id="sl-box">${slSafe(S,cur)}</section><section class="card c12" id="fl-box">${FLHTML}</section>`+scC+cmpCard+blC+finC+insCard+instCard
+  el.innerHTML=stkNav(curSym)+top+`<div id="tgt-box" style="display:contents">${tgtHtml(S)}</div>`+tabs+bgCard(S)+head+dilBanner(S)+chart+ntCard(curSym,S)+(()=>{try{return sigCard(curSym,S)}catch(e){return""}})()+GH("📊 시장·종목 분석")+techCard+volC+hiC+msC+evC+cmpCard+GH("🧾 내 계획·기록","입력한 값은 이 브라우저에만 저장됩니다")+`<section class="card c12" id="dca-box">${dcaHtml(S,cur)}</section><section class="card c12" id="bp-box">${bpSafe(S,cur)}</section><section class="card c12" id="sl-box">${slSafe(S,cur)}</section><section class="card c12" id="fl-box">${FLHTML}</section>`+scC+GH("🏢 기업 재무·공시")+blC+finC+insCard+instCard
     +`<section class="card c6"><h2>수익</h2><p class="sub">분기 매출·순이익·EPS</p>${earn}</section>`
     +`<div class="c6" style="display:flex;flex-direction:column;gap:14px;min-width:0"><section class="card"><h2>애널리스트 목표주가</h2><p class="sub">월가 평균 목표가와 현재가 비교</p>${an}</section>${riskCard}</div>`
     +newsCard+secCard+conCard
