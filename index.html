@@ -949,6 +949,11 @@ async function loadStocks(){
 function pickStock(k){try{ntClose()}catch(e){}curSym=k;TLSEL=-1;CUS=null;NT_CAT="전체";NT_Q="";NT_QALL=false;newsTag="전체";secTag="전체";conTag="전체";renderStock();window.scrollTo({top:0,behavior:"instant"})}
 function setRange(r){curRange=r;CUS=null;YR=null;renderStock()}
 function setNewsTag(t){newsTag=t;renderStock()}
+const NW_STOP=new Set("firefly aerospace nasdaq stock stocks shares share price news quote history the and for with from that this its into over after about more than how will what here says said new has have are was were not but you your their they them been being also just amid today".split(" "));
+function nwJunk(t){t=String(t||"");return /stock\s+price,?\s+news,?\s+quote/i.test(t)||/\bquote\s*(&|and)\s*history\b/i.test(t)||/valuation measures|financial statistics/i.test(t)}
+function nwToks(t){return new Set((String(t).toLowerCase().replace(/[’']s\b/g,"").match(/[a-z0-9]{4,}/g)||[]).filter(w=>!NW_STOP.has(w)))}
+function nwGroup(L){const G=[];for(const x of L){const tk=nwToks(x.t);let g=null;for(const c of G){let o=0;tk.forEach(w=>{if(c.tk.has(w))o++});if(o>=3&&o/(Math.min(tk.size,c.tk.size)||1)>=.4){g=c;break}}if(g){g.more.push(x);tk.forEach(w=>g.tk.add(w))}else G.push({head:x,more:[],tk})}return G}
+function conSmTg(){FD.sm=FD.sm?0:1;try{localStorage.setItem("fd_v1",JSON.stringify(FD))}catch(e){}renderStock()}
 function setSecTag(t){secTag=t;renderStock()}
 function setConTag(t){conTag=t;renderStock()}
 function stkChart(d,v,evs,ma,hl,rs,ex){
@@ -2189,6 +2194,7 @@ function pfCard(order){
 
 // ===== 추세: 날짜별 스냅샷(data/history.json) 누적 =====
 let hiSel="pt_mean";function setHi(k){hiSel=k;renderStock()}
+function hiTg(){FD.hi=FD.hi?0:1;try{localStorage.setItem("fd_v1",JSON.stringify(FD))}catch(e){}renderStock()}
 function hiCard(S,cur,up,dn,ac,mut){
   const head=`<h2>추세 <span class="sub" style="margin:0">매일 쌓은 값의 변화 · 목표가·추정치·의견·공매도</span></h2>`;
   const days=((HIST&&HIST.days)||[]).filter(x=>x.s&&x.s[S.sym]);
@@ -2200,8 +2206,14 @@ function hiCard(S,cur,up,dn,ac,mut){
   const dch=(a,b,t)=>{if(b==null||a==null)return`<span style="color:var(--mut)">-</span>`;let g,tx;if(t==="pct"||t==="cnt"){g=a-b;tx=(g>=0?"+":"")+fmN(g,t==="cnt"?0:1)+(t==="pct"?"%p":"명")}else{if(!b)return`<span style="color:var(--mut)">-</span>`;g=(a/b-1)*100;tx=(g>=0?"+":"")+g.toFixed(1)+"%"}
     return g===0?`<span style="color:var(--mut)">변화 없음</span>`:`<b class="${g>0?'up':'dn'}">${tx}</b>`};
   const ago=(sr,n)=>{const t=dsub(sr[sr.length-1][0],n);let r=null;for(const a of sr)if(a[0]<=t)r=a;return r?r[1]:null};
-  const rows=M.map(m=>{const sr=ser(m[0]);if(sr.length<2)return"";const L=sr[sr.length-1][1];
-    return `<tr style="cursor:pointer;${m[0]===hiSel?'background:var(--bd2,rgba(128,128,128,.12));':''}" onclick="setHi('${m[0]}')"><td><b>${m[1]}</b></td><td>${F[m[2]](L)}</td><td>${dch(L,ago(sr,7),m[2])}</td><td>${dch(L,ago(sr,30),m[2])}</td><td>${dch(L,sr[0][1],m[2])} <span class="sub" style="margin:0">(${sd(sr[0][0])}~)</span></td></tr>`}).join("");
+  const gv=(a,b,t)=>{if(b==null||a==null)return null;if(t==="pct"||t==="cnt")return a-b;return b?(a/b-1)*100:null};
+  const hs=M.find(m=>m[0]===hiSel&&ser(m[0]).length>=2)||M.find(m=>ser(m[0]).length>=2);
+  const its=M.map(m=>{const sr=ser(m[0]);if(sr.length<2)return null;const L=sr[sr.length-1][1],a7=ago(sr,7),a30=ago(sr,30);
+    return{m,sr,L,a7,a30,ch:!!(gv(L,a7,m[2])||gv(L,sr[0][1],m[2]))}}).filter(Boolean);
+  const show30=its.some(x=>x.a30!=null),showAll=!!FD.hi,vis=its.filter(x=>showAll||x.ch||(hs&&x.m[0]===hs[0])),nHid=its.length-vis.length;
+  const rows=vis.map(({m,sr,L,a7,a30})=>{
+    return `<tr style="cursor:pointer;${m[0]===hiSel?'background:var(--bd2,rgba(128,128,128,.12));':''}" onclick="setHi('${m[0]}')"><td><b>${m[1]}</b></td><td>${F[m[2]](L)}</td><td>${dch(L,a7,m[2])}</td>${show30?`<td>${dch(L,a30,m[2])}</td>`:""}<td>${dch(L,sr[0][1],m[2])} <span class="sub" style="margin:0">(${sd(sr[0][0])}~)</span></td></tr>`}).join("");
+  const hbtn=(nHid>0||showAll)&&its.some(x=>!x.ch)?`<div style="margin:8px 0 0"><button onclick="hiTg()" style="padding:5px 12px;border:1px solid var(--bd);border-radius:6px;background:transparent;color:var(--tx);font:inherit;cursor:pointer">${showAll?"변화 없는 행 숨기기":`변화 없는 ${nHid}개 행 보기`}</button></div>`:"";
   const sel=M.find(m=>m[0]===hiSel&&ser(m[0]).length>=2)||M.find(m=>ser(m[0]).length>=2);
   let ch="";
   if(sel){const sr=ser(sel[0]),W=Math.max(300,Math.min(1210,($("v-stock").clientWidth||640)-68)),H=150,PL=6,PR=64,PT=14,PB=20;
@@ -2210,8 +2222,8 @@ function hiCard(S,cur,up,dn,ac,mut){
     const hh=hv(sr.map(a=>a[0]),vs,X,Y,F[sel[2]],H,mut,ac),bd=C("--bd");
     ch=`<div class="sub" style="margin:14px 0 2px"><b style="color:var(--tx)">${esc(S.sym)} · ${sel[1]}</b> 추이 · 마우스를 올리면 값이 보입니다</div><svg viewBox="0 0 ${W} ${H}"${hh[0]} style="cursor:crosshair;touch-action:pan-y"><line x1="${PL}" x2="${W-PR}" y1="${Y(mn)}" y2="${Y(mn)}" stroke="${bd}" stroke-width=".8"/><line x1="${PL}" x2="${W-PR}" y1="${Y(mx)}" y2="${Y(mx)}" stroke="${bd}" stroke-width=".8"/><text x="${W-PR+5}" y="${Y(mx)+4}" font-size="11" fill="${mut}">${F[sel[2]](mx)}</text><text x="${W-PR+5}" y="${Y(mn)+4}" font-size="11" fill="${mut}">${F[sel[2]](mn)}</text><polyline fill="none" stroke="${ac}" stroke-width="1.8" stroke-linejoin="round" points="${vs.map((a,k)=>X(k).toFixed(1)+","+Y(a).toFixed(1)).join(" ")}"/>${vs.length<40?vs.map((a,k)=>`<circle cx="${X(k).toFixed(1)}" cy="${Y(a).toFixed(1)}" r="2.5" fill="${ac}" pointer-events="none"/>`).join(""):""}<text x="${PL}" y="${H-5}" font-size="11" fill="${mut}">${sd(sr[0][0])}</text><text x="${W-PR}" y="${H-5}" font-size="11" text-anchor="end" fill="${mut}">${sd(sr[sr.length-1][0])}</text>${hh[1]}</svg>`}
   return `<section class="card c12">${head}<div class="sub" style="margin:2px 0 0">수집을 시작한 날부터 매일 쌓은 값입니다(${days.length}일치, ${sd(days[0].d)} ~ ${sd(days[days.length-1].d)}). 야후가 과거 이력을 주지 않는 값이라 이 표가 유일한 기록입니다. 행을 누르면 아래 차트가 바뀝니다.</div>
-  <div class="scroll"><table><tr><th>지표</th><th>현재</th><th>7일 전 대비</th><th>30일 전 대비</th><th>처음 대비</th></tr>${rows}</table></div>${ch}
-  <div class="sub" style="margin:10px 0 0">목표가·매출 예상이 오르는 추세(상향)이거나 매수 의견이 늘면 시장의 기대가 높아진다는 신호로 볼 수 있지만, 이미 주가에 반영됐을 수 있습니다. 하루 이상 비어 있는 날은 수집 실패일 수 있고, 오래된 기록이 부족한 구간은 "-"로 표시됩니다.</div></section>`;
+  <div class="scroll"><table><tr><th>지표</th><th>현재</th><th>7일 전 대비</th>${show30?"<th>30일 전 대비</th>":""}<th>처음 대비</th></tr>${rows}</table></div>${hbtn}${ch}
+  <div class="sub" style="margin:10px 0 0">목표가·매출 예상이 오르는 추세(상향)이거나 매수 의견이 늘면 시장의 기대가 높아진다는 신호로 볼 수 있지만, 이미 주가에 반영됐을 수 있습니다. 하루 이상 비어 있는 날은 수집 실패일 수 있고, 오래된 기록이 부족한 구간은 "-"로 표시됩니다. 7일 전·처음 대비 모두 변화가 없는 행은 기본으로 접어 둡니다(30일 전 대비 열은 기록이 30일 넘게 쌓이면 나타납니다).</div></section>`;
 }
 
 // ===== 이벤트 스터디: 공시·실적 전후 주가 반응 =====
@@ -3087,14 +3099,15 @@ function renderStock0(){
   an+=analystTrend(S,A,cur,up,dn,ac,mut);
   if(!an)an=`<div class="sub">애널리스트 커버리지 데이터가 없습니다. (상장 직후이거나 소형주면 비어 있을 수 있습니다)</div>`;
   // 뉴스
-  const NW=S.news||[],TG=["전체","계약","실적","리스크","애널리스트"],nf=newsTag==="전체"?NW:NW.filter(x=>(x.tg||[]).includes(newsTag));
+  const NW0=S.news||[],NW=NW0.filter(x=>!nwJunk(x.t)),nJunk=NW0.length-NW.length,TG=["전체","계약","실적","리스크","애널리스트"],nf=newsTag==="전체"?NW:NW.filter(x=>(x.tg||[]).includes(newsTag));
   const ago=d=>{const h=(Date.now()-Date.parse(d))/36e5;return h<1?"방금":h<24?Math.floor(h)+"시간 전":Math.floor(h/24)+"일 전"};
   const tgc=t=>t==="리스크"?"r":t==="계약"?"k":"";
   const newsCard=`<section class="card c12"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><h2 style="margin:0">뉴스 <span class="sub" style="margin:0">최근 2주 헤드라인 · 구글 뉴스</span></h2>
     <div class="tabs" style="margin:0">${TG.map(t=>`<button class="${t===newsTag?'on':''}" onclick="setNewsTag('${t}')">${t} ${t==="전체"?NW.length:NW.filter(x=>(x.tg||[]).includes(t)).length}</button>`).join("")}</div></div>
-    ${nf.length?`<div class="lst" style="margin-top:6px">${nf.map(x=>`<div><a href="${/^https?:\/\//.test(x.u||"")?esc(x.u):"#"}" target="_blank" rel="noopener noreferrer"><b>${esc(x.t)}</b></a><div class="sub" style="margin:2px 0 0">${esc(x.s||"출처 미상")} · ${ago(x.d)} (${sd(x.d.slice(0,10))})${(x.tg||[]).map(t=>`<span class="tg ${tgc(t)}">${esc(t)}</span>`).join("")}</div></div>`).join("")}</div>`
+    ${nf.length?`<div class="lst" style="margin-top:6px">${nwGroup(nf).map(g=>{const x=g.head,nl=y=>`<a href="${/^https?:\/\//.test(y.u||"")?esc(y.u):"#"}" target="_blank" rel="noopener noreferrer"><b>${esc(y.t)}</b></a><div class="sub" style="margin:2px 0 0">${esc(y.s||"출처 미상")} · ${ago(y.d)} (${sd(y.d.slice(0,10))})${(y.tg||[]).map(t=>`<span class="tg ${tgc(t)}">${esc(t)}</span>`).join("")}</div>`;
+      return `<div>${nl(x)}${g.more.length?`<details style="margin:6px 0 0"><summary class="sub" style="margin:0;cursor:pointer">같은 소식으로 보이는 기사 ${g.more.length}건 더 보기</summary><div style="margin:6px 0 0 12px;padding-left:10px;border-left:2px solid var(--bd)">${g.more.map(y=>`<div style="margin:0 0 8px">${nl(y)}</div>`).join("")}</div></details>`:""}</div>`}).join("")}</div>`
     :`<div class="sub" style="margin-top:8px">${NW.length?"이 분류에 해당하는 기사가 없습니다.":"수집된 뉴스가 없습니다. (수집 실패이거나 최근 2주간 기사가 없는 경우)"}</div>`}
-    <div class="sub" style="margin:8px 0 0">제목·링크만 가져오며 기사를 누르면 원문으로 이동합니다. 분류 라벨은 제목 키워드로 자동 분류한 참고용이라 틀릴 수 있고, 검색어가 비슷한 다른 회사 기사가 섞일 수 있습니다.</div></section>`;
+    <div class="sub" style="margin:8px 0 0">제목·링크만 가져오며 기사를 누르면 원문으로 이동합니다. 분류 라벨은 제목 키워드로 자동 분류한 참고용이라 틀릴 수 있고, 검색어가 비슷한 다른 회사 기사가 섞일 수 있습니다. 같은 사건을 다룬 기사는 제목의 핵심 단어가 겹치는 것끼리 기계적으로 묶은 것이라 다른 소식이 같이 묶이거나 같은 소식이 따로 나올 수 있습니다.${nJunk?` 시세·종목 정보 페이지 링크 ${nJunk}건은 뉴스가 아니라 제외했습니다.`:""}</div></section>`;
   // SEC 공시
   const FL=S.filings,SI=(FL&&FL.items)||[],ST=["전체","계약","자금조달","실적","리스크"],sf=secTag==="전체"?SI:SI.filter(x=>(x.tg||[]).includes(secTag));
   const okU=u=>/^https?:\/\//.test(u||"")?esc(u):"#";
@@ -3106,17 +3119,21 @@ function renderStock0(){
     :`<div class="sub" style="margin-top:8px">아직 수집되지 않았습니다. 다음 갱신 후 표시됩니다.</div>`}</section>`;
   // 계약 (정부 계약 + 계약 공시 + 계약 관련 뉴스를 날짜순으로 통합)
   const G=S.gov,CN=S.cnews;
-  const CI=[...(G||[]).map(x=>({d:x.s||"",src:"정부",ti:x.ds||x.id||"계약",amt:x.amt,sub:[x.ag,x.r].filter(Boolean).join(" · "),end:x.e,u:x.u})),
+  const nk=t=>String(t||"").toLowerCase().replace(/[^a-z0-9가-힣]/g,""),nwSeen=new Set(),nwTk=NW.map(x=>nwToks(x.t));NW.forEach(x=>{nwSeen.add(nk(x.t));if(x.u)nwSeen.add(x.u)});
+  const nwSim=t=>{const a=nwToks(t);return nwTk.some(b=>{let o=0;a.forEach(w=>{if(b.has(w))o++});return o>=3&&o/(Math.min(a.size,b.size)||1)>=.6})};
+  const gAll=G||[],gBig=gAll.filter(x=>x.amt==null||x.amt>=1e6),nSmall=gAll.length-gBig.length,gUse=FD.sm?gAll:gBig;
+  const cnAll=CN||[],cnUse=cnAll.filter(x=>!(nwSeen.has(nk(x.t))||(x.u&&nwSeen.has(x.u))||nwSim(x.t))),nDup=cnAll.length-cnUse.length;
+  const CI=[...gUse.map(x=>({d:x.s||"",src:"정부",ti:x.ds||x.id||"계약",amt:x.amt,sub:[x.ag,x.r].filter(Boolean).join(" · "),end:x.e,u:x.u})),
     ...SI.filter(x=>(x.tg||[]).includes("계약")).map(x=>({d:x.d,src:"공시",ti:x.ti,x:x.x,u:x.u})),
-    ...(CN||[]).map(x=>({d:(x.d||"").slice(0,10),src:"뉴스",ti:x.t,sub:x.s||"",u:x.u}))].sort((a,b)=>b.d.localeCompare(a.d));
-  const CT=["전체","정부","공시","뉴스"],cf=conTag==="전체"?CI:CI.filter(x=>x.src===conTag),gsum=(G||[]).reduce((a,x)=>a+(x.amt||0),0);
+    ...cnUse.map(x=>({d:(x.d||"").slice(0,10),src:"뉴스",ti:x.t,sub:x.s||"",u:x.u}))].sort((a,b)=>b.d.localeCompare(a.d));
+  const CT=["전체","정부","공시","뉴스"],cf=conTag==="전체"?CI:CI.filter(x=>x.src===conTag),gsum=gAll.reduce((a,x)=>a+(x.amt||0),0);
   const conCard=`<section class="card c6"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><h2 style="margin:0">계약 <span class="sub" style="margin:0">정부 계약 · 계약 공시 · 계약 보도</span></h2>
     <div class="tabs" style="margin:0">${CT.map(t=>`<button class="${t===conTag?'on':''}" onclick="setConTag('${t}')">${t} ${t==="전체"?CI.length:CI.filter(x=>x.src===t).length}</button>`).join("")}</div></div>
     ${(G==null&&CN==null&&!FL)?`<div class="sub" style="margin-top:8px">아직 수집되지 않았습니다. 다음 갱신 후 표시됩니다.</div>`
-    :`${G&&G.length?`<div class="sub" style="margin:6px 0 0">정부 계약 ${G.length}건 합계 <b style="color:var(--tx)">${mny(gsum)}</b> (최근 3년)</div>`:""}
+    :`${G&&G.length?`<div class="sub" style="margin:6px 0 0">정부 계약 ${G.length}건 합계 <b style="color:var(--tx)">${mny(gsum)}</b> (최근 3년)${nSmall?` · <label style="cursor:pointer;white-space:nowrap"><input type="checkbox" ${FD.sm?"checked":""} onchange="conSmTg()" style="vertical-align:-2px"> $1M 미만 ${nSmall}건 포함</label>`:""}</div>`:""}
     ${cf.length?`<div class="lst" style="margin-top:6px">${cf.map(x=>`<div><span class="tg ${x.src==="정부"?"k":""}" style="margin:0 6px 0 0">${x.src}</span>${x.amt!=null?`<b>${mny(x.amt)}</b> `:""}${x.u?`<a href="${okU(x.u)}" target="_blank" rel="noopener noreferrer">${x.amt!=null?esc(x.ti):`<b>${esc(x.ti)}</b>`}</a>`:esc(x.ti)}<div class="sub" style="margin:2px 0 0">${sd(x.d)}${x.end?" ~ "+sd(x.end):""}${x.sub?" · "+esc(x.sub):""}</div>${x.x?`<div class="sub" style="margin:4px 0 0">“${esc(x.x)}” <span class="tg">자동 발췌</span></div>`:""}</div>`).join("")}</div>`
     :`<div class="sub" style="margin-top:8px">${CI.length?"이 구분에 해당하는 항목이 없습니다.":"수집된 계약 정보가 없습니다."}</div>`}`}
-    <div class="sub" style="margin:8px 0 0">회사가 체결한 계약을 빠짐없이 알 수는 없습니다. 비공개 계약은 어디에도 나오지 않고, 여기에는 공개된 것만 모았습니다: ① 정부 계약(USAspending, 최근 3년, 국방부는 약 90일 지연, 협약·보조금은 빠질 수 있음) ② 회사가 ‘중요 계약’으로 SEC에 공시한 것(최근 6개월) ③ 계약 키워드가 들어간 보도(최근 6개월, 키워드 매칭이라 무관한 기사가 섞일 수 있음). 같은 계약이 여러 출처에 중복으로 나올 수 있습니다. 정부 계약이 자회사 명의면 watchlist.json의 gov_q에 그 이름을 지정하세요.</div></section>`;
+    <div class="sub" style="margin:8px 0 0">회사가 체결한 계약을 빠짐없이 알 수는 없습니다. 비공개 계약은 어디에도 나오지 않고, 여기에는 공개된 것만 모았습니다: ① 정부 계약(USAspending, 최근 3년, 국방부는 약 90일 지연, 협약·보조금은 빠질 수 있음) ② 회사가 ‘중요 계약’으로 SEC에 공시한 것(최근 6개월) ③ 계약 키워드가 들어간 보도(최근 6개월, 키워드 매칭이라 무관한 기사가 섞일 수 있음). 같은 계약이 여러 출처에 중복으로 나올 수 있습니다. 정부 계약은 $1M 미만을 기본으로 숨기고(합계에는 포함), 최근 2주 기사는 뉴스 카드와 겹치는 것을 뺐습니다${nDup?`(${nDup}건)`:""}. 정부 계약이 자회사 명의면 watchlist.json의 gov_q에 그 이름을 지정하세요.</div></section>`;
   // 리스크 (자동 신호)
   const RK=S.risk,LV={r:["높음","r"],y:["주의","k"],g:["양호",""],n:["없음",""]};
   const riskCard=`<section class="card"><h2>리스크 <span class="sub" style="margin:0">자동 신호 · 공매도·희석·현금</span></h2>
@@ -3134,7 +3151,7 @@ function renderStock0(){
     ${IN.list.length?`<div class="lst" style="margin-top:6px">${IN.list.map(x=>`<div><span class="tg ${x.c==="P"?"k":"r"}" style="margin:0 6px 0 0">${x.c==="P"?"매수":"매도"}</span><b>${esc(x.n)}</b> <span class="sub" style="margin:0">${esc(x.r)}</span>${x.p10?`<span class="tg">10b5-1 계획</span>`:""}<div class="sub" style="margin:2px 0 0">${sd(x.d)} · ${fmN(x.sh,0)}주${x.px!=null?" × "+mny(x.px,cur)+" = "+mny(x.sh*x.px,cur):""}</div></div>`).join("")}</div>`
     :`<div class="sub" style="margin-top:8px">최근 90일간 공개시장 매수·매도가 없습니다.</div>`}`}
     <div class="sub" style="margin:8px 0 0">Form 4 중 공개시장 매수(P)·매도(S)만 집계했고, 세금 납부용 주식 상계(F)·주식 보상(A)·옵션 행사(M)·증여(G)와 파생증권 거래는 제외했습니다. 임원 매도는 세금·자산 분산·사전 계획(10b5-1)인 경우가 많아 그 자체로 악재는 아니고, 공개시장 매수가 상대적으로 더 의미 있는 신호입니다. 표본은 최근 90일 중 최대 30건이며, 보유 비중은 야후 파이낸스 값이라 부정확할 수 있습니다(기관 비중이 100%를 넘기도 합니다).</div></section>`;
-  const instCard=`<section class="card c12"><h2>주요 기관 보유자 <span class="sub" style="margin:0">상위 10곳 · 13F 분기 보고 기준</span></h2>${instTable(S.inst,S.inst_prev)}<div class="sub" style="margin:8px 0 0">기관 전체 보유 비중 ${I.inst_pct!=null?"<b style='color:var(--tx)'>"+I.inst_pct.toFixed(1)+"%</b>":"-"}. 13F는 분기 종료 후 최대 45일 안에 제출되므로 실제와 최대 1~4개월 지연되며, 공매도·파생 포지션은 반영되지 않습니다. ‘직전 보고 대비’는 해당 기관이 직전 분기 보고보다 주식 수를 얼마나 늘리고(▲) 줄였는지(▼)이고, ±20% 이상은 굵게 표시합니다. 신규 진입·이탈은 이전 분기에 저장해 둔 상위 목록과 비교한 것입니다. 인덱스펀드(Vanguard·BlackRock 등)는 자동 매매라 변동 자체에 큰 의미를 두기 어렵습니다. 야후 파이낸스 값이라 누락·오류가 있을 수 있습니다.</div></section>`;
+  const instCard=`<section class="card c12"><h2>주요 기관 보유자 <span class="sub" style="margin:0">상위 ${(S.inst||[]).length||10}곳 · 13F 분기 보고 기준</span></h2>${instTable(S.inst,S.inst_prev)}<div class="sub" style="margin:8px 0 0">기관 전체 보유 비중 ${I.inst_pct!=null?"<b style='color:var(--tx)'>"+I.inst_pct.toFixed(1)+"%</b>":"-"}. 13F는 분기 종료 후 최대 45일 안에 제출되므로 실제와 최대 1~4개월 지연되며, 공매도·파생 포지션은 반영되지 않습니다. ‘직전 보고 대비’는 해당 기관이 직전 분기 보고보다 주식 수를 얼마나 늘리고(▲) 줄였는지(▼)이고, ±20% 이상은 굵게 표시합니다. 신규 진입·이탈은 이전 분기에 저장해 둔 상위 목록과 비교한 것입니다. 인덱스펀드(Vanguard·BlackRock 등)는 자동 매매라 변동 자체에 큰 의미를 두기 어렵습니다. 야후 파이낸스 값이라 누락·오류가 있을 수 있습니다.</div></section>`;
   const ph=(t,s)=>`<section class="card c12 ph"><h2>${t}</h2><p class="sub" style="margin:0">${s}</p></section>`;
   const w=(STK.meta&&STK.meta.warnings||[]).filter(x=>String(x).startsWith(curSym+":")||String(x).startsWith(curSym+" "));
   const techCard=techRel(S,tile,up,dn,ac,mut),msC=msCard(S,order,up,dn,ac,mut),cmpCard=compCard(order),finC=finCard(S,tile,cur),evC=evCard(S),scC=scCard(S),hiC=hiCard(S,cur,up,dn,ac,mut),volC=volCard(S,tile,up,dn,ac,mut),blC=blCard(S,up,dn,ac,mut);
