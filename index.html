@@ -3095,7 +3095,7 @@ function renderStock0(){
   if(R){const parts=[["strongBuy","적극매수",up,1],["buy","매수",up,.55],["hold","중립",mut,.6],["sell","매도",dn,.55],["strongSell","적극매도",dn,1]],tot=parts.reduce((a,p)=>a+(R[p[0]]||0),0);
     if(tot)an+=`<div class="sub" style="margin:6px 0 4px">애널리스트 의견 ${tot}명</div><div class="stk">${parts.map(p=>R[p[0]]?`<div style="width:${R[p[0]]/tot*100}%;background:${p[2]};opacity:${p[3]}"></div>`:"").join("")}</div><div style="font-size:12px;margin-top:4px;display:flex;gap:10px;flex-wrap:wrap">${parts.map(p=>`<span>${p[1]} <b>${R[p[0]]||0}</b></span>`).join("")}</div>`}
   const UD=A.ud||[],AM={up:"상향",down:"하향",init:"신규",main:"유지",reit:"재확인",target:"목표가"};
-  if(UD.length)an+=`<div class="sub" style="margin:14px 0 2px">최근 의견·목표가 변경</div><div class="lst">${UD.slice(0,8).map(u=>`<div><span class="sub" style="margin:0">${sd(u.d)}</span> <b>${esc(u.firm)}</b> ${esc(AM[u.act]||u.act)}${u.to?` · ${u.from&&u.from!==u.to?ratKo(u.from)+" → ":""}${ratKo(u.to)}`:""}${u.pt!=null?` · 목표가 ${u.ppt!=null&&u.ppt!==u.pt?fmN(u.ppt,0)+" → ":""}<b>${fmN(u.pt,0)}</b>`:""}</div>`).join("")}</div><div class="sub" style="margin:4px 0 0">등급 표현은 증권사마다 다릅니다. Overweight·Outperform은 매수 계열, Equal-Weight·Neutral·Market Perform은 중립 계열, Underweight·Underperform은 매도 계열입니다.</div>`;
+  if(UD.length)an+=`<div class="sub" style="margin:14px 0 2px">최근 의견·목표가 변경</div><div class="lst">${UD.slice(0,8).map(u=>`<div><span class="sub" style="margin:0">${sd(u.d)}</span> <b>${esc(u.firm)}</b> ${esc(AM[u.act]||u.act)}${u.to?` · ${u.from&&u.from!==u.to?ratKo(u.from)+" → ":""}${ratKo(u.to)}`:""}${u.pt!=null?` · 목표가 ${u.ppt!=null&&u.ppt>0&&u.ppt!==u.pt?fmN(u.ppt,0)+" → ":""}<b>${fmN(u.pt,0)}</b>`:""}</div>`).join("")}</div><div class="sub" style="margin:4px 0 0">등급 표현은 증권사마다 다릅니다. Overweight·Outperform은 매수 계열, Equal-Weight·Neutral·Market Perform은 중립 계열, Underweight·Underperform은 매도 계열입니다.</div>`;
   an+=analystTrend(S,A,cur,up,dn,ac,mut);
   if(!an)an=`<div class="sub">애널리스트 커버리지 데이터가 없습니다. (상장 직후이거나 소형주면 비어 있을 수 있습니다)</div>`;
   // 뉴스
@@ -3237,7 +3237,8 @@ function analystTrend(S,A,cur,up,dn,ac,mut){
     h+=`<div class="sub" style="margin:14px 0 4px"><b style="color:var(--tx)">의견 변화</b> · 매수 의견 <b>${f.b}명 → ${l.b}명</b> (${f.p} 대비 ${l.b-f.b>=0?"+":""}${l.b-f.b}명)${l.s!==f.s?` · 매도 의견 ${f.s} → ${l.s}명`:""}</div>`
       +rows.map(r=>`<div style="display:flex;align-items:center;gap:8px;margin:3px 0;font-size:12px"><span style="width:62px;color:var(--mut)">${r.p}</span><div style="flex:1"><div style="display:flex;height:10px;border-radius:5px;overflow:hidden;width:${tot(r)/mx*100}%"><div style="width:${r.b/tot(r)*100}%;background:${up};opacity:.8"></div><div style="width:${r.h/tot(r)*100}%;background:${mut};opacity:.5"></div><div style="width:${r.s/tot(r)*100}%;background:${dn};opacity:.8"></div></div></div><span style="width:58px;text-align:right;white-space:nowrap">${r.b} / ${r.h} / ${r.s}</span></div>`).join("")+`<div class="sub" style="margin:2px 0 0">막대 길이 = 의견을 낸 애널리스트 수, 색 = 빨강 매수 · 회색 중립 · 파랑 매도 (적극 의견 포함) · 오른쪽 숫자는 매수 / 중립 / 매도 수</div>`}
   // 3) 평균 목표가 추이 (이 사이트가 갱신 때마다 쌓은 기록) vs 주가
-  const HS=(A.hist||[]).filter(x=>x.mean!=null);
+  let HS=(A.hist||[]).filter(x=>x.mean!=null);
+  {const hd=((HIST&&HIST.days)||[]).filter(x=>x.s&&x.s[S.sym]&&x.s[S.sym].pt_mean!=null).map(x=>({d:x.d,mean:x.s[S.sym].pt_mean}));if(hd.length>HS.length)HS=hd}
   if(HS.length>=2){const W=560,Ht=150,PL=8,PR=78,PT=12,PB=22,t0=Date.parse(HS[0].d),t1=Date.parse(HS[HS.length-1].d)||t0+1,
       pxs=(S.px&&S.px.d||[]).map((d,i)=>({d,v:S.px.v[i]})).filter(x=>x.d>=HS[0].d),
       vals=HS.map(x=>x.mean).concat(pxs.map(x=>x.v)),lo=Math.min(...vals)*.95,hi=Math.max(...vals)*1.05,
