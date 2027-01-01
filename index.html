@@ -154,6 +154,8 @@ main#v-stock{align-items:start}
 .stk{display:flex;height:10px;border-radius:5px;overflow:hidden;background:var(--bd)}
 .lst{font-size:13px}.lst div{padding:6px 0;border-bottom:1px solid var(--bd)}
 .scroll{overflow-x:auto}
+@media (max-width:1240px){.sigtb td,.sigtb th{white-space:normal!important}.sigtb td:last-child,.sigtb th:last-child{min-width:150px!important}.sigtb td:nth-child(1),.sigtb td:nth-child(5),.sigtb th:nth-child(1),.sigtb th:nth-child(5){white-space:nowrap!important}}
+@media (max-width:820px){.sigtb,.sigtb tbody{display:block}.sigtb tr:first-child{display:none}.sigtb tr{display:block;padding:10px 0;border-top:1px solid var(--bd)}.sigtb td{display:block;padding:2px 0!important;text-align:left!important;white-space:normal!important;min-width:0!important;border:0!important}.sigtb td[data-l]::before{content:attr(data-l);display:inline-block;min-width:84px;color:var(--mut);font-size:12px;font-weight:400;vertical-align:top}.sigtb td[data-l]>*{vertical-align:top}.sigtb td:nth-child(4)>div{display:inline-block;vertical-align:middle;margin-right:8px}.sigtb td:nth-child(4)>span{vertical-align:middle}}
 .lst a{color:var(--tx);text-decoration:none}.lst a:hover{text-decoration:underline}
 .chip{display:inline-block;padding:2px 10px;margin:3px 6px 3px 0;border:1px solid var(--bd);border-radius:99px;font-size:12.5px;color:var(--tx);text-decoration:none;cursor:pointer;white-space:nowrap;background:transparent}
 .chip:hover{border-color:var(--ac)}
@@ -316,6 +318,23 @@ main#v-stock{align-items:start}
 <div id="diag"></div>
 <div id="bkfoot"></div>
 <script>
+/* ===== 저장 실패 경고: 브라우저 저장소에 쓰지 못하면(공간 부족·비공개 모드·저장 차단) 조용히 넘어가지 않고 알려 줌 ===== */
+(function(){
+  let last=0;
+  function warn(why){
+    const now=Date.now();if(now-last<8000)return;last=now;
+    const show=()=>{let b=document.getElementById("lsw");
+      if(!b){b=document.createElement("div");b.id="lsw";b.setAttribute("role","alert");b.style.cssText="position:fixed;left:8px;right:8px;top:8px;z-index:99999;max-width:640px;margin:0 auto;padding:10px 38px 10px 14px;border-radius:10px;background:#d9363e;color:#fff;font-size:13px;line-height:1.5;box-shadow:0 6px 24px rgba(0,0,0,.3)";
+        b.innerHTML='<b>⚠ 저장되지 않았을 수 있습니다.</b> 브라우저 저장 공간에 쓰지 못했습니다('+why+'). 방금 입력한 내용은 새로고침하면 사라질 수 있으니, 상단 ‘백업’으로 파일을 받아 두세요.<button type="button" aria-label="닫기" style="position:absolute;right:8px;top:6px;border:0;background:transparent;color:#fff;font-size:18px;cursor:pointer" onclick="this.parentNode.remove()">×</button>';
+        document.body.appendChild(b)}};
+    if(document.body)show();else document.addEventListener("DOMContentLoaded",show)}
+  try{
+    const o=Storage.prototype.setItem;
+    Storage.prototype.setItem=function(k,v){try{return o.call(this,k,v)}catch(e){try{warn(e&&e.name==="QuotaExceededError"?"저장 공간이 가득 참":"저장이 차단됨")}catch(_){}throw e}};
+    window.addEventListener("load",()=>{try{const t="__probe";localStorage.setItem(t,"1");localStorage.removeItem(t)}catch(e){}});
+  }catch(e){}
+})();
+
 /* ===== 여기만 실제 데이터로 교체하면 됩니다 (현재는 전부 샘플) ===== */
 function rng(s){return()=>(s=(s*16807)%2147483647)/2147483647}
 function walk(seed,start,vol,n){const r=rng(seed);let v=start,o=[];for(let i=0;i<n;i++){v+=(r()-.5)*vol;o.push(v)}return o}
@@ -567,10 +586,10 @@ function phaseCard(up,dn,ac,mut){
   const chg1=x=>{if(!PV||PV.m[x.n]==null||PV.m[x.n]===x.lvl)return"";const w=x.lvl>PV.m[x.n];return`<div class="sub" style="margin:0;color:${w?"#d9363e":"#2f9e5b"}">${w?"▲ 악화":"▼ 개선"} · ${PV.d.slice(5)} ${LVN[PV.m[x.n]]}→${LVN[x.lvl]}</div>`};
   const wsr=PV?S.filter(x=>PV.m[x.n]!=null&&x.lvl>PV.m[x.n]):[],bsr=PV?S.filter(x=>PV.m[x.n]!=null&&x.lvl<PV.m[x.n]):[];
   const chgLine=PV?`<div class="sub" style="margin:4px 0 0"><b>직전 기록(${PV.d.slice(5)}) 대비</b> ${wsr.length||bsr.length?`${wsr.length?`<b style="color:#d9363e">악화 ${wsr.length}</b> (${wsr.map(x=>esc(x.n)).join(", ")})`:""}${wsr.length&&bsr.length?" · ":""}${bsr.length?`<b style="color:#2f9e5b">개선 ${bsr.length}</b> (${bsr.map(x=>esc(x.n)).join(", ")})`:""}`:"바뀐 지표 없음"}</div>`:"";
-  const tr=S.map(x=>`<tr><td style="text-align:left;white-space:nowrap"><span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${wc(x.lvl)};margin-right:6px"></span>${x.g}</td><td style="text-align:left;white-space:nowrap"><b>${HLPN[x.n]?`<span class="hlpb" onclick="helpOpen('${HLPN[x.n]}')">${esc(x.n)} ⓘ</span>`:esc(x.n)}</b><div class="sub" style="margin:0">${esc(x.desc)}</div></td><td style="white-space:nowrap"><b>${esc(x.txt)}</b></td>${posTd(x)}<td style="white-space:nowrap"><b style="color:${wc(x.lvl)}">${["양호","주의","경고"][x.lvl]}</b>${chg1(x)}</td><td class="sub" style="margin:0;text-align:left;min-width:260px">${esc(x.rule)}</td></tr>`).join("");
+  const tr=S.map(x=>`<tr><td style="text-align:left;white-space:nowrap"><span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${wc(x.lvl)};margin-right:6px"></span>${x.g}</td><td style="text-align:left;white-space:nowrap"><b>${HLPN[x.n]?`<span class="hlpb" onclick="helpOpen('${HLPN[x.n]}')">${esc(x.n)} ⓘ</span>`:esc(x.n)}</b><div class="sub" style="margin:0">${esc(x.desc)}</div></td><td data-l="현재" style="white-space:nowrap"><b>${esc(x.txt)}</b></td>${posTd(x).replace("<td",'<td data-l="역사 속 위치"')}<td data-l="상태" style="white-space:nowrap"><b style="color:${wc(x.lvl)}">${["양호","주의","경고"][x.lvl]}</b>${chg1(x)}</td><td data-l="기준" class="sub" style="margin:0;text-align:left;min-width:260px">${esc(x.rule)}</td></tr>`).join("");
   return `<section class="card c12">${head}<div style="font-size:15px;margin:8px 0 10px"><b>${esc(one)}</b></div><div class="stats" style="margin-top:0">${chips}${heatTile}</div>
   ${worst.length?`<div class="sub" style="margin:10px 0 0"><b style="color:#d9363e">경고</b>: ${worst.map(esc).join(" · ")}</div>`:""}${watch.length?`<div class="sub" style="margin:4px 0 0"><b style="color:#d99a00">주의</b>: ${watch.map(esc).join(" · ")}</div>`:""}${chgLine}
-  <div class="scroll"><table><tr><th style="text-align:left;white-space:nowrap">구분</th><th style="text-align:left;white-space:nowrap">지표</th><th style="white-space:nowrap">현재</th><th style="white-space:nowrap" title="이 지표의 과거 이력 중 현재 값이 어디쯤인지">역사 속 위치</th><th style="white-space:nowrap">상태</th><th style="text-align:left;min-width:260px">기준</th></tr>${tr}</table></div>
+  <div class="scroll"><table class="sigtb"><tr><th style="text-align:left;white-space:nowrap">구분</th><th style="text-align:left;white-space:nowrap">지표</th><th style="white-space:nowrap">현재</th><th style="white-space:nowrap" title="이 지표의 과거 이력 중 현재 값이 어디쯤인지">역사 속 위치</th><th style="white-space:nowrap">상태</th><th style="text-align:left;min-width:260px">기준</th></tr>${tr}</table></div>
   ${phHist(S,wc)}
   <div class="sub" style="margin:10px 0 0">이 요약은 제가 정한 임계값에 현재 값이 해당하는지를 세는 규칙이며(코드 상단 <code>PH</code> 설정에서 숫자만 바꿔 조정 가능), 경제 전문가의 판단이나 예측이 아닙니다. 지표마다 발표 시차가 있고(고용·물가는 한 달 전 값), 전례 없는 충격은 규칙이 잡지 못합니다. 하이일드 스프레드·실질금리·CPI·근원 PCE·M2는 수준이 아니라 3개월 변화의 방향(앞의 넷은 오르는 쪽, M2는 줄어드는 쪽)으로 판정하는데, 그 방향이 이어질 때 시장이 약해지는 경향이 있다는 것일 뿐 매매 시점을 알려 주는 신호가 아닙니다. 투자 판단에는 참고용으로만 쓰세요.</div></section>`;
 }
@@ -1968,11 +1987,14 @@ function stkSpy(){_spyT=0;const nav=[...document.querySelectorAll(".stknav")].fi
 addEventListener("scroll",()=>{if(!_spyT)_spyT=requestAnimationFrame(stkSpy)},{passive:true});
 addEventListener("resize",()=>{if(!_spyT)_spyT=requestAnimationFrame(stkSpy)});
 function GH(t,sub){return `<div class="c12 grp-h">${t}${sub?`<span>${sub}</span>`:""}</div>`}
+function isFund(S){return !!S&&(S.kind==="bond"||S.kind==="etf"||(!(S.fin&&Object.keys(S.fin).length)&&!(S.earn&&S.earn.length)&&!(S.analyst&&S.analyst.pt)&&!S.filings))}
+const FUND_HIDE=new Set(["a-event","a-fin","a-ins","a-inst","a-earn","a-analyst","a-sec","a-con"]);
 function stkNav(sym){
+  const FD0=isFund(STK&&STK.stocks&&STK.stocks[sym]);
   let dot={};try{chgItems([sym]).forEach(x=>{const id=CHG_ANC[x.k];if(id&&(!dot[id]||x.lv>dot[id].lv))dot[id]={lv:x.lv}})}catch(e){}
   try{const m=ntMetSplit(sym),n=m.risk+m.buy+m.watch;if(n>0)dot["a-notes"]={lv:m.risk?2:m.buy?3:4,tip:`충족 ${n}개 (멈춤·매도 검토 ${m.risk} · 계속 모으기 ${m.buy} · 점검 ${m.watch})`}}catch(e){}
   const col={2:"#d9363e",1:"#d99a00",3:"#3b6fd4",4:"#8e99a8"};
-  return `<section class="card c12 stknav">${STK_NAV.map(([t,id])=>id==="-"?`<span class="navsep"></span>`:`<a href="#" class="chip" data-t="${id}" onclick="goTo('${id}');return false">${t}${dot[id]?`<span title="${dot[id].tip||"오늘 새 내용"}" style="display:inline-block;width:7px;height:7px;border-radius:50%;background:${col[dot[id].lv]};margin-left:5px;vertical-align:middle"></span>`:""}</a>`).join("")}</section>`;
+  return `<section class="card c12 stknav">${STK_NAV.filter(([t,id])=>!(FD0&&FUND_HIDE.has(id))).map(([t,id])=>id==="-"?`<span class="navsep"></span>`:`<a href="#" class="chip" data-t="${id}" onclick="goTo('${id}');return false">${t}${dot[id]?`<span title="${dot[id].tip||"오늘 새 내용"}" style="display:inline-block;width:7px;height:7px;border-radius:50%;background:${col[dot[id].lv]};margin-left:5px;vertical-align:middle"></span>`:""}</a>`).join("")}</section>`;
 }
 const CHG_ANC={"가격":"a-chart","거래량":"a-chart","목표가":"a-trend","의견":"a-trend","추정치":"a-trend","공매도":"a-trend","공시":"a-sec","일정":"a-earn","뉴스":"a-news"};
 let _scTok=0;
@@ -2200,7 +2222,7 @@ function hiTg(){FD.hi=FD.hi?0:1;try{localStorage.setItem("fd_v1",JSON.stringify(
 function hiCard(S,cur,up,dn,ac,mut){
   const head=`<h2>추세 <span class="sub" style="margin:0">매일 쌓은 값의 변화 · 목표가·추정치·의견·공매도</span></h2>`;
   const days=((HIST&&HIST.days)||[]).filter(x=>x.s&&x.s[S.sym]);
-  if(days.length<2)return `<section class="card c12">${head}<div class="sub" style="margin-top:8px">${HIST?`이 종목의 스냅샷이 ${days.length}일치 쌓였습니다. 하루에 한 번(데이터 갱신 때) 쌓이므로 <b style="color:var(--tx)">2일치부터</b> 변화가 표시됩니다.`:"아직 누적 파일(data/history.json)이 없습니다. 수집기를 새 버전으로 한 번 실행하면 그날부터 쌓입니다."}</div></section>`
+  if(days.length<2)return `<section class="card c12">${head}<div class="sub" style="margin-top:8px">${HIST?`이 종목의 스냅샷이 ${days.length}일치 쌓였습니다. 하루에 한 번(데이터 갱신 때) 쌓이므로 <b style="color:var(--tx)">2일치부터</b> 변화가 표시됩니다.`:"누적 파일(data/history.json)을 불러오지 못했거나 아직 없습니다. 수집기를 새 버전으로 한 번 실행하면 그날부터 쌓입니다."}</div></section>`
   const M=[["pt_mean","평균 목표가","px"],["pt_low","최저 목표가","px"],["pt_high","최고 목표가","px"],["rec_buy","매수 의견 수","cnt"],["rec_sell","매도 의견 수","cnt"],["rev_0y","올해 매출 예상","mon"],["rev_1y","내년 매출 예상","mon"],["rev_0q","이번 분기 매출 예상","mon"],["short","공매도 비율","pct"],["inst_pct","기관 보유 비중","pct"],["ins_pct","내부자 보유 비중","pct"],["cash","현금·단기투자","mon"],["mcap","시가총액","mon"]];
   const sy=(!cur||cur==="USD")?"$":cur+" ",F={px:x=>sy+fmN(x),cnt:x=>fmN(x,0)+"명",mon:x=>mny(x,cur),pct:x=>fmN(x,1)+"%"};
   const ser=k=>days.map(x=>[x.d,x.s[S.sym][k]]).filter(a=>a[1]!=null);
@@ -3038,7 +3060,7 @@ function renderStock0(){
   RV.length=0;
   const el=$("v-stock");
   if(stkState==="idle"||stkState==="loading"){el.innerHTML=`<section class="card c12"><div class="sub">종목 데이터를 불러오는 중…</div></section>`;return}
-  if(stkState!=="ok"){el.innerHTML=`<section class="card c12"><h2>종목 데이터가 아직 없습니다</h2><p class="sub">${esc(stkState)}</p><p class="sub">watchlist.json에 종목을 적고, GitHub → Actions → update-data → Run workflow 를 한 번 실행하면 data/stocks.json이 만들어집니다.</p></section>`;return}
+  if(stkState!=="ok"){el.innerHTML=`<section class="card c12"><h2>종목 데이터가 아직 없습니다</h2><p class="sub">${esc(stkState)}</p><p class="sub">watchlist.json에 종목을 적고, GitHub → Actions → update-data → Run workflow 를 한 번 실행하면 data/stocks.json이 만들어집니다.</p>${/불러오지 못했습니다/.test(stkState)?`<p class="sub">네트워크가 잠시 끊겼을 수도 있습니다. <button type="button" onclick="stkState=\'idle\';loadStocks()" style="padding:5px 12px;border:1px solid var(--bd);border-radius:6px;background:transparent;color:var(--tx);font:inherit;cursor:pointer">다시 시도</button></p>`:""}</section>`;return}
   const up=C("--up"),dn=C("--dn"),ac=C("--ac"),mut=C("--mut");
   const order=(STK.order||Object.keys(STK.stocks)).filter(k=>STK.stocks[k]);
   const tabs=`<section class="card c12" style="padding:10px 16px;display:flex;align-items:center;gap:10px;flex-wrap:wrap"><div class="tabs" style="margin:0">${order.map(k=>`<button class="${k==curSym?'on':''}" onclick="pickStock('${esc(k)}')">${esc(k)}</button>`).join("")}</div><a class="lnk" href="watchlist-tool.html" target="_blank" rel="noopener" style="margin:0;padding:4px 14px;font-size:13px" title="관심종목을 추가·삭제하는 도구를 새 탭으로 엽니다">✎ 종목 편집</a></section>`;
@@ -3116,7 +3138,7 @@ function renderStock0(){
   const secCard=`<section class="card c6"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><h2 style="margin:0">SEC 공시 <span class="sub" style="margin:0">최근 6개월 · EDGAR</span></h2>
     ${FL?`<div class="tabs" style="margin:0">${ST.map(t=>`<button class="${t===secTag?'on':''}" onclick="setSecTag('${t}')">${t} ${t==="전체"?SI.length:SI.filter(x=>(x.tg||[]).includes(t)).length}</button>`).join("")}</div>`:""}</div>
     ${FL?`<div class="sub" style="margin:6px 0 0">내부자 거래(Form 4) 최근 90일 <b>${FL.f4}</b>건 · <a href="${okU(FL.page)}" target="_blank" rel="noopener noreferrer" style="color:var(--ac)">SEC 전체 공시 ↗</a></div>
-    ${sf.length?`<div class="lst" style="margin-top:6px">${sf.map(x=>`<div><span class="tg" style="margin:0 6px 0 0">${esc(x.f)}</span><a href="${okU(x.u)}" target="_blank" rel="noopener noreferrer"><b>${esc(x.ti)}</b></a>${(x.tg||[]).map(t=>`<span class="tg ${tgc(t)}">${esc(t)}</span>`).join("")}<div class="sub" style="margin:2px 0 0">${sd(x.d)} 접수</div>${x.x?`<div class="sub" style="margin:4px 0 0">“${esc(x.x)}” <span class="tg">자동 발췌</span></div>`:""}</div>`).join("")}</div>`:`<div class="sub" style="margin-top:8px">${SI.length?"이 분류에 해당하는 공시가 없습니다.":"최근 6개월간 해당 공시가 없습니다."}</div>`}
+    ${sf.length?`<div class="lst" style="margin-top:6px">${(()=>{const g=[];sf.forEach(x=>{const l=g[g.length-1];if(l&&l.d===x.d&&l.f===x.f&&l.ti===x.ti){l.n++;l.us.push(x.u)}else g.push({...x,n:1,us:[x.u]})});return g})().map(x=>`<div><span class="tg" style="margin:0 6px 0 0">${esc(x.f)}</span><a href="${okU(x.u)}" target="_blank" rel="noopener noreferrer"><b>${esc(x.ti)}</b></a>${x.n>1?` <b style="color:var(--mut)">×${x.n}</b>`:""}${(x.tg||[]).map(t=>`<span class="tg ${tgc(t)}">${esc(t)}</span>`).join("")}<div class="sub" style="margin:2px 0 0">${sd(x.d)} 접수${x.n>1?` · 같은 날 같은 공시 ${x.n}건: ${x.us.map((u,i)=>`<a href="${okU(u)}" target="_blank" rel="noopener noreferrer" style="color:var(--ac)">${i+1}</a>`).join(" · ")}`:""}</div>${x.x?`<div class="sub" style="margin:4px 0 0">“${esc(x.x)}” <span class="tg">자동 발췌</span></div>`:""}</div>`).join("")}</div>`:`<div class="sub" style="margin-top:8px">${SI.length?"이 분류에 해당하는 공시가 없습니다.":"최근 6개월간 해당 공시가 없습니다."}</div>`}
     <div class="sub" style="margin:8px 0 0">8-K(수시공시)는 항목 번호를 한글로 풀어 보여 줍니다. ‘중요 계약 체결’(1.01)은 회사가 계약 사실을 공식 공시한 것이라 가장 직접적인 계약 신호입니다. 자동 발췌는 본문 앞부분을 기계적으로 잘라 온 것이라 부정확할 수 있으니 원문을 확인하세요. 증권 발행(S-1·S-3·424B)이나 3.02 항목은 주식 수 증가(희석) 가능성을 뜻합니다.</div>`
     :`<div class="sub" style="margin-top:8px">아직 수집되지 않았습니다. 다음 갱신 후 표시됩니다.</div>`}</section>`;
   // 계약 (정부 계약 + 계약 공시 + 계약 관련 뉴스를 날짜순으로 통합)
@@ -3156,12 +3178,12 @@ function renderStock0(){
   const instCard=`<section class="card c12"><h2>주요 기관 보유자 <span class="sub" style="margin:0">상위 ${(S.inst||[]).length||10}곳 · 13F 분기 보고 기준</span></h2>${instTable(S.inst,S.inst_prev)}<div class="sub" style="margin:8px 0 0">기관 전체 보유 비중 ${I.inst_pct!=null?"<b style='color:var(--tx)'>"+I.inst_pct.toFixed(1)+"%</b>":"-"}. 13F는 분기 종료 후 최대 45일 안에 제출되므로 실제와 최대 1~4개월 지연되며, 공매도·파생 포지션은 반영되지 않습니다. ‘직전 보고 대비’는 해당 기관이 직전 분기 보고보다 주식 수를 얼마나 늘리고(▲) 줄였는지(▼)이고, ±20% 이상은 굵게 표시합니다. 신규 진입·이탈은 이전 분기에 저장해 둔 상위 목록과 비교한 것입니다. 인덱스펀드(Vanguard·BlackRock 등)는 자동 매매라 변동 자체에 큰 의미를 두기 어렵습니다. 야후 파이낸스 값이라 누락·오류가 있을 수 있습니다.</div></section>`;
   const ph=(t,s)=>`<section class="card c12 ph"><h2>${t}</h2><p class="sub" style="margin:0">${s}</p></section>`;
   const w=(STK.meta&&STK.meta.warnings||[]).filter(x=>String(x).startsWith(curSym+":")||String(x).startsWith(curSym+" "));
-  const techCard=techRel(S,tile,up,dn,ac,mut),msC=msCard(S,order,up,dn,ac,mut),cmpCard=compCard(order),finC=finCard(S,tile,cur),evC=evCard(S),scC=scCard(S),hiC=hiCard(S,cur,up,dn,ac,mut),volC=volCard(S,tile,up,dn,ac,mut),blC=blCard(S,up,dn,ac,mut);
+  const FUND=isFund(S),techCard=techRel(S,tile,up,dn,ac,mut),msC=msCard(S,order,up,dn,ac,mut),cmpCard=compCard(order),finC=finCard(S,tile,cur),evC=evCard(S),scC=scCard(S),hiC=hiCard(S,cur,up,dn,ac,mut),volC=volCard(S,tile,up,dn,ac,mut),blC=blCard(S,up,dn,ac,mut);
   let top="";try{top=chgCard(order)+pfCard(order)}catch(e){top=""}
-  el.innerHTML=stkNav(curSym)+top+`<div id="tgt-box" style="display:contents">${tgtHtml(S)}</div>`+tabs+bgCard(S)+head+dilBanner(S)+chart+ntCard(curSym,S)+(()=>{try{return sigCard(curSym,S)}catch(e){return""}})()+GH("📊 시장·종목 분석")+techCard+volC+hiC+msC+evC+cmpCard+GH("🧾 내 계획·기록","입력한 값은 이 브라우저에만 저장됩니다")+`<section class="card c12" id="dca-box">${dcaHtml(S,cur)}</section><section class="card c12" id="bp-box">${bpSafe(S,cur)}</section><section class="card c12" id="sl-box">${slSafe(S,cur)}</section><section class="card c12" id="fl-box">${FLHTML}</section>`+scC+GH("🏢 기업 재무·공시")+blC+finC+insCard+instCard
-    +`<section class="card c6"><h2>수익</h2><p class="sub">분기 매출·순이익·EPS</p>${earn}</section>`
-    +`<div class="c6" style="display:flex;flex-direction:column;gap:14px;min-width:0"><section class="card"><h2>애널리스트 목표주가</h2><p class="sub">월가 평균 목표가와 현재가 비교</p>${an}</section>${riskCard}</div>`
-    +newsCard+secCard+conCard
+  el.innerHTML=stkNav(curSym)+top+`<div id="tgt-box" style="display:contents">${tgtHtml(S)}</div>`+tabs+bgCard(S)+head+dilBanner(S)+chart+ntCard(curSym,S)+(()=>{try{return sigCard(curSym,S)}catch(e){return""}})()+GH("📊 시장·종목 분석")+techCard+volC+hiC+msC+(FUND?"":evC)+cmpCard+GH("🧾 내 계획·기록","입력한 값은 이 브라우저에만 저장됩니다")+`<section class="card c12" id="dca-box">${dcaHtml(S,cur)}</section><section class="card c12" id="bp-box">${bpSafe(S,cur)}</section><section class="card c12" id="sl-box">${slSafe(S,cur)}</section><section class="card c12" id="fl-box">${FLHTML}</section>`+scC+(FUND?blC:GH("🏢 기업 재무·공시")+blC+finC+insCard+instCard)
+    +(FUND?"":`<section class="card c6"><h2>수익</h2><p class="sub">분기 매출·순이익·EPS</p>${earn}</section>`)
+    +(FUND?`<div class="c12" style="display:flex;flex-direction:column;gap:14px;min-width:0">${riskCard}</div>`:`<div class="c6" style="display:flex;flex-direction:column;gap:14px;min-width:0"><section class="card"><h2>애널리스트 목표주가</h2><p class="sub">월가 평균 목표가와 현재가 비교</p>${an}</section>${riskCard}</div>`)
+    +newsCard+(FUND?"":secCard+conCard)
     +`<div class="c12 sub" style="margin:0">데이터 갱신 ${esc(STK.meta&&STK.meta.updated||"?")} · 출처 야후 파이낸스(비공식, 지연·누락 가능) · 투자 판단용이 아닌 참고 자료${w.length?"<br>수집 경고: "+w.map(esc).join(" / "):""}</div>`;
   try{stkAnchors(el);ntApply()}catch(e){}
   setTimeout(()=>{_spyId=null;try{stkSpy()}catch(e){}},0);
@@ -3663,7 +3685,7 @@ function rvSaveTh(){const R=rvAll(),k=RVTE;if(!k)return;const cur=R.th[k]||{},nw
   if(cur.t&&(cur.why||cur.kill||cur.goal))h.unshift({t:cur.t,why:cur.why||"",kill:cur.kill||"",goal:cur.goal||""});
   R.th[k]={why:nw.why,kill:nw.kill,goal:nw.goal,t:Date.now(),h:h.slice(0,30)};delete R.dr[k];RVTE=null;RVTF=false;RVM="저장했습니다 ("+k+")";rvSv();renderReview()}
 function rvTh(R,syms){
-  if(!syms.length)return `<section id="rn-4" class="card c12"><h2>④ 투자 원칙</h2><p class="sub">종목 목록을 불러오는 중이거나, 아직 종목이 없습니다.</p></section>`;
+  if(!syms.length)return `<section id="rn-4" class="card c12"><h2>④ 투자 원칙</h2><p class="sub">${/불러오지 못했습니다/.test(stkState)?"종목 데이터를 불러오지 못했습니다. 주식 탭에서 ‘다시 시도’를 눌러 주세요.":stkState==="ok"?"아직 종목이 없습니다.":"종목 목록을 불러오는 중입니다."}</p></section>`;
   const LK='style="color:var(--ac)"',hv=k=>{const t=R.th[k];return t&&(t.why||t.kill||t.goal)?1:0},written=syms.filter(hv).sort((a,b)=>(R.th[b].t||0)-(R.th[a].t||0));
   let form;
   if(RVTF&&RVTE){const k=RVTE,cur=R.th[k]||{},dr=R.dr[k]||{},val=f=>dr[f]!=null?dr[f]:(cur[f]||""),has=hv(k);
