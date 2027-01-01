@@ -48,8 +48,10 @@ textarea{width:100%;box-sizing:border-box;height:130px;padding:10px;border:1px s
 const MAX=600,Q=.8;                       // 긴 변 최대 픽셀, 화질 (작게 하려면 MAX 를 줄이세요)
 const $=id=>document.getElementById(id);let items=[];
 let TP=[];try{TP=JSON.parse(localStorage.getItem("gt_topics")||"[]").filter(x=>typeof x==="string")}catch(e){}
+const REC=["반도체","코인","미국주식","코스피·국장","빚투·레버리지","수익 자랑","손실·공포","초보 유입","노후·재테크","우주·테마주"];
 function tpSave(){try{localStorage.setItem("gt_topics",JSON.stringify(TP))}catch(e){}}
-function tpDraw(){const B=$("tpl");B.innerHTML=TP.map((t,i)=>`<span class="c">${t.replace(/</g,"&lt;")}<button type="button" data-i="${i}" title="이 주제 지우기">×</button></span>`).join("")+`<input id="tpn" type="text" placeholder="새 주제 입력 후 Enter" maxlength="20"> <button type="button" id="tpa">추가</button>`;
+function tpDraw(){const B=$("tpl");B.innerHTML=TP.map((t,i)=>`<span class="c">${t.replace(/</g,"&lt;")}<button type="button" data-i="${i}" title="이 주제 지우기">×</button></span>`).join("")+`<input id="tpn" type="text" placeholder="새 주제 입력 후 Enter" maxlength="20"> <button type="button" id="tpa">추가</button> <button type="button" id="tpr" title="빠진 추천 주제만 목록에 채웁니다">추천 주제 넣기</button>`;
+  $("tpr").onclick=()=>{REC.forEach(t=>{if(!TP.includes(t))TP.push(t)});tpSave();tpDraw();draw()};
   B.querySelectorAll("button[data-i]").forEach(b=>b.onclick=()=>{const t=TP[+b.dataset.i];TP.splice(+b.dataset.i,1);items.forEach(it=>{if(it.tags)it.tags=it.tags.filter(x=>x!==t)});tpSave();tpDraw();draw()});
   const add=()=>{const v=$("tpn").value.trim().replace(/^#/,"");if(!v||TP.includes(v))return;TP.push(v);tpSave();tpDraw();draw();$("tpn").focus()};
   $("tpa").onclick=add;$("tpn").onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();add()}}}
