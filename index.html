@@ -3545,8 +3545,7 @@ function gmPill(prev){const b=document.querySelector(".gseg button.on"),p=docume
 addEventListener("resize",()=>gmPill(null));
 let GAL=null,GALQ="",GALV=[],lbI=0,GALC=0,GALM="",GALS="";
 let GALT="";
-const GTAGS=[["반도체",/하이닉스|삼성전자|한미반도체|반도체|메모리|\bRAM\b|램혁|엔비디아/i],["코인",/비트코인|코인|이더리움/],["미국주식",/미국 ?주식|팔란티어|엔비디아|로켓랩|테슬라|나스닥/],["코스피·국장",/코스피|코스닥|사이드카|국장/],["빚투·몰빵",/빚투|대출|레버리지|몰빵|물을 ?타|물타|평단|전 ?재산|영끌|때려 ?박/],["수익 자랑",/수익률|수익 ?인증|인증|자랑|익절|불려|수익을/],["손실·공포",/손실|떨어|급락|폭락|날린|날아갔|죽겠|실패|하락|피가|공포|망했|깡통/],["초보 유입",/초심자|한번도|안 ?해본|아예 모르|뒤늦게|처음|입문|중학생|여고생|용돈/]];
-function galTags(x){if(Array.isArray(x.tags))return x.tags.map(String).filter(Boolean);const m=String(x.memo||""),t=[];GTAGS.forEach(([n,re])=>{if(re.test(m))t.push(n)});return t}
+function galTags(x){return Array.isArray(x&&x.tags)?x.tags.map(String).filter(Boolean):[]}
 function heatLab(v){return v<25?"냉각":v<40?"다소 냉각":v<=60?"평균 수준":v<=75?"다소 과열":"과열"}
 // 사진 저장일 무렵의 시장: 종합 열기 점수(일별, 최대 10일 전까지) + 그 달·다음 달 지수 등락(월말 종가)
 function galMkt(date){
@@ -3585,7 +3584,7 @@ function _renderGallery(){
   const W=window.innerWidth,cols=W>980?5:W>640?3:2,gap=14;GALC=cols;
   const grp=g=>{const k=Math.min(g.a.length,cols);return `<div class="gm" id="gm-${g.k}" style="width:calc(${k} * (100% - ${(cols-1)*gap}px) / ${cols} + ${(k-1)*gap}px)"><div class="gmon"><h3>${lab(g.k)}</h3><span>${g.a.length}장</span>${(()=>{const c={};g.a.forEach(([x])=>galTags(x).forEach(t=>c[t]=(c[t]||0)+1));const top=Object.entries(c).sort((a,b)=>b[1]-a[1]).slice(0,2);return top.length?`<span class="sub" style="margin:0 0 0 6px">${top.map(([t,n])=>"#"+esc(t)+" "+n).join(" · ")}</span>`:""})()}</div><div class="ggrid" style="grid-template-columns:repeat(${k},minmax(0,1fr))">${g.a.map(([x,i])=>`<div class="gitem${+x.star===5&&okMood(x)?" glow "+moodSide(x):""}" onclick="lbOpen(${i})"><div class="gph"><img loading="lazy" decoding="async" src="${esc(x.img)}" alt=""></div><div class="tx">${okStar(x)||okMood(x)?`<div class="gbadge">${okStar(x)?`<span class="st">${"★".repeat(+x.star)}</span>`:""}${okMood(x)?`<span class="md ${moodSide(x)}">${moodLab(x)}</span>`:""}${galTags(x).slice(0,2).map(t=>`<span class="tg2">#${esc(t)}</span>`).join("")}</div>`:""}<div class="dt">${esc(x.date||"")}</div><div class="mm">${esc(x.memo||"")}</div></div></div>`).join("")}</div></div>`};
   const tc={};(GAL||[]).forEach(x=>galTags(x).forEach(t=>tc[t]=(tc[t]||0)+1));
-  const tagRow=Object.keys(tc).length?`<div class="gtags"><span class="sub" style="margin:0">주제</span>${Object.entries(tc).sort((a,b)=>b[1]-a[1]).map(([t,n])=>`<button type="button" class="${GALT===t?"on":""}" onclick="GALT=GALT==='${t.replace(/'/g,"\\'")}'?'':'${t.replace(/'/g,"\\'")}';renderGallery()">#${esc(t)} ${n}</button>`).join("")}${GALT?`<span class="sub" style="margin:0">· 아래 차트도 ‘${esc(GALT)}’ 사진만 반영합니다</span>`:`<span class="sub" style="margin:0">· 메모 글자에서 자동으로 붙인 주제입니다(틀릴 수 있음). gallery.json에 <code>"tags"</code>를 적으면 그 값이 우선합니다.</span>`}</div>`:"";
+  const tagRow=Object.keys(tc).length?`<div class="gtags"><span class="sub" style="margin:0">주제</span>${Object.entries(tc).sort((a,b)=>b[1]-a[1]).map(([t,n])=>`<button type="button" class="${GALT===t?"on":""}" onclick="GALT=GALT==='${t.replace(/'/g,"\\'")}'?'':'${t.replace(/'/g,"\\'")}';renderGallery()">#${esc(t)} ${n}</button>`).join("")}${GALT?`<span class="sub" style="margin:0">· 아래 차트도 ‘${esc(GALT)}’ 사진만 반영합니다</span>`:""}</div>`:"";
   el.innerHTML=tool+tagRow+galChart()+chips+(G.length?`<div class="gflow">${G.map(grp).join("")}</div>`:`<div class="sub">검색 결과가 없습니다.</div>`);
 }
 
