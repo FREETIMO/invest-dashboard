@@ -3544,7 +3544,7 @@ function gmPill(prev){const b=document.querySelector(".gseg button.on"),p=docume
   p.classList.add("noanim");set(prev?prev.x:b.offsetLeft,prev?prev.w:b.offsetWidth);void p.offsetWidth;p.classList.remove("noanim");set(b.offsetLeft,b.offsetWidth)}
 addEventListener("resize",()=>gmPill(null));
 let GAL=null,GALQ="",GALV=[],lbI=0,GALC=0,GALM="",GALS="";
-let GALT="";const GNONE="\u0001";function galTOk(x){return !GALT||(GALT===GNONE?!galTags(x).length:galTags(x).includes(GALT))}function galLab(){return GALT===GNONE?"주제 없음":GALT}
+let GALERR="",GALSKIP=0,GALT="";const GNONE="\u0001";function galTOk(x){return !GALT||(GALT===GNONE?!galTags(x).length:galTags(x).includes(GALT))}function galLab(){return GALT===GNONE?"주제 없음":GALT}
 function galTags(x){return Array.isArray(x&&x.tags)?x.tags.map(String).filter(Boolean):[]}
 function heatLab(v){return v<25?"냉각":v<40?"다소 냉각":v<=60?"평균 수준":v<=75?"다소 과열":"과열"}
 // 사진 저장일 무렵의 시장: 종합 열기 점수(일별, 최대 10일 전까지) + 그 달·다음 달 지수 등락(월말 종가)
@@ -3568,8 +3568,23 @@ const okStar=x=>x&&[1,2,3,5].includes(+x.star),moodSide=x=>x?(["열기","과열"
 function ntAfterGal(){try{if(typeof ntSetCat==="function"&&$("a-notes"))ntSetCat(NT_CAT)}catch(e){}}
 async function loadGallery(){
   const el=$("v-memo");el.innerHTML='<section class="card" style="grid-column:1/-1">불러오는 중…</section>';
-  try{const r=await fetch("gallery.json",{cache:"no-store"});if(!r.ok)throw 0;const j=await r.json();
-    GAL=(Array.isArray(j)?j:(j&&j.items)||[]).filter(x=>x&&x.img).sort((a,b)=>String(b.date||"")<String(a.date||"")?-1:1)}catch(e){GAL=[]}
+  GALERR="";GALSKIP=0;
+  try{
+    let r;try{r=await fetch("gallery.json",{cache:"no-store"})}catch(e){throw{net:1}}
+    if(r.status===404)throw{none:1};if(!r.ok)throw{http:r.status};
+    const tx=await r.text();let j;
+    try{j=JSON.parse(tx)}catch(e){const m=String(e.message||e),pm=/position (\d+)/.exec(m),lc=/line (\d+) column (\d+)/.exec(m);let ln=lc?+lc[1]:pm?tx.slice(0,+pm[1]).split("\n").length:0;
+      const L=tx.split("\n"),show=ln?[ln-1,ln].filter(k=>k>=1&&L[k-1]!=null).map(k=>`${k}번째 줄: ${L[k-1].trim().slice(0,90)}`).join("\n"):"";
+      throw{parse:1,ln,show}}
+    const A=Array.isArray(j)?j:(j&&j.items);if(!Array.isArray(A))throw{shape:1};
+    GALSKIP=A.filter(x=>!(x&&x.img)).length;
+    GAL=A.filter(x=>x&&x.img).sort((a,b)=>String(b.date||"")<String(a.date||"")?-1:1)
+  }catch(e){GAL=[];
+    if(e&&e.parse)GALERR=`gallery.json 의 형식이 잘못되어 불러오지 못했습니다.${e.ln?` <b>${e.ln}번째 줄 근처</b>를 확인하세요.`:""}<pre style="white-space:pre-wrap;margin:8px 0 0;font-size:12px">${esc(e.show||"")}</pre><div style="margin-top:6px">가장 흔한 원인: 줄 끝 쉼표(<code>,</code>)가 빠졌거나 마지막 줄 뒤에 쉼표가 남았거나, 따옴표(<code>"</code>)가 닫히지 않은 경우입니다. 사진 도구에서 “기존 목록 불러오기”를 쓰면 형식 오류 없이 다시 만들 수 있습니다.</div>`;
+    else if(e&&e.shape)GALERR="gallery.json 은 <code>[ { … }, { … } ]</code> 처럼 대괄호 안에 항목을 나열한 목록이어야 합니다.";
+    else if(e&&e.http)GALERR=`gallery.json 을 불러오지 못했습니다(서버 응답 ${e.http}).`;
+    else if(e&&e.net)GALERR="gallery.json 을 불러오지 못했습니다(네트워크 연결을 확인하세요).";
+  }
   renderGallery();ntAfterGal();
 }
 function renderGallery(){try{return _renderGallery()}finally{const pv=GPREV;GPREV=null;try{gmPill(pv)}catch(e){}}}
@@ -3577,7 +3592,7 @@ function _renderGallery(){
   const el=$("v-memo"),q=GALQ.trim().toLowerCase();
   GALV=(GAL||[]).filter(x=>(!q||((x.memo||"")+" "+(x.date||"")).toLowerCase().includes(q))&&(!GALM||moodSide(x)===GALM)&&(!GALS||+x.star===+GALS)&&galTOk(x));
   const tool=`<div class="gtool"><input id="gq" type="search" placeholder="메모·날짜 검색" value="${esc(GALQ)}" oninput="GALQ=this.value;renderGallery();const i=$('gq');i.focus();i.setSelectionRange(i.value.length,i.value.length)"><span class="sub" style="margin:0">${GAL&&GAL.length?`총 ${GAL.length}장${q?` · 검색 결과 ${GALV.length}장`:""} · 사진을 누르면 크게 보입니다`:""}</span>${GAL&&GAL.length?`<select class="gsel" onchange="GALM=this.value;renderGallery()"><option value="">분위기 전체</option><option value="h" ${GALM==="h"?"selected":""}>열기</option><option value="c" ${GALM==="c"?"selected":""}>위축</option></select><select class="gsel" onchange="GALS=this.value;renderGallery()"><option value="">별 전체</option>${[5,3,2,1].map(n=>`<option value="${n}" ${+GALS===n?"selected":""}>${"★".repeat(n)} ${["","SNS","인플루언서","연예인","","밈·유행"][n]}</option>`).join("")}</select>`:""}<a class="lnk add" href="gallery-tool.html" target="_blank" rel="noopener">＋ 사진 추가</a></div>`;
-  if(!GAL||!GAL.length){el.innerHTML=`<section class="card" style="grid-column:1/-1"><h2>심리</h2><p class="sub">아직 등록된 사진이 없습니다. 저장소 루트의 <code>gallery.json</code>에 <code>{"date":"2026-12-05","memo":"메모","img":"gallery/파일이름.webp"}</code> 형태로 한 건씩 추가하고, 사진 파일은 <code>gallery/</code> 폴더에 올리면 여기에 나타납니다. 사진 줄이기·목록 만들기는 <a class="lnk" href="gallery-tool.html" target="_blank" rel="noopener">＋ 사진 추가 (사진 준비 도구)</a></p></section>`;return}
+  if(!GAL||!GAL.length){el.innerHTML=`<section class="card" style="grid-column:1/-1"><h2>심리</h2>${GALERR?`<div style="padding:10px 12px;border:1px solid #d6303a;background:rgba(214,48,58,.08);border-radius:10px;font-size:13px;line-height:1.6;margin-bottom:10px"><b>⚠ </b>${GALERR}</div>`:""}<p class="sub">아직 등록된 사진이 없습니다. 저장소 루트의 <code>gallery.json</code>에 <code>{"date":"2026-12-05","memo":"메모","img":"gallery/파일이름.webp"}</code> 형태로 한 건씩 추가하고, 사진 파일은 <code>gallery/</code> 폴더에 올리면 여기에 나타납니다. 사진 줄이기·목록 만들기는 <a class="lnk" href="gallery-tool.html" target="_blank" rel="noopener">＋ 사진 추가 (사진 준비 도구)</a></p></section>`;return}
   const mo=d=>{const m=/^(\d{4})-(\d{2})/.exec(d||"");return m?m[1]+"-"+m[2]:"날짜 없음"},lab=k=>k==="날짜 없음"?k:k.slice(0,4)+"년 "+(+k.slice(5))+"월";
   const G=[];GALV.forEach((x,i)=>{const k=mo(x.date);let g=G[G.length-1];if(!g||g.k!==k){g={k,a:[]};G.push(g)}g.a.push([x,i])});
   const chips=G.length>1?`<div class="gchips">${G.map(g=>`<a href="#gm-${g.k}" onclick="document.getElementById('gm-${g.k}').scrollIntoView({behavior:'smooth',block:'start'});return false">${lab(g.k)} ${g.a.length}</a>`).join("")}</div>`:"";
@@ -3585,7 +3600,8 @@ function _renderGallery(){
   const grp=g=>{const k=Math.min(g.a.length,cols);return `<div class="gm" id="gm-${g.k}" style="width:calc(${k} * (100% - ${(cols-1)*gap}px) / ${cols} + ${(k-1)*gap}px)"><div class="gmon"><h3>${lab(g.k)}</h3><span>${g.a.length}장</span>${(()=>{const c={};g.a.forEach(([x])=>galTags(x).forEach(t=>c[t]=(c[t]||0)+1));const top=Object.entries(c).sort((a,b)=>b[1]-a[1]).slice(0,2);return top.length?`<span class="sub" style="margin:0 0 0 6px">${top.map(([t,n])=>"#"+esc(t)+" "+n).join(" · ")}</span>`:""})()}</div><div class="ggrid" style="grid-template-columns:repeat(${k},minmax(0,1fr))">${g.a.map(([x,i])=>`<div class="gitem${+x.star===5&&okMood(x)?" glow "+moodSide(x):""}" onclick="lbOpen(${i})"><div class="gph"><img loading="lazy" decoding="async" src="${esc(x.img)}" alt=""></div><div class="tx">${okStar(x)||okMood(x)?`<div class="gbadge">${okStar(x)?`<span class="st">${"★".repeat(+x.star)}</span>`:""}${okMood(x)?`<span class="md ${moodSide(x)}">${moodLab(x)}</span>`:""}${galTags(x).slice(0,2).map(t=>`<span class="tg2">#${esc(t)}</span>`).join("")}</div>`:""}<div class="dt">${esc(x.date||"")}</div><div class="mm">${esc(x.memo||"")}</div></div></div>`).join("")}</div></div>`};
   const tc={};(GAL||[]).forEach(x=>galTags(x).forEach(t=>tc[t]=(tc[t]||0)+1));
   const tagRow=Object.keys(tc).length?`<div class="gtags"><span class="sub" style="margin:0">주제</span>${Object.entries(tc).sort((a,b)=>b[1]-a[1]).map(([t,n])=>`<button type="button" class="${GALT===t?"on":""}" onclick="GALT=GALT==='${t.replace(/'/g,"\\'")}'?'':'${t.replace(/'/g,"\\'")}';renderGallery()">#${esc(t)} ${n}</button>`).join("")}${(()=>{const nn=(GAL||[]).filter(x=>!galTags(x).length).length;return nn?`<button type="button" class="${GALT===GNONE?"on":""}" onclick="GALT=GALT===GNONE?'':GNONE;renderGallery()">주제 없음 ${nn}</button>`:""})()}${GALT?`<span class="sub" style="margin:0">· 아래 차트도 ‘${esc(galLab())}’ 사진만 반영합니다</span>`:""}</div>`:"";
-  el.innerHTML=tool+tagRow+galChart()+chips+(G.length?`<div class="gflow">${G.map(grp).join("")}</div>`:`<div class="sub">검색 결과가 없습니다.</div>`);
+  const skW=GALSKIP?`<div class="sub" style="margin:6px 0;color:#d99a00">⚠ gallery.json 에서 사진 파일명(<code>img</code>)이 없는 항목 ${GALSKIP}건은 제외하고 보여 줍니다.</div>`:"";
+  el.innerHTML=skW+tool+tagRow+galChart()+chips+(G.length?`<div class="gflow">${G.map(grp).join("")}</div>`:`<div class="sub">검색 결과가 없습니다.</div>`);
 }
 
 // ===== 월별 분위기 점수 차트: 열기는 0선 위, 위축은 0선 아래. 별(밈·유행5·연예인3·인플루언서2·SNS1)이 점수 =====
