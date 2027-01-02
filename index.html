@@ -1640,9 +1640,11 @@ function cusWheel(e){const N=STKN,g=STKV;if(!N||!g)return;
   if(en2-st2>=N.nx||(!l2&&!r2)){N.ov=null;OV=null}
   else{N.ov={l:l2,r:r2};OV={l:l2,r:r2,k:curSym+"|"+curTF,a:N.Dx[st2],b:N.Dx[en2-1]}}
   cusCommit()}
-function msText(i0,i1){const g=STKV,v0=g.v[i0],v1=g.v[i1];let hi=-1e18,lo=1e18;for(let i=i0;i<=i1;i++){const h=g.hl?g.hl.hi[i]:g.v[i],l=g.hl?g.hl.lo[i]:g.v[i];if(h>hi)hi=h;if(l<lo)lo=l}
-  const days=Math.round((Date.parse(g.d[i1])-Date.parse(g.d[i0]))/864e5),ch=(v1/v0-1)*100;
-  return `📏 <b>${sd(g.d[i0])} → ${sd(g.d[i1])}</b> · ${days}일 (${i1-i0}${curTF==="D"?"거래일":curTF==="W"?"주":"개월"}) · 종가 ${fmN(v0)} → ${fmN(v1)} ${sgn(ch)} · 구간 고 <b>${fmN(hi)}</b> · 저 <b>${fmN(lo)}</b>`}
+function msText(i0,i1){const g=STKV,v0=g.v[i0],v1=g.v[i1];let hi=-1e18,lo=1e18,ih=i0,il=i0;for(let i=i0;i<=i1;i++){const h=g.hl?g.hl.hi[i]:g.v[i],l=g.hl?g.hl.lo[i]:g.v[i];if(h>hi){hi=h;ih=i}if(l<lo){lo=l;il=i}}
+  const days=Math.round((Date.parse(g.d[i1])-Date.parse(g.d[i0]))/864e5),ch=(v1/v0-1)*100,
+    hT=`고 <b>${fmN(hi)}</b> <span class="sub" style="margin:0">(${sd(g.d[ih])})</span>`,lT=`저 <b>${fmN(lo)}</b> <span class="sub" style="margin:0">(${sd(g.d[il])})</span>`,
+    hl=il<ih?`${lT} → ${hT} ${sgn((hi/lo-1)*100)}`:ih<il?`${hT} → ${lT} ${sgn((lo/hi-1)*100)}`:`${hT} · ${lT}`;
+  return `📏 <b>${sd(g.d[i0])} → ${sd(g.d[i1])}</b> · ${days}일 (${i1-i0}${curTF==="D"?"거래일":curTF==="W"?"주":"개월"}) · <b>종가 기준</b> ${fmN(v0)} → ${fmN(v1)} ${sgn(ch)} · <b>${g.hl?"고가·저가 기준":"구간 고저"}</b> ${hl}`}
 let curCT="L",curTF="D",TFU="일",MAL=["50일선","200일선"];
 function setCT(k){curCT=k;const y=window.scrollY;renderStock();window.scrollTo(0,y)}
 function setTF(k){curTF=k;CUS=null;YR=null;const y=window.scrollY;renderStock();window.scrollTo(0,y)}
